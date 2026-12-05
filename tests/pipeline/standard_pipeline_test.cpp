@@ -104,7 +104,7 @@ int main()
 #endif
 
   {
-    mpc_debug::Application app(kTestYaml, true);
+    mpc_debug::Application app(kTestYaml);
     app.init();
     const std::string info = app.struct_info();
     expect(info.find("CameraDevice") != std::string::npos, "struct_info CameraDevice");
@@ -114,7 +114,7 @@ int main()
   }
 
   {
-    mpc_debug::Application app(kTestYaml, true);
+    mpc_debug::Application app(kTestYaml);
     app.init();
     types::ImageFrame frame;
     frame.id = 7;
@@ -131,7 +131,7 @@ int main()
 
 #ifdef AUTO_AIM_WITH_ALGO
   {
-    mpc_debug::Application app(kTestYaml, true);
+    mpc_debug::Application app(kTestYaml);
     app.init();
     io::GimbalState gs{};
     gs.bullet_speed = 22.0f;

@@ -29,10 +29,9 @@ struct Application : tact::Application<>
   : Application(std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml")
   {}
 
-  /// @param source 配置文件路径，或 YAML 文本
-  /// @param from_text 为真时 `source` 是 YAML 文本
-  explicit Application(std::string source, bool from_text = false)
-  : params(*this, std::move(source), from_text),
+  /// @param source 配置文件路径，或带换行的 YAML 文本
+  explicit Application(std::string source)
+  : params(*this, std::move(source)),
     camera(*this),
     gimbal(*this),
     detector(*this),
