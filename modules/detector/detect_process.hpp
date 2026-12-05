@@ -5,13 +5,13 @@
 #include <memory>
 
 #ifdef AUTO_AIM_WITH_INFER
-#include "tasks/auto_aim/yolo.hpp"
+#include "modules/detector/yolo.hpp"
 #endif
 #include <opencv2/core.hpp>
 
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
-#include "tasks/auto_aim/armor.hpp"
+#include "modules/armor.hpp"
 
 namespace modules
 {

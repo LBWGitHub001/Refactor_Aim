@@ -12,8 +12,8 @@
 
 #include "detect_params.hpp"
 #include "detector.hpp"
-#include "tasks/auto_aim/armor.hpp"
-#include "tasks/auto_aim/yolo.hpp"
+#include "modules/armor.hpp"
+#include "modules/detector/yolo.hpp"
 
 namespace auto_aim
 {

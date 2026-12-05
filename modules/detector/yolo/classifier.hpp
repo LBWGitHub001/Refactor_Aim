@@ -9,7 +9,7 @@
 #include <string>
 
 #include "detect_params.hpp"
-#include "tasks/auto_aim/armor.hpp"
+#include "modules/armor.hpp"
 
 namespace auto_aim
 {

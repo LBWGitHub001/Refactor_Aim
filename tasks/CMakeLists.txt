@@ -1,6 +1,0 @@
-if(AUTO_AIM_WITH_ALGO)
-  add_subdirectory(auto_aim)
-endif()
-if(NX)
-  add_subdirectory(rt_infer)
-endif()

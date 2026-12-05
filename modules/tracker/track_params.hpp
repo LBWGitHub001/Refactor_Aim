@@ -7,8 +7,8 @@
 
 #include <yaml-cpp/yaml.h>
 
-#include "tasks/auto_aim/armor.hpp"
-#include "tasks/auto_aim/target.hpp"
+#include "modules/armor.hpp"
+#include "modules/target.hpp"
 
 namespace auto_aim
 {

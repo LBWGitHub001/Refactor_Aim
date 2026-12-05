@@ -4,7 +4,7 @@
 
 #include "apps/mpc_debug/application.hpp"
 #include "modules/planner/plan_process.hpp"
-#include "tasks/auto_aim/target.hpp"
+#include "modules/target.hpp"
 
 namespace
 {

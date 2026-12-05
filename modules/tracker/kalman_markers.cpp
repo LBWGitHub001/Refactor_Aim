@@ -5,7 +5,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "tasks/auto_aim/armor.hpp"
+#include "modules/armor.hpp"
 
 namespace tools::viz
 {

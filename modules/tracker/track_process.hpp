@@ -4,7 +4,7 @@
 #include <memory>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "tasks/auto_aim/tracker/tracker.hpp"
+#include "modules/tracker/tracker.hpp"
 #endif
 #include "io/gimbal/gimbal_link.hpp"
 #include "modules/tact.hpp"

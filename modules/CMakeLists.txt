@@ -5,9 +5,64 @@ target_include_directories(modules INTERFACE ${CMAKE_SOURCE_DIR})
 target_link_libraries(modules INTERFACE tact::tact tact::yaml auto_aim::types)
 target_compile_features(modules INTERFACE cxx_std_17)
 
-if(TARGET auto_aim_algo)
+if(NX)
+  add_subdirectory(detector/rt_infer)
+endif()
+
+if(AUTO_AIM_WITH_ALGO)
+  add_subdirectory(planner/tinympc)
+  if(TARGET Eigen3::Eigen)
+    target_link_libraries(tinympcstatic PUBLIC Eigen3::Eigen)
+  endif()
+
+  add_library(auto_aim_algo STATIC
+    armor.cpp
+    target.cpp
+    target/extended_kalman_filter.cpp
+    tracker/solver/solver.cpp
+    tracker/tracker.cpp
+    planner/planner.cpp
+    planner/trajectory.cpp
+  )
+  add_library(auto_aim::algo ALIAS auto_aim_algo)
+
+  target_include_directories(auto_aim_algo PUBLIC ${CMAKE_SOURCE_DIR})
+  target_link_libraries(auto_aim_algo PUBLIC auto_aim::types tools tinympcstatic)
+  if(TARGET OmniScope::Cpp)
+    target_link_libraries(auto_aim_algo PUBLIC OmniScope::Cpp)
+    target_sources(auto_aim_algo PRIVATE tracker/kalman_markers.cpp)
+  endif()
+  if(OpenCV_FOUND)
+    target_link_libraries(auto_aim_algo PUBLIC ${OpenCV_LIBS})
+  endif()
+  if(TARGET fmt::fmt)
+    target_link_libraries(auto_aim_algo PUBLIC fmt::fmt)
+  endif()
+  if(TARGET nlohmann_json::nlohmann_json)
+    target_link_libraries(auto_aim_algo PUBLIC nlohmann_json::nlohmann_json)
+  endif()
+
+  if(AUTO_AIM_WITH_INFER)
+    target_sources(auto_aim_algo PRIVATE
+      detector/yolo.cpp
+      detector/yolo/classifier.cpp
+      detector/yolo/detector.cpp
+      detector/yolo/yolov5.cpp
+      detector/yolo/yolov8.cpp
+      detector/yolo/yolo11.cpp
+      detector/yolo/yolotup.cpp
+    )
+    if(NX)
+      target_sources(auto_aim_algo PRIVATE detector/yolo/trt_engine.cpp)
+      target_link_libraries(auto_aim_algo PUBLIC rt_infer)
+    else()
+      target_link_libraries(auto_aim_algo PUBLIC openvino::runtime)
+    endif()
+  endif()
+
   target_link_libraries(modules INTERFACE auto_aim_algo)
 endif()
+
 if(TARGET io)
   target_link_libraries(modules INTERFACE io)
 endif()

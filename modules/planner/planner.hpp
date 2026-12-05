@@ -6,7 +6,7 @@
 #include <optional>
 
 #include "planner_params.hpp"
-#include "tasks/auto_aim/target.hpp"
+#include "modules/target.hpp"
 #include "tinympc/tiny_api.hpp"
 
 namespace auto_aim

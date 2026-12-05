@@ -9,8 +9,8 @@
 #include <Eigen/Geometry>
 
 #include "solver/solver.hpp"
-#include "tasks/auto_aim/armor.hpp"
-#include "tasks/auto_aim/target.hpp"
+#include "modules/armor.hpp"
+#include "modules/target.hpp"
 #include "track_params.hpp"
 
 namespace auto_aim

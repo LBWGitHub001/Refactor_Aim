@@ -5,7 +5,7 @@
 
 #include <omniscope/marker.hpp>
 
-#include "tasks/auto_aim/target.hpp"
+#include "modules/target.hpp"
 
 namespace tools::viz
 {

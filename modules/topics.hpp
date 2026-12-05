@@ -12,11 +12,11 @@
 #include "io/camera/camera_params.hpp"
 #include "io/gimbal/gimbal_params.hpp"
 #include "io/gimbal/protocol.hpp"
-#include "tasks/auto_aim/armor.hpp"
-#include "tasks/auto_aim/planner/planner_params.hpp"
-#include "tasks/auto_aim/target.hpp"
-#include "tasks/auto_aim/tracker/track_params.hpp"
-#include "tasks/auto_aim/yolo/detect_params.hpp"
+#include "modules/armor.hpp"
+#include "modules/planner/planner_params.hpp"
+#include "modules/target.hpp"
+#include "modules/tracker/track_params.hpp"
+#include "modules/detector/yolo/detect_params.hpp"
 #include "types/image_frame.hpp"
 
 namespace modules

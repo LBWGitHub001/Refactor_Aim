@@ -6,7 +6,7 @@
 #include <optional>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "tasks/auto_aim/planner/planner.hpp"
+#include "modules/planner/planner.hpp"
 #endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <nlohmann/json.hpp>

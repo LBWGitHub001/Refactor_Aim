@@ -5,7 +5,7 @@
 
 #include <opencv2/opencv.hpp>
 
-#include "armor.hpp"
+#include "modules/armor.hpp"
 #include "yolo/detect_params.hpp"
 
 namespace auto_aim

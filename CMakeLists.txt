@@ -83,7 +83,6 @@ include("${CMAKE_SOURCE_DIR}/cmake/DumpStructView.cmake")
 add_subdirectory(types)
 add_subdirectory(tools)
 add_subdirectory(io)
-add_subdirectory(tasks)
 add_subdirectory(modules)
 
 function(auto_aim_add_app name ns)

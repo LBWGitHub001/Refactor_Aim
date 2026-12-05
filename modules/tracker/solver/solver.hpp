@@ -5,8 +5,8 @@
 #include <Eigen/Geometry>
 #include <opencv2/core/eigen.hpp>
 
-#include "tasks/auto_aim/armor.hpp"
-#include "tasks/auto_aim/tracker/track_params.hpp"
+#include "modules/armor.hpp"
+#include "modules/tracker/track_params.hpp"
 
 namespace auto_aim
 {
