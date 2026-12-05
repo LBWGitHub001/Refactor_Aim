@@ -1,0 +1,6 @@
+[submodule "library/TacT"]
+	path = library/TacT
+	url = git@github.com:LBWGitHub001/TacT.git
+[submodule "library/OmniScope"]
+	path = library/OmniScope
+	url = git@github.com:nuaa-rm/OmniScope.git
