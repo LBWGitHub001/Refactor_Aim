@@ -24,7 +24,6 @@ if(AUTO_AIM_WITH_ALGO)
     target.cpp
     target/extended_kalman_filter.cpp
     tracker/solver/solver.cpp
-    tracker/tracker.cpp
     planner/planner.cpp
     planner/trajectory.cpp
   )
