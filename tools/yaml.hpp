@@ -4,7 +4,16 @@
 #include <string>
 #include <yaml-cpp/yaml.h>
 
+#if defined(AUTO_AIM_WITH_OMNISCOPE)
 #include <omniscope/omniscope.hpp>
+#else
+namespace omniscope
+{
+template <typename... Args>
+inline void log(Args &&...)
+{}
+}  // namespace omniscope
+#endif
 
 #ifndef SP_PROJECT_SOURCE_DIR
 #define SP_PROJECT_SOURCE_DIR "."
@@ -26,6 +35,19 @@ inline std::string project_path(const std::string & path)
   std::string rel = path;
   if (rel.size() >= 2 && rel[0] == '.' && rel[1] == '/') rel = rel.substr(2);
   return project_root() + "/" + rel;
+}
+
+/// NX 上把 yaml 里的 .xml / .onnx 换成同名 .engine；其它构建原样返回。
+inline std::string sp_model_path(std::string path)
+{
+#if defined(SP_NX)
+  const auto slash = path.find_last_of("/\\");
+  const auto dot = path.find_last_of('.');
+  if (dot != std::string::npos && (slash == std::string::npos || dot > slash)) {
+    path.replace(dot, std::string::npos, ".engine");
+  }
+#endif
+  return path;
 }
 
 inline YAML::Node load(const std::string & path)

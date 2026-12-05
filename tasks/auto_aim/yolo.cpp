@@ -1,39 +1,27 @@
 #include "yolo.hpp"
 
-#include <yaml-cpp/yaml.h>
+#include <stdexcept>
 
-#include "yolos/yolo11.hpp"
-#include "yolos/yolov5.hpp"
-#include "yolos/yolov8.hpp"
-#include "yolos/yolotup.hpp"
-
-#include "tools/yaml.hpp"
+#include "yolo/yolo11.hpp"
+#include "yolo/yolotup.hpp"
+#include "yolo/yolov5.hpp"
+#include "yolo/yolov8.hpp"
 
 namespace auto_aim
 {
-YOLO::YOLO(const std::string & config_path, bool debug)
+
+YOLO::YOLO(const DetectParams & params, bool debug)
 {
-  auto yaml = tools::load(config_path);
-  auto yolo_name = yaml["yolo_name"].as<std::string>();
-
-  if (yolo_name == "yolov8") {
-    yolo_ = std::make_unique<YOLOV8>(config_path, debug);
-  }
-
-  else if (yolo_name == "yolo11") {
-    yolo_ = std::make_unique<YOLO11>(config_path, debug);
-  }
-
-  else if (yolo_name == "yolov5") {
-    yolo_ = std::make_unique<YOLOV5>(config_path, debug);
-  }
-
-  else if (yolo_name == "tup") {
-    yolo_ = std::make_unique<YOLOTUP>(config_path, debug);
-  }
-
-  else {
-    throw std::runtime_error("Unknown yolo name: " + yolo_name + "!");
+  if (params.yolo_name == "yolov8") {
+    yolo_ = std::make_unique<YOLOV8>(params, debug);
+  } else if (params.yolo_name == "yolo11") {
+    yolo_ = std::make_unique<YOLO11>(params, debug);
+  } else if (params.yolo_name == "yolov5") {
+    yolo_ = std::make_unique<YOLOV5>(params, debug);
+  } else if (params.yolo_name == "tup") {
+    yolo_ = std::make_unique<YOLOTUP>(params, debug);
+  } else {
+    throw std::runtime_error("Unknown yolo name: " + params.yolo_name + "!");
   }
 }
 

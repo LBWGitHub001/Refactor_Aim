@@ -13,7 +13,6 @@ struct ImageFrame
   cv::Mat img;
   std::chrono::steady_clock::time_point timestamp{};
   int id = 0;
-  bool armor_visible = true;
 };
 
 }  // namespace types

@@ -1,27 +1,28 @@
 #include "planner.hpp"
 
+#include <chrono>
+#include <stdexcept>
 #include <vector>
 
+#include <omniscope/omniscope.hpp>
+
 #include "tools/math_tools.hpp"
-#include "tools/trajectory.hpp"
-#include "tools/yaml.hpp"
+#include "trajectory.hpp"
 
 using namespace std::chrono_literals;
 
 namespace auto_aim
 {
-Planner::Planner(const std::string & config_path)
+Planner::Planner(const PlannerParams & params)
+: yaw_offset_(params.yaw_offset),
+  pitch_offset_(params.pitch_offset),
+  fire_thresh_(params.fire_thresh),
+  low_speed_delay_time_(params.low_speed_delay_time),
+  high_speed_delay_time_(params.high_speed_delay_time),
+  decision_speed_(params.decision_speed)
 {
-  auto yaml = tools::load(config_path);
-  yaw_offset_ = tools::read<double>(yaml, "yaw_offset") / 57.3;
-  pitch_offset_ = tools::read<double>(yaml, "pitch_offset") / 57.3;
-  fire_thresh_ = tools::read<double>(yaml, "fire_thresh");
-  decision_speed_ = tools::read<double>(yaml, "decision_speed");
-  high_speed_delay_time_ = tools::read<double>(yaml, "high_speed_delay_time");
-  low_speed_delay_time_ = tools::read<double>(yaml, "low_speed_delay_time");
-
-  setup_yaw_solver(config_path);
-  setup_pitch_solver(config_path);
+  setup_yaw_solver(params);
+  setup_pitch_solver(params);
 }
 
 Plan Planner::plan(Target target, double bullet_speed)
@@ -116,12 +117,11 @@ Plan Planner::plan(std::optional<Target> target, double bullet_speed)
   return plan(*target, bullet_speed);
 }
 
-void Planner::setup_yaw_solver(const std::string & config_path)
+void Planner::setup_yaw_solver(const PlannerParams & params)
 {
-  auto yaml = tools::load(config_path);
-  auto max_yaw_acc = tools::read<double>(yaml, "max_yaw_acc");
-  auto Q_yaw = tools::read<std::vector<double>>(yaml, "Q_yaw");
-  auto R_yaw = tools::read<std::vector<double>>(yaml, "R_yaw");
+  auto max_yaw_acc = params.max_yaw_acc;
+  auto Q_yaw = params.Q_yaw;
+  auto R_yaw = params.R_yaw;
 
   Eigen::MatrixXd A{{1, DT}, {0, 1}};
   Eigen::MatrixXd B{{0}, {DT}};
@@ -139,12 +139,11 @@ void Planner::setup_yaw_solver(const std::string & config_path)
   yaw_solver_->settings->max_iter = 10;
 }
 
-void Planner::setup_pitch_solver(const std::string & config_path)
+void Planner::setup_pitch_solver(const PlannerParams & params)
 {
-  auto yaml = tools::load(config_path);
-  auto max_pitch_acc = tools::read<double>(yaml, "max_pitch_acc");
-  auto Q_pitch = tools::read<std::vector<double>>(yaml, "Q_pitch");
-  auto R_pitch = tools::read<std::vector<double>>(yaml, "R_pitch");
+  auto max_pitch_acc = params.max_pitch_acc;
+  auto Q_pitch = params.Q_pitch;
+  auto R_pitch = params.R_pitch;
 
   Eigen::MatrixXd A{{1, DT}, {0, 1}};
   Eigen::MatrixXd B{{0}, {DT}};

@@ -1,54 +1,53 @@
 #ifndef IO__GIMBAL_HPP
 #define IO__GIMBAL_HPP
 
-#include <Eigen/Geometry>
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <tuple>
 
-#include "../protocol.hpp"
+#include "gimbal_link.hpp"
+#include "gimbal_params.hpp"
+#include "protocol.hpp"
 #include "serial/serial.h"
 #include "tools/thread_safe_queue.hpp"
 
 namespace io
 {
 
-class Gimbal
+class Gimbal : public GimbalLink
 {
-public:
-  Gimbal(const std::string & config_path);
+ public:
+  explicit Gimbal(const GimbalParams & params);
 
   ~Gimbal();
 
   GimbalMode mode() const;
   GimbalState state() const;
   std::string str(GimbalMode mode) const;
-  Eigen::Quaterniond q(std::chrono::steady_clock::time_point t);
+  Eigen::Quaterniond q(std::chrono::steady_clock::time_point t) override;
 
-  // 8 参数重载：保持与上层调用方兼容，内部转换为新协议格式
-  // yaw/pitch/yaw_vel/pitch_vel 单位为 rad/rad·s⁻¹，内部转换为度
-  // yaw_acc/pitch_acc 新协议无对应字段，忽略
-  void send(
-    bool control, bool fire, float yaw, float yaw_vel, float yaw_acc, float pitch, float pitch_vel,
-    float pitch_acc);
+  void send(const GimbalCommand & command) override;
+  void send(VisionToGimbal msg);
 
-  void send(io::VisionToGimbal msg);
+  /// Device 用来把每一拍状态 put 到总线。
+  void set_state_listener(std::function<void(const GimbalState &)> listener);
 
-private:
+ private:
   serial::Serial serial_;
-
   std::thread thread_;
   std::atomic<bool> quit_ = false;
   mutable std::mutex mutex_;
+  std::function<void(const GimbalState &)> on_state_;
 
-  GimbalToVision rx_data_;
-  VisionToGimbal tx_data_;
+  GimbalToVision rx_data_{};
+  VisionToGimbal tx_data_{};
 
   GimbalMode mode_ = GimbalMode::IDLE;
-  GimbalState state_;
+  GimbalState state_{};
   tools::ThreadSafeQueue<std::tuple<Eigen::Quaterniond, std::chrono::steady_clock::time_point>>
     queue_{1000};
 

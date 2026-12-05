@@ -5,6 +5,7 @@
 #include <list>
 #include <optional>
 
+#include "planner_params.hpp"
 #include "tasks/auto_aim/target.hpp"
 #include "tinympc/tiny_api.hpp"
 
@@ -36,7 +37,7 @@ class Planner
 {
 public:
   Eigen::Vector4d debug_xyza;
-  Planner(const std::string & config_path);
+  explicit Planner(const PlannerParams & params);
 
   Plan plan(Target target, double bullet_speed);
   Plan plan(std::optional<Target> target, double bullet_speed);
@@ -52,8 +53,8 @@ private:
   TinySolver * yaw_solver_;
   TinySolver * pitch_solver_;
 
-  void setup_yaw_solver(const std::string & config_path);
-  void setup_pitch_solver(const std::string & config_path);
+  void setup_yaw_solver(const PlannerParams & params);
+  void setup_pitch_solver(const PlannerParams & params);
 
   Eigen::Matrix<double, 2, 1> aim(const Target & target, double bullet_speed);
   Trajectory get_trajectory(Target & target, double yaw0, double bullet_speed);

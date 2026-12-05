@@ -9,8 +9,7 @@
 #include <vector>
 
 #include "armor.hpp"
-#include "tools/extended_kalman_filter.hpp"
-#include "types/chassis.hpp"
+#include "target/extended_kalman_filter.hpp"
 
 namespace auto_aim
 {
@@ -40,7 +39,7 @@ public:
 
   void predict(std::chrono::steady_clock::time_point t);
   void predict(double dt);
-  void update(const Armor & armor, std::optional<types::ChassisState> cs = std::nullopt);
+  void update(const Armor & armor);
 
   Eigen::VectorXd ekf_x() const;
   const tools::ExtendedKalmanFilter & ekf() const;
@@ -65,7 +64,7 @@ private:
   std::chrono::steady_clock::time_point t_;
   EkfParams ekf_params_;
 
-  void update_ypda(const Armor & armor, int id, std::optional<types::ChassisState> cs);
+  void update_ypda(const Armor & armor, int id);
 
   Eigen::Vector3d h_armor_xyz(const Eigen::VectorXd & x, int id) const;
   Eigen::MatrixXd h_jacobian(const Eigen::VectorXd & x, int id) const;

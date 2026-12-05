@@ -1,20 +1,20 @@
 #include "gimbal.hpp"
 
 #include <cmath>
+#include <cstring>
 
 #include <omniscope/omniscope.hpp>
+
 #include "tools/math_tools.hpp"
-#include "tools/yaml.hpp"
 
 static constexpr float DEG2RAD = static_cast<float>(M_PI / 180.0);
 static constexpr float RAD2DEG = static_cast<float>(180.0 / M_PI);
 
 namespace io
 {
-Gimbal::Gimbal(const std::string & config_path)
+Gimbal::Gimbal(const GimbalParams & params)
 {
-  auto yaml = tools::load(config_path);
-  auto com_port = tools::read<std::string>(yaml, "com_port");
+  auto com_port = params.com_port;
 
   try {
     serial_.setPort(com_port);
@@ -102,22 +102,26 @@ void Gimbal::send(io::VisionToGimbal msg)
 
 // yaw/pitch/yaw_vel/pitch_vel 单位为 rad，转换为度后发送
 // yaw_acc/pitch_acc 新协议无对应字段，忽略
-void Gimbal::send(
-  bool control, bool fire, float yaw, float yaw_vel, float yaw_acc, float pitch, float pitch_vel,
-  float pitch_acc)
+void Gimbal::set_state_listener(std::function<void(const GimbalState &)> listener)
 {
-  (void)yaw_acc;
-  (void)pitch_acc;
+  std::lock_guard<std::mutex> lock(mutex_);
+  on_state_ = std::move(listener);
+}
+
+void Gimbal::send(const GimbalCommand & command)
+{
+  (void)command.yaw_acc;
+  (void)command.pitch_acc;
 
   VisionToGimbal msg{};
-  msg.success       = control ? (fire ? 2 : 1) : 0;
-  msg.yaw           = yaw   * RAD2DEG;
-  msg.pitch         = pitch * RAD2DEG;
-  msg.distance      = 3.0f;
-  msg.w_yaw         = yaw_vel   * RAD2DEG;
-  msg.w_pitch       = pitch_vel * RAD2DEG;
-  msg.jmp_time      = 0.0f;
-  msg.target_rate   = 20;
+  msg.success = command.control ? (command.fire ? 2 : 1) : 0;
+  msg.yaw = command.yaw * RAD2DEG;
+  msg.pitch = command.pitch * RAD2DEG;
+  msg.distance = 3.0f;
+  msg.w_yaw = command.yaw_vel * RAD2DEG;
+  msg.w_pitch = command.pitch_vel * RAD2DEG;
+  msg.jmp_time = 0.0f;
+  msg.target_rate = 20;
   msg.target_number = 0;
 
   send(msg);
@@ -204,24 +208,40 @@ void Gimbal::read_thread()
     Eigen::Quaterniond q = (yaw_aa * pitch_aa * roll_aa).normalized();
     queue_.push({q, t});
 
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    state_.yaw          = static_cast<float>(yaw_rad);
-    state_.pitch        = static_cast<float>(pitch_rad);
-    state_.yaw_vel      = 0.0f;
-    state_.pitch_vel    = 0.0f;
-    state_.bullet_speed = 0.0f;
-    state_.bullet_count = 0;
-
-    switch (rx_data_.mode) {
-      case 0:  mode_ = GimbalMode::IDLE;       break;
-      case 1:  mode_ = GimbalMode::AUTO_AIM;   break;
-      case 2:  mode_ = GimbalMode::SMALL_BUFF; break;
-      case 3:  mode_ = GimbalMode::BIG_BUFF;   break;
-      default:
-        mode_ = GimbalMode::IDLE;
-        omniscope::log("WARN", "[Gimbal] Invalid mode: {}", rx_data_.mode);
-        break;
+    GimbalState snap;
+    std::function<void(const GimbalState &)> listener;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      state_.yaw = static_cast<float>(yaw_rad);
+      state_.pitch = static_cast<float>(pitch_rad);
+      state_.yaw_vel = 0.0f;
+      state_.pitch_vel = 0.0f;
+      state_.bullet_speed = 0.0f;
+      state_.bullet_count = 0;
+      state_.q = q;
+      switch (rx_data_.mode) {
+        case 0:
+          mode_ = GimbalMode::IDLE;
+          break;
+        case 1:
+          mode_ = GimbalMode::AUTO_AIM;
+          break;
+        case 2:
+          mode_ = GimbalMode::SMALL_BUFF;
+          break;
+        case 3:
+          mode_ = GimbalMode::BIG_BUFF;
+          break;
+        default:
+          mode_ = GimbalMode::IDLE;
+          omniscope::log("WARN", "[Gimbal] Invalid mode: {}", rx_data_.mode);
+          break;
+      }
+      snap = state_;
+      listener = on_state_;
+    }
+    if (listener) {
+      listener(snap);
     }
   }
 

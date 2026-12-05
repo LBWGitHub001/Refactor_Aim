@@ -2,133 +2,69 @@
 #define MODULES_TOPICS_HPP
 
 #include <chrono>
-#include <cstdint>
 #include <list>
 #include <optional>
 
 #include <Eigen/Dense>
 
+#include "tact/core/data/timestamp.hpp"
+
+#include "io/camera/camera_params.hpp"
+#include "io/gimbal/gimbal_params.hpp"
+#include "io/gimbal/protocol.hpp"
 #include "tasks/auto_aim/armor.hpp"
+#include "tasks/auto_aim/planner/planner_params.hpp"
 #include "tasks/auto_aim/target.hpp"
-#include "types/command.hpp"
-#include "types/gimbal_pose.hpp"
+#include "tasks/auto_aim/tracker/track_params.hpp"
+#include "tasks/auto_aim/yolo/detect_params.hpp"
 #include "types/image_frame.hpp"
-#include "types/mode.hpp"
 
 namespace modules
 {
 
-// --- Port Topic（1-1）---------------------------------------------------------
-
+/// 相机最新帧 → 检测。
 struct CamToDet {};
-struct CamToSwitch {};
-struct SwitchToRoute {};
-struct RouteCtrl {};
-struct SwitchToAim {};
-struct SwitchToBuff {};
+/// 检测装甲板 → 跟踪。
 struct DetToTrack {};
-struct TrackToAim {};
-struct BuffDetToTrack {};
-struct AimToUart {};
-struct BuffToUart {};
-struct CmdToUart {};
-struct CmdSelCtrl {};
-struct Usb0ToDet {};
-struct Usb1ToDet {};
+/// 跟踪最新目标 → 规划；规划只当槽读。
+struct TrackToPlan {};
+/// 规划瞄准点 → 跟踪画图；跟踪不当门铃。
+struct PlanToDraw {};
 
-// --- GlobalBus Topic ----------------------------------------------------------
+struct CameraParamsTopic {};
+struct DetectParamsTopic {};
+struct TrackParamsTopic {};
+struct PlannerParamsTopic {};
+struct GimbalParamsTopic {};
+/// 云台状态只留最新一拍。
+struct GimbalStateLatest {};
 
-struct PoseByTime {};
-struct ModeLatest {};
-struct ChassisByTime {};
-struct Omni0Latest {};
-struct Omni1Latest {};
-
-// --- 载荷 ---------------------------------------------------------------------
-
-enum class Route : int { None = 0, Aim, Buff };
-
+/// 检测输出：原图加装甲板列表。跟踪要拿图做重投影。
 struct ArmorFrame
 {
-  int id = -1;
-  std::chrono::steady_clock::time_point timestamp{};
+  types::ImageFrame image;
   std::list<auto_aim::Armor> armors;
-  bool valid = false;
-  double yaw = 0;
-  double pitch = 0;
-  double distance = 3.0;
 };
 
-struct TargetFrame
+/// 跟踪输出：最新目标可为空。规划空目标时不下发。
+struct TrackFrame
 {
-  int id = -1;
-  std::chrono::steady_clock::time_point timestamp{};
-  std::list<auto_aim::Target> targets;
-  Eigen::Vector3d gimbal_pos{0, 0, 0};
-  double bullet_speed = 0;
-  bool valid = false;
-  double yaw = 0;
-  double pitch = 0;
-  double distance = 0;
-};
-
-struct BuffObs
-{
-  int id = -1;
-  std::chrono::steady_clock::time_point timestamp{};
-  bool visible = false;
-  bool big = false;
-  double yaw = 0;
-  double pitch = 0;
-};
-
-struct CommandPacket
-{
-  types::Command cmd;
-  int frame_id = -1;
-  std::uint64_t seq = 0;
-};
-
-struct OmniArmorList
-{
+  std::optional<auto_aim::Target> target;
   std::list<auto_aim::Armor> armors;
-  double delta_yaw = 0;
-  double delta_pitch = 0;
-  bool valid = false;
-  int source = -1;
 };
 
-inline Route route_for(types::Mode mode)
+/// 规划画点。`valid` 为假时跟踪不画瞄准点。
+struct AimDebug
 {
-  switch (mode) {
-    case types::auto_aim:
-    case types::outpost:
-      return Route::Aim;
-    case types::small_buff:
-    case types::big_buff:
-      return Route::Buff;
-    case types::idle:
-      return Route::None;
-  }
-  return Route::None;
-}
+  Eigen::Vector4d xyza{0, 0, 0, 0};
+  bool valid = false;
+};
 
-inline std::uint64_t mask_for(Route route)
+/// 把 steady_clock 换成 GlobalBus 用的纳秒时间戳。
+inline tact::Timestamp to_ts(std::chrono::steady_clock::time_point t)
 {
-  switch (route) {
-    case Route::Aim:
-      return std::uint64_t{1} << 0;
-    case Route::Buff:
-      return std::uint64_t{1} << 1;
-    case Route::None:
-      return 0;
-  }
-  return 0;
-}
-
-inline std::size_t cmd_index_for(Route route)
-{
-  return route == Route::Buff ? std::size_t{1} : std::size_t{0};
+  return tact::Timestamp(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
 }
 
 }  // namespace modules

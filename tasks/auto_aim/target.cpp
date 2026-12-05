@@ -135,7 +135,7 @@ void Target::predict(double dt)
   ekf_.predict(F, Q, f);
 }
 
-void Target::update(const Armor & armor, std::optional<types::ChassisState> cs)
+void Target::update(const Armor & armor)
 {
   // 装甲板匹配
   int id;
@@ -181,10 +181,10 @@ void Target::update(const Armor & armor, std::optional<types::ChassisState> cs)
   last_id = id;
   update_count_++;
 
-  update_ypda(armor, id,cs);
+  update_ypda(armor, id);
 }
 
-void Target::update_ypda(const Armor & armor, int id, std::optional<types::ChassisState> cs)
+void Target::update_ypda(const Armor & armor, int id)
 {
   //观测jacobi
   Eigen::MatrixXd H = h_jacobian(ekf_.x, id);
@@ -226,7 +226,7 @@ void Target::update_ypda(const Armor & armor, int id, std::optional<types::Chass
   const Eigen::VectorXd & ypr = armor.ypr_in_world;
   Eigen::VectorXd z{{ypd[0], ypd[1], ypd[2], ypr[0]}};  //获得观测量
 
-  ekf_.update(z, H, R, h, z_subtract,cs);
+  ekf_.update(z, H, R, h, z_subtract);
 }
 
 Eigen::VectorXd Target::ekf_x() const { return ekf_.x; }
