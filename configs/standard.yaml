@@ -1,0 +1,20 @@
+# 步兵自瞄骨架配置。改这个文件不重编，重启进程即可。
+# 算法迁入后，字段会逐步对齐 auto_aim_/configs/standard3.yaml。
+
+enemy_color: blue
+
+aimer:
+  pitch_offset: 0.01
+
+remote_logger:
+  sender_name: "standard"
+  control_port: 15000
+  beacon_port: 15999
+  enable_remote: false
+  enable_local: true
+  log_dir: "./logs"
+  var_buffer_size: 1024
+  img_buffer_size: 10
+  img_width: 640
+  img_quality: 50
+  heartbeat_interval_ms: 500

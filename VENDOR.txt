@@ -1,0 +1,4 @@
+Vendored from auto_aim_ (git@github.com:nuaa-rm/auto_aim_.git)
+commit 21ffb8042633226d307e0cb7a28d030030f62a33
+Copied: tools/ io/ tasks/ configs/ assets/ cmake/nx.cmake cmake/ros2*.cmake tests/ (as tests/legacy)
+Algorithm formulas kept; headers decoupled from io / omniperception.
