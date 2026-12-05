@@ -6,6 +6,7 @@
 #include <optional>
 
 #include <Eigen/Dense>
+#include <opencv2/core.hpp>
 
 #include "tact/core/data/timestamp.hpp"
 
@@ -17,7 +18,6 @@
 #include "modules/target.hpp"
 #include "modules/tracker/track_params.hpp"
 #include "modules/detector/yolo/detect_params.hpp"
-#include "types/image_frame.hpp"
 
 namespace modules
 {
@@ -39,10 +39,18 @@ struct GimbalParamsTopic {};
 /// 云台状态只留最新一拍。
 struct GimbalStateLatest {};
 
+/// 相机一帧。`CameraDevice` 发出，`DetectorModule` 接收。
+struct ImageFrame
+{
+  cv::Mat img;
+  std::chrono::steady_clock::time_point timestamp{};
+  int id = 0;
+};
+
 /// 检测输出：原图加装甲板列表。跟踪要拿图做重投影。
 struct ArmorFrame
 {
-  types::ImageFrame image;
+  ImageFrame image;
   std::list<auto_aim::Armor> armors;
 };
 

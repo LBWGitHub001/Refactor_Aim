@@ -116,7 +116,7 @@ int main()
   {
     mpc_debug::Application app(kTestYaml);
     app.init();
-    types::ImageFrame frame;
+    modules::ImageFrame frame;
     frame.id = 7;
     frame.timestamp = std::chrono::steady_clock::now();
     app.camera.inject(frame);

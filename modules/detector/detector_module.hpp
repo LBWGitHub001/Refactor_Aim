@@ -17,13 +17,13 @@ template <typename App>
 struct DetectorModule : tact::Module<
                           App,
                           tact::InputTrigger<CamToDet>,
-                          tact::InPort<types::ImageFrame, CamToDet>,
+                          tact::InPort<ImageFrame, CamToDet>,
                           tact::OutPort<ArmorFrame, DetToTrack>>
 {
   using Base = tact::Module<
     App,
     tact::InputTrigger<CamToDet>,
-    tact::InPort<types::ImageFrame, CamToDet>,
+    tact::InPort<ImageFrame, CamToDet>,
     tact::OutPort<ArmorFrame, DetToTrack>>;
   using typename Base::Port;
 
@@ -34,7 +34,7 @@ struct DetectorModule : tact::Module<
 
   void run() override
   {
-    const types::ImageFrame * frame = this->Port::template get<CamToDet>();
+    const ImageFrame * frame = this->Port::template get<CamToDet>();
     if (frame == nullptr) {
       return;
     }

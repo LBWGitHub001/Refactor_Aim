@@ -80,7 +80,6 @@ endif()
 
 include("${CMAKE_SOURCE_DIR}/cmake/DumpStructView.cmake")
 
-add_subdirectory(types)
 add_subdirectory(tools)
 add_subdirectory(modules)
 

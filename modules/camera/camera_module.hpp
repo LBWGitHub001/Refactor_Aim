@@ -14,9 +14,9 @@ namespace modules
 
 /// 相机 Device。自有线程反复调 `run()`：读一帧就 `send`，不等检测。
 template <typename App>
-struct CameraDevice : tact::Device<App, tact::OutPort<types::ImageFrame, CamToDet>>
+struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
 {
-  using Base = tact::Device<App, tact::OutPort<types::ImageFrame, CamToDet>>;
+  using Base = tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>;
   using typename Base::Port;
   using typename Base::GlobalAccess;
   using ParamsBus = tact::GlobalBus<io::CameraParams, CameraParamsTopic>;
@@ -55,14 +55,14 @@ struct CameraDevice : tact::Device<App, tact::OutPort<types::ImageFrame, CamToDe
     if (impl_ == nullptr) {
       return;
     }
-    types::ImageFrame frame;
+    ImageFrame frame;
     frame.id = next_id++;
     impl_->read(frame.img, frame.timestamp);
     this->Port::template send<CamToDet>(std::move(frame));
   }
 
   /// 测试用：直接往端口塞一帧，不经过硬件。
-  void inject(types::ImageFrame frame)
+  void inject(ImageFrame frame)
   {
     this->Port::template send<CamToDet>(std::move(frame));
   }

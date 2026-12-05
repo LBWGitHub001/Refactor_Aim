@@ -10,7 +10,7 @@ add_library(tools STATIC
 
 target_include_directories(tools PUBLIC ${CMAKE_SOURCE_DIR})
 target_compile_definitions(tools PUBLIC SP_PROJECT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-target_link_libraries(tools PUBLIC yaml-cpp auto_aim::types)
+target_link_libraries(tools PUBLIC yaml-cpp Eigen3::Eigen)
 if(TARGET OmniScope::Cpp)
   target_link_libraries(tools PUBLIC OmniScope::Cpp)
   target_compile_definitions(tools PUBLIC AUTO_AIM_WITH_OMNISCOPE=1)

@@ -23,7 +23,7 @@ Application
 ## 依赖方向
 
 ```
-apps/mpc_debug → modules → types / tools
+apps/mpc_debug → modules → tools
 ```
 
 ## 构建
