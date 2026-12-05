@@ -42,14 +42,14 @@ int main(int argc, char * argv[])
 
   tools::Exiter exiter;
   app.camera.start();
-  app.gimbal.start();
+  app.uart.start();
   std::thread spinner([&] { app.spin(); });
   while (!exiter.exit()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
   app.request_stop();
   spinner.join();
-  app.gimbal.send_zero();
+  app.uart.send_zero();
 #ifdef AUTO_AIM_WITH_OMNISCOPE
   omniscope::shutdown();
 #endif

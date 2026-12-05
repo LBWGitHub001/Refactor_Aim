@@ -16,7 +16,7 @@ namespace mpc_debug
 template <typename App>
 struct ParamsInitial : tact::ParaServer<App>
 {
-  /// @param app 装配根，声明顺序必须在相机、云台和四个模块之前
+  /// @param app 装配根，声明顺序必须在相机、UART 和三个算法模块之前
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit ParamsInitial(App & app, std::string source)
   : tact::ParaServer<App>(app), source_(std::move(source))
@@ -30,7 +30,7 @@ struct ParamsInitial : tact::ParaServer<App>
       this->load_file(source_);
     }
     this->template publish<io::CameraParams, modules::CameraParamsTopic>("");
-    this->template publish<io::GimbalParams, modules::GimbalParamsTopic>("");
+    this->template publish<io::UartParams, modules::UartParamsTopic>("");
     this->template publish<auto_aim::DetectParams, modules::DetectParamsTopic>("");
     this->template publish<auto_aim::TrackParams, modules::TrackParamsTopic>("");
     this->template publish<auto_aim::PlannerParams, modules::PlannerParamsTopic>("");

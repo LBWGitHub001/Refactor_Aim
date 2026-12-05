@@ -22,7 +22,7 @@ if(APPLE)
 else()
   set(_default_io ON)
 endif()
-option(AUTO_AIM_WITH_IO "Build hardware io (Camera/Gimbal). Off on macOS." ${_default_io})
+option(AUTO_AIM_WITH_IO "Build hardware io (Camera/UART). Off on macOS." ${_default_io})
 
 include("${CMAKE_SOURCE_DIR}/cmake/nx.cmake")
 

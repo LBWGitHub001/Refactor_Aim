@@ -39,7 +39,14 @@ inline bool command_fire(
 }
 #endif
 
-/// 规划过程。挂在 PlannerModule 上，`control` 为真才经父模块的云台 `send`。
+/// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送。
+struct PlanTick
+{
+  AimDebug debug;
+  std::optional<io::GimbalCommand> command;
+};
+
+/// 规划过程。挂在 PlannerModule 上。不写串口，命令交给父模块的 OutPort。
 template <typename App>
 struct PlanProcess : tact::Process<PlannerModule<App>>
 {
@@ -63,17 +70,16 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
 #endif
   }
 
-  /// 读最新云台状态，规划一拍。空目标不下发。
+  /// 读最新云台状态，规划一拍。空目标或 `!control` 不带命令。
   ///
   /// @param target 跟踪槽里的目标，可为空
-  /// @param gimbal 父模块注入的云台，禁止经 parent() 找兄弟 Device
-  /// @return 给跟踪画点用的瞄准点；`valid` 表示这一拍有控制
-  AimDebug apply(const std::optional<auto_aim::Target> & target, io::GimbalLink & gimbal)
+  /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
+  PlanTick apply(const std::optional<auto_aim::Target> & target)
   {
-    AimDebug debug;
+    PlanTick tick;
 #ifdef AUTO_AIM_WITH_ALGO
     if (planner_ == nullptr) {
-      return debug;
+      return tick;
     }
     const io::GimbalState * gs = gimbal_state_.latest();
     io::GimbalState state{};
@@ -81,10 +87,10 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
       state = *gs;
     }
     const auto_aim::Plan plan = planner_->plan(target, static_cast<double>(state.bullet_speed));
-    debug.xyza = planner_->debug_xyza;
-    debug.valid = plan.control;
+    tick.debug.xyza = planner_->debug_xyza;
+    tick.debug.valid = plan.control;
     if (!plan.control) {
-      return debug;
+      return tick;
     }
     const bool fire = command_fire(plan, state, planner_->fire_thresh());
     io::GimbalCommand cmd;
@@ -96,7 +102,7 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
     cmd.pitch = plan.pitch;
     cmd.pitch_vel = plan.pitch_vel;
     cmd.pitch_acc = plan.pitch_acc;
-    gimbal.send(cmd);
+    tick.command = cmd;
 #ifdef AUTO_AIM_WITH_OMNISCOPE
     nlohmann::json data;
     data["plan_yaw"] = plan.yaw;
@@ -108,9 +114,8 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
 #endif
 #else
     (void)target;
-    (void)gimbal;
 #endif
-    return debug;
+    return tick;
   }
 
  private:

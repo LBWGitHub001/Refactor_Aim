@@ -6,21 +6,21 @@
 
 #include "modules/camera/camera_module.hpp"
 #include "modules/detector/detector_module.hpp"
-#include "modules/gimbal/gimbal_device.hpp"
 #include "modules/planner/planner_module.hpp"
 #include "modules/tracker/tracker_module.hpp"
+#include "modules/uart/uart_module.hpp"
 #include "params_initial.hpp"
 #include "modules/tact.hpp"
 
 namespace mpc_debug
 {
 
-/// MPC 调试线装配根。成员顺序保证 `init` 先填参数总线再构造消费者。
+/// MPC 调试线装配根。`uart` 必须在 `tracker` 之前构造，因为跟踪注入 `q()`。
 struct Application : tact::Application<>
 {
   ParamsInitial<Application> params;
   modules::CameraDevice<Application> camera;
-  modules::GimbalDevice<Application> gimbal;
+  modules::UartModule<Application> uart;
   modules::DetectorModule<Application> detector;
   modules::TrackerModule<Application> tracker;
   modules::PlannerModule<Application> planner;
@@ -33,10 +33,10 @@ struct Application : tact::Application<>
   explicit Application(std::string source)
   : params(*this, std::move(source)),
     camera(*this),
-    gimbal(*this),
+    uart(*this),
     detector(*this),
-    tracker(*this, gimbal),
-    planner(*this, gimbal)
+    tracker(*this, uart),
+    planner(*this)
   {}
 };
 
@@ -45,7 +45,8 @@ static_assert(
     modules::CameraDevice<Application>,
     modules::DetectorModule<Application>,
     modules::TrackerModule<Application>,
-    modules::PlannerModule<Application>>(),
+    modules::PlannerModule<Application>,
+    modules::UartModule<Application>>(),
   "mpc_debug 端口必须 1-1");
 
 }  // namespace mpc_debug

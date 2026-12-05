@@ -69,12 +69,11 @@ endif()
 
 if(AUTO_AIM_WITH_IO)
   add_subdirectory(uart)
-  add_subdirectory(gimbal/serial)
 
   add_library(io STATIC
     camera/camera.cpp
     camera/hikrobot/hikrobot.cpp
-    gimbal/gimbal.cpp
+    uart/uart_port.cpp
   )
   add_library(auto_aim::io ALIAS io)
 
@@ -91,9 +90,10 @@ if(AUTO_AIM_WITH_IO)
   endif()
   target_link_directories(io PUBLIC ${_hik_libdir})
   target_link_options(io PUBLIC "LINKER:-rpath-link,${_hik_libdir}")
-  target_link_libraries(io PUBLIC tools MvCameraControl usb-1.0 yaml-cpp serial)
+  target_link_libraries(io PUBLIC tools MvCameraControl usb-1.0 yaml-cpp serialPro Eigen3::Eigen)
   if(TARGET OmniScope::Cpp)
     target_link_libraries(io PUBLIC OmniScope::Cpp)
+    target_compile_definitions(io PUBLIC AUTO_AIM_WITH_OMNISCOPE=1)
   endif()
   if(OpenCV_FOUND)
     target_link_libraries(io PUBLIC ${OpenCV_LIBS})

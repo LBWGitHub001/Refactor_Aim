@@ -11,8 +11,9 @@
 #include "tact/core/data/timestamp.hpp"
 
 #include "modules/camera/camera_params.hpp"
-#include "modules/gimbal/gimbal_params.hpp"
-#include "modules/gimbal/protocol.hpp"
+#include "modules/gimbal_link.hpp"
+#include "modules/uart/uart_params.hpp"
+#include "modules/uart/protocol.hpp"
 #include "modules/armor.hpp"
 #include "modules/planner/planner_params.hpp"
 #include "modules/target.hpp"
@@ -30,12 +31,14 @@ struct DetToTrack {};
 struct TrackToPlan {};
 /// 规划瞄准点 → 跟踪画图；跟踪不当门铃。
 struct PlanToDraw {};
+/// 规划命令 → UART；UART 的 InputTrigger 门铃。
+struct PlanToUart {};
 
 struct CameraParamsTopic {};
 struct DetectParamsTopic {};
 struct TrackParamsTopic {};
 struct PlannerParamsTopic {};
-struct GimbalParamsTopic {};
+struct UartParamsTopic {};
 /// 云台状态只留最新一拍。
 struct GimbalStateLatest {};
 
