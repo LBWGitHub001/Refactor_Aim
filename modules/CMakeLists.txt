@@ -68,6 +68,7 @@ if(AUTO_AIM_WITH_ALGO)
 endif()
 
 if(AUTO_AIM_WITH_IO)
+  add_subdirectory(uart)
   add_subdirectory(gimbal/serial)
 
   add_library(io STATIC
