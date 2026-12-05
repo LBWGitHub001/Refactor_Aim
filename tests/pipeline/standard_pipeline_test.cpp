@@ -3,7 +3,7 @@
 #include <string>
 
 #include "apps/mpc_debug/application.hpp"
-#include "modules/planner/planner_module.hpp"
+#include "modules/planner/plan_process.hpp"
 #include "tasks/auto_aim/target.hpp"
 
 namespace

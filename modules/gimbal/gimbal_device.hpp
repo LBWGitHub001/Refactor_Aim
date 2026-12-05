@@ -1,5 +1,5 @@
-#ifndef MODULES_CAMERA_GIMBAL_MODULE_HPP
-#define MODULES_CAMERA_GIMBAL_MODULE_HPP
+#ifndef MODULES_GIMBAL_GIMBAL_DEVICE_HPP
+#define MODULES_GIMBAL_GIMBAL_DEVICE_HPP
 
 #include <chrono>
 #include <memory>
@@ -14,7 +14,8 @@
 namespace modules
 {
 
-/// 串口云台设备。读线程在 `io::Gimbal` 里；状态写入 GlobalBus。
+/// 云台 Device。串口读线程在 `io::Gimbal` 里；状态写入 GlobalBus。
+/// 跟踪 / 规划只看见 `GimbalLink`，不 include 本头。
 template <typename App>
 struct GimbalDevice : tact::Device<App>, io::GimbalLink
 {
@@ -123,4 +124,4 @@ struct GimbalDevice : tact::Device<App>, io::GimbalLink
 
 }  // namespace modules
 
-#endif  // MODULES_CAMERA_GIMBAL_MODULE_HPP
+#endif  // MODULES_GIMBAL_GIMBAL_DEVICE_HPP

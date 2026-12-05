@@ -12,7 +12,7 @@
 namespace modules
 {
 
-/// 相机设备。自有线程里 `read` 后 `send`，不等检测。
+/// 相机 Device。自有线程反复调 `run()`：读一帧就 `send`，不等检测。
 template <typename App>
 struct CameraDevice : tact::Device<App, tact::OutPort<types::ImageFrame, CamToDet>>
 {
@@ -42,7 +42,23 @@ struct CameraDevice : tact::Device<App, tact::OutPort<types::ImageFrame, CamToDe
     if (worker_.joinable()) {
       return;
     }
-    worker_ = std::thread([this] { loop(); });
+    worker_ = std::thread([this] {
+      while (!this->stopping()) {
+        run();
+      }
+    });
+  }
+
+  /// 一拍：读图并覆盖发给检测。
+  void run() override
+  {
+    if (impl_ == nullptr) {
+      return;
+    }
+    types::ImageFrame frame;
+    frame.id = next_id++;
+    impl_->read(frame.img, frame.timestamp);
+    this->Port::template send<CamToDet>(std::move(frame));
   }
 
   /// 测试用：直接往端口塞一帧，不经过硬件。
@@ -61,16 +77,6 @@ struct CameraDevice : tact::Device<App, tact::OutPort<types::ImageFrame, CamToDe
   }
 
  private:
-  void loop()
-  {
-    while (!this->stopping()) {
-      types::ImageFrame frame;
-      frame.id = next_id++;
-      impl_->read(frame.img, frame.timestamp);
-      this->Port::template send<CamToDet>(std::move(frame));
-    }
-  }
-
   std::unique_ptr<io::Camera> impl_;
   std::mutex join_mu_;
   std::thread worker_;

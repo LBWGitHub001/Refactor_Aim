@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "modules/camera/camera_module.hpp"
-#include "modules/camera/gimbal_module.hpp"
 #include "modules/detector/detector_module.hpp"
+#include "modules/gimbal/gimbal_device.hpp"
 #include "modules/planner/planner_module.hpp"
 #include "modules/tracker/tracker_module.hpp"
 #include "params_initial.hpp"

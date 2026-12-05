@@ -1,0 +1,124 @@
+#ifndef MODULES_PLANNER_PLAN_PROCESS_HPP
+#define MODULES_PLANNER_PLAN_PROCESS_HPP
+
+#include <cmath>
+#include <memory>
+#include <optional>
+
+#ifdef AUTO_AIM_WITH_ALGO
+#include "tasks/auto_aim/planner/planner.hpp"
+#endif
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <nlohmann/json.hpp>
+#include <omniscope/omniscope.hpp>
+#endif
+#include "io/gimbal/gimbal_link.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
+#include "tools/math_tools.hpp"
+
+namespace modules
+{
+
+template <typename App>
+struct PlannerModule;
+
+#ifdef AUTO_AIM_WITH_ALGO
+/// 源程序用 hypot(yaw0-gs.yaw, pitch0+gs.pitch) 和 fire_thresh 比，不用 Plan::fire。
+///
+/// @param plan `Planner::plan` 的输出，用其中的 yaw0/pitch0
+/// @param gs 这一拍云台角，单位弧度
+/// @param fire_thresh 开火角误差阈值，单位弧度
+/// @return 瞄准误差小于阈值则为真
+inline bool command_fire(
+  const auto_aim::Plan & plan, const io::GimbalState & gs, double fire_thresh)
+{
+  const double yaw_err = tools::limit_rad(plan.yaw0 - static_cast<double>(gs.yaw));
+  const double pitch_err = plan.pitch0 + static_cast<double>(gs.pitch);
+  return std::hypot(yaw_err, pitch_err) < fire_thresh;
+}
+#endif
+
+/// 规划过程。挂在 PlannerModule 上，`control` 为真才经父模块的云台 `send`。
+template <typename App>
+struct PlanProcess : tact::Process<PlannerModule<App>>
+{
+  using Base = tact::Process<PlannerModule<App>>;
+  using typename Base::GlobalAccess;
+  using ParamsBus = tact::GlobalBus<auto_aim::PlannerParams, PlannerParamsTopic>;
+  using StateBus = tact::GlobalBus<io::GimbalState, GimbalStateLatest>;
+
+  ParamsBus::ReadOnly params_;
+  StateBus::ReadOnly gimbal_state_;
+
+  /// @param parent 父规划 Module
+  explicit PlanProcess(PlannerModule<App> & parent) : Base(parent) {}
+
+  void init() override
+  {
+    CREATE_GLOBAL_BUS(params_);
+    CREATE_GLOBAL_BUS(gimbal_state_);
+#ifdef AUTO_AIM_WITH_ALGO
+    planner_ = std::make_unique<auto_aim::Planner>(params_.value());
+#endif
+  }
+
+  /// 读最新云台状态，规划一拍。空目标不下发。
+  ///
+  /// @param target 跟踪槽里的目标，可为空
+  /// @param gimbal 父模块注入的云台，禁止经 parent() 找兄弟 Device
+  /// @return 给跟踪画点用的瞄准点；`valid` 表示这一拍有控制
+  AimDebug apply(const std::optional<auto_aim::Target> & target, io::GimbalLink & gimbal)
+  {
+    AimDebug debug;
+#ifdef AUTO_AIM_WITH_ALGO
+    if (planner_ == nullptr) {
+      return debug;
+    }
+    const io::GimbalState * gs = gimbal_state_.latest();
+    io::GimbalState state{};
+    if (gs != nullptr) {
+      state = *gs;
+    }
+    const auto_aim::Plan plan = planner_->plan(target, static_cast<double>(state.bullet_speed));
+    debug.xyza = planner_->debug_xyza;
+    debug.valid = plan.control;
+    if (!plan.control) {
+      return debug;
+    }
+    const bool fire = command_fire(plan, state, planner_->fire_thresh());
+    io::GimbalCommand cmd;
+    cmd.control = plan.control;
+    cmd.fire = fire;
+    cmd.yaw = plan.yaw;
+    cmd.yaw_vel = plan.yaw_vel;
+    cmd.yaw_acc = plan.yaw_acc;
+    cmd.pitch = plan.pitch;
+    cmd.pitch_vel = plan.pitch_vel;
+    cmd.pitch_acc = plan.pitch_acc;
+    gimbal.send(cmd);
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+    nlohmann::json data;
+    data["plan_yaw"] = plan.yaw;
+    data["plan_pitch"] = plan.pitch;
+    data["plan_yaw0"] = plan.yaw0;
+    data["plan_pitch0"] = plan.pitch0;
+    data["fire"] = fire ? 1 : 0;
+    omniscope::plot(data);
+#endif
+#else
+    (void)target;
+    (void)gimbal;
+#endif
+    return debug;
+  }
+
+ private:
+#ifdef AUTO_AIM_WITH_ALGO
+  std::unique_ptr<auto_aim::Planner> planner_;
+#endif
+};
+
+}  // namespace modules
+
+#endif  // MODULES_PLANNER_PLAN_PROCESS_HPP
