@@ -2,4 +2,4 @@ Vendored from auto_aim_ (git@github.com:nuaa-rm/auto_aim_.git)
 commit 21ffb8042633226d307e0cb7a28d030030f62a33
 Kept: MPC debug line (auto_aim_debug_mpc + sentry.yaml), TinyMPC, hikrobot, serial gimbal.
 Dropped: Aimer, Shooter, CBoard, auto_buff, omniperception, ROS2, other apps.
-Algorithm formulas kept; params come from ParaServer; detect/track/plan Process files live in modules and do not include io.
+Algorithm formulas kept; params come from ParaServer; detect/track/plan Process and camera/gimbal Device live in modules.

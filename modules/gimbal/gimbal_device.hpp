@@ -6,8 +6,8 @@
 #include <mutex>
 #include <vector>
 
-#include "io/gimbal/gimbal.hpp"
-#include "io/gimbal/gimbal_link.hpp"
+#include "modules/gimbal/gimbal.hpp"
+#include "modules/gimbal_link.hpp"
 #include "modules/topics.hpp"
 #include "modules/tact.hpp"
 

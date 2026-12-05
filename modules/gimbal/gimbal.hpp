@@ -9,7 +9,7 @@
 #include <thread>
 #include <tuple>
 
-#include "gimbal_link.hpp"
+#include "modules/gimbal_link.hpp"
 #include "gimbal_params.hpp"
 #include "protocol.hpp"
 #include "serial/serial.h"

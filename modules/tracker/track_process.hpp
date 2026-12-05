@@ -6,7 +6,7 @@
 #ifdef AUTO_AIM_WITH_ALGO
 #include "modules/tracker/tracker.hpp"
 #endif
-#include "io/gimbal/gimbal_link.hpp"
+#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 

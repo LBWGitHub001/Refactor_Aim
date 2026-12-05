@@ -9,9 +9,9 @@
 
 #include "tact/core/data/timestamp.hpp"
 
-#include "io/camera/camera_params.hpp"
-#include "io/gimbal/gimbal_params.hpp"
-#include "io/gimbal/protocol.hpp"
+#include "modules/camera/camera_params.hpp"
+#include "modules/gimbal/gimbal_params.hpp"
+#include "modules/gimbal/protocol.hpp"
 #include "modules/armor.hpp"
 #include "modules/planner/planner_params.hpp"
 #include "modules/target.hpp"

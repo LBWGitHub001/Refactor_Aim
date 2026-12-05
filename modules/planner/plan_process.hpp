@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
 #endif
-#include "io/gimbal/gimbal_link.hpp"
+#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"

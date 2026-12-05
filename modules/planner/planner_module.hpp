@@ -1,7 +1,7 @@
 #ifndef MODULES_PLANNER_PLANNER_MODULE_HPP
 #define MODULES_PLANNER_PLANNER_MODULE_HPP
 
-#include "io/gimbal/gimbal_link.hpp"
+#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "plan_process.hpp"

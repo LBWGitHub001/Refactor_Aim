@@ -5,7 +5,7 @@
 #include <mutex>
 #include <thread>
 
-#include "io/camera/camera.hpp"
+#include "modules/camera/camera.hpp"
 #include "modules/topics.hpp"
 #include "modules/tact.hpp"
 

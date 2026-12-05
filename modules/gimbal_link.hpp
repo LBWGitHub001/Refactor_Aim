@@ -5,7 +5,7 @@
 
 #include <Eigen/Geometry>
 
-#include "io/gimbal/protocol.hpp"
+#include "modules/gimbal/protocol.hpp"
 
 namespace io
 {

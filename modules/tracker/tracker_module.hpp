@@ -1,7 +1,7 @@
 #ifndef MODULES_TRACKER_TRACKER_MODULE_HPP
 #define MODULES_TRACKER_TRACKER_MODULE_HPP
 
-#include "io/gimbal/gimbal_link.hpp"
+#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "track_process.hpp"

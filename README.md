@@ -2,7 +2,7 @@
 
 RoboMaster 机载自瞄。装配单位都是 TacT 组件：Application、Initial、Device、Module、Process。
 
-源行为对齐 `auto_aim_debug_mpc`。算法公式不改；检测 / 跟踪 / 规划是挂在 Module 上的 Process，不 include `io`。
+源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 跟踪 / 规划是挂在 Module 上的 Process；相机、云台是 Device。硬件实现跟对应 Device 放在同一目录。
 
 ## 组件
 
@@ -23,7 +23,7 @@ Application
 ## 依赖方向
 
 ```
-apps/mpc_debug → modules → io → types / tools
+apps/mpc_debug → modules → types / tools
 ```
 
 ## 构建
