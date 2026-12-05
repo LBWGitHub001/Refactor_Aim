@@ -53,7 +53,7 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
   using Base = tact::Process<PlannerModule<App>>;
   using typename Base::GlobalAccess;
   using ParamsBus = tact::GlobalBus<auto_aim::PlannerParams, PlannerParamsTopic>;
-  using StateBus = tact::GlobalBus<io::GimbalState, GimbalStateLatest>;
+  using StateBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
 
   ParamsBus::ReadOnly params_;
   StateBus::ReadOnly gimbal_state_;
@@ -64,7 +64,7 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
   void init() override
   {
     CREATE_GLOBAL_BUS(params_);
-    CREATE_GLOBAL_BUS(gimbal_state_);
+    gimbal_state_ = this->parent().parent().gimbal_states;
 #ifdef AUTO_AIM_WITH_ALGO
     planner_ = std::make_unique<auto_aim::Planner>(params_.value());
 #endif

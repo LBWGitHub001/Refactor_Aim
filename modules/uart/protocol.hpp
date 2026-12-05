@@ -23,6 +23,7 @@ struct __attribute__((packed)) FrameTail
 enum Recv_ID
 {
   GimbalMsg = 0x14,
+  ChassisMsg = 0x86,
 };
 
 enum Send_ID
@@ -36,6 +37,13 @@ struct __attribute__((packed)) GimbalToVision
   float roll;
   float pitch;
   float yaw;
+};
+
+struct __attribute__((packed)) ChassisToVision
+{
+  float acc_x;
+  float acc_y;
+  float acc_z;
 };
 
 struct __attribute__((packed)) VisionToGimbal
@@ -53,6 +61,7 @@ struct __attribute__((packed)) VisionToGimbal
 
 static_assert(sizeof(GimbalToVision) == 13);
 static_assert(sizeof(VisionToGimbal) == 27);
+static_assert(sizeof(ChassisToVision) == 12);
 
 enum class GimbalMode
 {
@@ -71,6 +80,14 @@ struct GimbalState
   float bullet_speed = 0;
   uint16_t bullet_count = 0;
   Eigen::Quaterniond q{1, 0, 0, 0};
+};
+
+/// 底盘加速度，云台系。
+struct ChassisState
+{
+  float acc_x = 0;
+  float acc_y = 0;
+  float acc_z = 0;
 };
 
 }  // namespace io

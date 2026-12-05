@@ -39,8 +39,10 @@ struct DetectParamsTopic {};
 struct TrackParamsTopic {};
 struct PlannerParamsTopic {};
 struct UartParamsTopic {};
-/// 云台状态只留最新一拍。
-struct GimbalStateLatest {};
+/// 云台状态时间表。跟踪按图像时刻插值，规划开火读 latest。
+struct GimbalStateTopic {};
+/// 底盘加速度时间表。按图像时刻线性插值。
+struct ChassisStateTopic {};
 
 /// 相机一帧。`CameraDevice` 发出，`DetectorModule` 接收。
 struct ImageFrame

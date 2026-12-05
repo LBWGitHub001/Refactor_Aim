@@ -19,7 +19,7 @@ Application
 - 检测 / 选板 / PnP / Kalman / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
 - 相机是 **Device**。框架不 `spin` 它；`main` 里 `start()` 再 `Application::spin()`。
 - UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<PlanToUart>`。
-- 跟踪只注入 `GimbalLink::q()`；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
+- 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
 
 ## 依赖方向
 

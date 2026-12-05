@@ -6,7 +6,6 @@
 #include <exception>
 #include <memory>
 #include <mutex>
-#include <tuple>
 #include <vector>
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
@@ -15,23 +14,20 @@
 #ifdef AUTO_AIM_WITH_IO
 #include "modules/uart/uart_port.hpp"
 #endif
-#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
-#include "tools/thread_safe_queue.hpp"
 
 namespace modules
 {
 
-/// UART Module。框架线程发规划命令；serialPro 自持线程收云台帧。
+/// UART Module。框架线程发规划命令；serialPro 自持线程收云台 / 底盘帧。
 ///
-/// 无 OutPort。RX 写 `GimbalStateLatest` 并入队供 `q(t)`。跟踪只看见 `GimbalLink::q`。
+/// 无 OutPort。RX 只 `put` 进 GimbalStateMemory / ChassisStateMemory，不自己插值。
 template <typename App>
 struct UartModule : tact::Module<
                       App,
                       tact::InputTrigger<PlanToUart>,
-                      tact::InPort<io::GimbalCommand, PlanToUart>>,
-                    io::GimbalLink
+                      tact::InPort<io::GimbalCommand, PlanToUart>>
 {
   using Base = tact::Module<
     App,
@@ -40,10 +36,12 @@ struct UartModule : tact::Module<
   using typename Base::Port;
   using typename Base::GlobalAccess;
   using ParamsBus = tact::GlobalBus<io::UartParams, UartParamsTopic>;
-  using StateBus = tact::GlobalBus<io::GimbalState, GimbalStateLatest>;
+  using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
+  using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisStateTopic>;
 
   ParamsBus::ReadOnly params_;
-  StateBus * state_bus = nullptr;
+  GimbalBus * gimbal_bus = nullptr;
+  ChassisBus * chassis_bus = nullptr;
 
   /// @param parent 装配根
   explicit UartModule(App & parent) : Base(parent) {}
@@ -54,7 +52,8 @@ struct UartModule : tact::Module<
   void init() override
   {
     CREATE_GLOBAL_BUS(params_);
-    CREATE_GLOBAL_BUS(state_bus);
+    gimbal_bus = &this->parent().gimbal_states;
+    chassis_bus = &this->parent().chassis_states;
   }
 
   /// 打开 serialPro 并起读线程。测试可以不调。
@@ -68,6 +67,9 @@ struct UartModule : tact::Module<
     port_ = std::make_unique<UartPort>();
     port_->registerCallback(io::Recv_ID::GimbalMsg, [this](const io::GimbalToVision & msg) {
       on_gimbal_frame(msg);
+    });
+    port_->registerCallback(io::Recv_ID::ChassisMsg, [this](const io::ChassisToVision & msg) {
+      on_chassis_frame(msg);
     });
     try {
       port_->open_and_spin(params_.value().com_port, params_.value().baud_rate);
@@ -98,39 +100,25 @@ struct UartModule : tact::Module<
 #endif
   }
 
-  Eigen::Quaterniond q(std::chrono::steady_clock::time_point t) override
+  /// 测试用：没有硬件时往云台时间表写一拍。
+  void inject_state(
+    const io::GimbalState & state,
+    std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    {
-      std::lock_guard<std::mutex> lock(mu_);
-      q_log_.push_back(t);
-#ifdef AUTO_AIM_WITH_IO
-      if (port_ == nullptr) {
-        return q_override_;
-      }
-#else
-      return q_override_;
-#endif
-    }
-#ifdef AUTO_AIM_WITH_IO
-    return UartPort::interpolate_q(rx_queue_, t);
-#endif
-  }
-
-  /// 测试用：没有硬件时往状态总线写一拍。
-  void inject_state(const io::GimbalState & state)
-  {
-    if (state_bus != nullptr) {
-      state_bus->put(to_ts(std::chrono::steady_clock::now()), state);
+    if (gimbal_bus != nullptr) {
+      gimbal_bus->put(to_ts(t), state);
     }
   }
 
-  std::vector<std::chrono::steady_clock::time_point> q_log() const
+  /// 测试用：没有硬件时往底盘时间表写一拍。
+  void inject_chassis(
+    const io::ChassisState & state,
+    std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    std::lock_guard<std::mutex> lock(mu_);
-    return q_log_;
+    if (chassis_bus != nullptr) {
+      chassis_bus->put(to_ts(t), state);
+    }
   }
-
-  void set_q_override(const Eigen::Quaterniond & q) { q_override_ = q; }
 
   io::GimbalCommand last_sent() const
   {
@@ -170,14 +158,27 @@ struct UartModule : tact::Module<
  private:
   void on_gimbal_frame(const io::GimbalToVision & msg)
   {
-    rx_queue_.push({msg, std::chrono::steady_clock::now()});
 #ifdef AUTO_AIM_WITH_IO
     const io::GimbalState st = UartPort::make_state(msg);
 #else
     const io::GimbalState st{};
+    (void)msg;
 #endif
-    if (state_bus != nullptr) {
-      state_bus->put(to_ts(std::chrono::steady_clock::now()), st);
+    if (gimbal_bus != nullptr) {
+      gimbal_bus->put(to_ts(std::chrono::steady_clock::now()), st);
+    }
+  }
+
+  void on_chassis_frame(const io::ChassisToVision & msg)
+  {
+#ifdef AUTO_AIM_WITH_IO
+    const io::ChassisState st = UartPort::make_chassis_state(msg);
+#else
+    const io::ChassisState st{};
+    (void)msg;
+#endif
+    if (chassis_bus != nullptr) {
+      chassis_bus->put(to_ts(std::chrono::steady_clock::now()), st);
     }
   }
 
@@ -185,12 +186,8 @@ struct UartModule : tact::Module<
 #ifdef AUTO_AIM_WITH_IO
   std::unique_ptr<UartPort> port_;
 #endif
-  tools::ThreadSafeQueue<std::tuple<io::GimbalToVision, std::chrono::steady_clock::time_point>>
-    rx_queue_{1000};
   io::GimbalCommand last_sent_{};
   std::vector<io::GimbalCommand> sent_;
-  std::vector<std::chrono::steady_clock::time_point> q_log_;
-  Eigen::Quaterniond q_override_{Eigen::Quaterniond::Identity()};
 };
 
 }  // namespace modules

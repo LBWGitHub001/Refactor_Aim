@@ -3,8 +3,6 @@
 #include <cmath>
 #include <exception>
 
-#include "tools/math_tools.hpp"
-
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
 #endif
@@ -98,27 +96,13 @@ io::GimbalState UartPort::make_state(const io::GimbalToVision & msg)
   return st;
 }
 
-Eigen::Quaterniond UartPort::interpolate_q(
-  tools::ThreadSafeQueue<std::tuple<io::GimbalToVision, std::chrono::steady_clock::time_point>> &
-    queue,
-  std::chrono::steady_clock::time_point t)
+io::ChassisState UartPort::make_chassis_state(const io::ChassisToVision & msg)
 {
-  while (true) {
-    auto [msg_a, t_a] = queue.pop();
-    auto [msg_b, t_b] = queue.front();
-    const auto t_ab = tools::delta_time(t_a, t_b);
-    const auto t_ac = tools::delta_time(t_a, t);
-    const double k = t_ac / t_ab;
-    const Eigen::Quaterniond q_a = euler_deg_to_q(msg_a.roll, msg_a.pitch, msg_a.yaw);
-    const Eigen::Quaterniond q_b = euler_deg_to_q(msg_b.roll, msg_b.pitch, msg_b.yaw);
-    const Eigen::Quaterniond q_c = q_a.slerp(k, q_b).normalized();
-    if (t < t_a) {
-      return q_c;
-    }
-    if (t_a < t && t <= t_b) {
-      return q_c;
-    }
-  }
+  io::ChassisState st;
+  st.acc_x = msg.acc_x;
+  st.acc_y = msg.acc_y;
+  st.acc_z = msg.acc_z;
+  return st;
 }
 
 }  // namespace modules

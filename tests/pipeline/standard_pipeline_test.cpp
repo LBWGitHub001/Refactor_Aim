@@ -1,6 +1,9 @@
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <string>
+
+#include <Eigen/Geometry>
 
 #include "apps/mpc_debug/application.hpp"
 #include "modules/planner/plan_process.hpp"
@@ -85,6 +88,15 @@ Q_pitch: [9e6, 0]
 R_pitch: [1]
 )";
 
+io::GimbalState make_gs(float yaw, float pitch, const Eigen::Quaterniond & q)
+{
+  io::GimbalState gs;
+  gs.yaw = yaw;
+  gs.pitch = pitch;
+  gs.q = q;
+  return gs;
+}
+
 }  // namespace
 
 int main()
@@ -117,15 +129,61 @@ int main()
   {
     mpc_debug::Application app(kTestYaml);
     app.init();
+    const auto t0 = std::chrono::steady_clock::now();
+    const auto t1 = t0 + std::chrono::milliseconds(10);
+    const auto t_mid = t0 + std::chrono::milliseconds(5);
+    const Eigen::Quaterniond q0 = Eigen::Quaterniond::Identity();
+    const Eigen::Quaterniond q1 =
+      Eigen::AngleAxisd(0.2, Eigen::Vector3d::UnitZ()) * Eigen::Quaterniond::Identity();
+    app.gimbal_states.put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
+    app.gimbal_states.put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
+
+    const auto mid = app.gimbal_states.at(modules::to_ts(t_mid));
+    expect(mid.has_value() && mid->get() != nullptr, "gimbal mid interpolate");
+    if (mid.has_value() && mid->get() != nullptr) {
+      expect(std::abs(mid->get()->yaw - 0.1f) < 1e-5f, "gimbal yaw lerp");
+      expect(std::abs(mid->get()->pitch - 0.05f) < 1e-5f, "gimbal pitch lerp");
+      const Eigen::Quaterniond q_exp = q0.slerp(0.5, q1).normalized();
+      expect(mid->get()->q.angularDistance(q_exp) < 1e-6, "gimbal q slerp");
+    }
+
+    const auto early = app.gimbal_states.at(modules::to_ts(t0 - std::chrono::milliseconds(5)));
+    expect(early.has_value() && early->get() != nullptr, "gimbal clamp early");
+    if (early.has_value() && early->get() != nullptr) {
+      expect(early->get()->yaw == 0.0f, "gimbal clamp early yaw");
+    }
+    const auto late = app.gimbal_states.at(modules::to_ts(t1 + std::chrono::milliseconds(5)));
+    expect(late.has_value() && late->get() != nullptr, "gimbal clamp late");
+    if (late.has_value() && late->get() != nullptr) {
+      expect(late->get()->yaw == 0.2f, "gimbal clamp late yaw");
+    }
+
+    io::ChassisState c0{};
+    c0.acc_x = 0.0f;
+    c0.acc_y = 1.0f;
+    c0.acc_z = 2.0f;
+    io::ChassisState c1{};
+    c1.acc_x = 2.0f;
+    c1.acc_y = 3.0f;
+    c1.acc_z = 4.0f;
+    app.chassis_states.put(modules::to_ts(t0), c0);
+    app.chassis_states.put(modules::to_ts(t1), c1);
+    const auto cmid = app.chassis_states.at(modules::to_ts(t_mid));
+    expect(cmid.has_value() && cmid->get() != nullptr, "chassis mid interpolate");
+    if (cmid.has_value() && cmid->get() != nullptr) {
+      expect(std::abs(cmid->get()->acc_x - 1.0f) < 1e-5f, "chassis acc_x lerp");
+      expect(std::abs(cmid->get()->acc_y - 2.0f) < 1e-5f, "chassis acc_y lerp");
+      expect(std::abs(cmid->get()->acc_z - 3.0f) < 1e-5f, "chassis acc_z lerp");
+    }
+
     modules::ImageFrame frame;
     frame.id = 7;
-    frame.timestamp = std::chrono::steady_clock::now();
+    frame.timestamp = t_mid;
     app.camera.inject(frame);
     app.spin_once();
-    const auto q_log = app.uart.q_log();
-    expect(!q_log.empty(), "tracker queried q");
-    if (!q_log.empty()) {
-      expect(q_log.back() == frame.timestamp, "q(t) uses image timestamp");
+    expect(app.tracker.last_q_time == t_mid, "q(t) uses image timestamp");
+    if (mid.has_value() && mid->get() != nullptr) {
+      expect(app.tracker.last_q.angularDistance(mid->get()->q) < 1e-6, "tracker uses interpolated q");
     }
     expect(app.uart.sent_log().empty(), "empty target does not send");
   }
@@ -144,7 +202,6 @@ int main()
     slot.target = auto_aim::Target(3.0, 0.0, 0.2, 0.0);
     app.tracker.inject(std::move(slot));
     app.spin_once();
-    // UART 排在规划前面，同一次 spin_once 先 run UART 再规划 send，再跑一拍才写出。
     app.spin_once();
     const auto sent = app.uart.sent_log();
     expect(!sent.empty(), "control true sends");

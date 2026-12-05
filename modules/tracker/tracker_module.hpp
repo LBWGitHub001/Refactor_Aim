@@ -1,11 +1,14 @@
 #ifndef MODULES_TRACKER_TRACKER_MODULE_HPP
 #define MODULES_TRACKER_TRACKER_MODULE_HPP
 
+#include <chrono>
 #include <list>
+#include <optional>
 #include <utility>
 
+#include <Eigen/Geometry>
+
 #include "kalman_process.hpp"
-#include "modules/gimbal_link.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "pnp_process.hpp"
@@ -23,7 +26,7 @@ namespace modules
 {
 
 /// 输入触发听检测。同一次 `run` 里顺序选板、PnP、Kalman，不新增端口。
-/// 规划画点走第二条 InPort，不当门铃。
+/// 规划画点走第二条 InPort，不当门铃。姿态从 GimbalStateMemory `at(图像时刻)` 取。
 template <typename App>
 struct TrackerModule : tact::Module<
                          App,
@@ -39,17 +42,22 @@ struct TrackerModule : tact::Module<
     tact::InPort<AimDebug, PlanToDraw>,
     tact::OutPort<TrackFrame, TrackToPlan>>;
   using typename Base::Port;
+  using typename Base::GlobalAccess;
+  using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
 
-  io::GimbalLink & gimbal;
+  GimbalBus::ReadOnly gimbal_state_;
   SelectProcess<App> select;
   PnpProcess<App> pnp;
   KalmanProcess<App> kalman;
+  std::chrono::steady_clock::time_point last_q_time{};
+  Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  /// @param link 只用来按图像时刻查 `q()`，禁止通过 parent() 找 UART
-  explicit TrackerModule(App & parent, io::GimbalLink & link)
-  : Base(parent), gimbal(link), select(*this), pnp(*this), kalman(*this)
+  explicit TrackerModule(App & parent)
+  : Base(parent), select(*this), pnp(*this), kalman(*this)
   {}
+
+  void init() override { gimbal_state_ = this->parent().gimbal_states; }
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame)
@@ -65,9 +73,13 @@ struct TrackerModule : tact::Module<
     }
     TrackFrame out;
     out.armors = in->armors;
-    const Eigen::Quaterniond q = gimbal.q(in->image.timestamp);
+    last_q_time = in->image.timestamp;
+    last_q = Eigen::Quaterniond::Identity();
+    if (auto hit = gimbal_state_.at(to_ts(in->image.timestamp))) {
+      last_q = hit->get()->q;
+    }
     std::list<auto_aim::Armor> selected = select.apply(in->armors, kalman.hint());
-    std::list<auto_aim::Armor> solved = pnp.apply(std::move(selected), q);
+    std::list<auto_aim::Armor> solved = pnp.apply(std::move(selected), last_q);
     out.target = kalman.apply(solved, in->image.timestamp);
 #ifdef AUTO_AIM_WITH_ALGO
 #ifdef AUTO_AIM_WITH_OMNISCOPE

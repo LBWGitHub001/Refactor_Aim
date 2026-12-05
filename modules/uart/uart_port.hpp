@@ -1,15 +1,12 @@
 #ifndef MODULES_UART_UART_PORT_HPP
 #define MODULES_UART_UART_PORT_HPP
 
-#include <chrono>
 #include <string>
-#include <tuple>
 
 #include "serialPro/serialPro.h"
 
 #include "modules/gimbal_link.hpp"
 #include "modules/uart/protocol.hpp"
-#include "tools/thread_safe_queue.hpp"
 
 namespace modules
 {
@@ -43,15 +40,8 @@ class UartPort : public sp::serialPro<io::FrameHead, io::FrameTail>
   /// 把度制云台帧换成弧度 `GimbalState`。
   static io::GimbalState make_state(const io::GimbalToVision & msg);
 
-  /// 弹出直到 `t` 落在相邻两帧之间，再 slerp。队列不足两帧时阻塞。
-  ///
-  /// @param queue 读线程写入的度制帧
-  /// @param t 通常是图像时刻
-  /// @return 插值后的云台到世界四元数
-  static Eigen::Quaterniond interpolate_q(
-    tools::ThreadSafeQueue<std::tuple<io::GimbalToVision, std::chrono::steady_clock::time_point>> &
-      queue,
-    std::chrono::steady_clock::time_point t);
+  /// 把底盘上行帧换成云台系加速度。
+  static io::ChassisState make_chassis_state(const io::ChassisToVision & msg);
 };
 
 }  // namespace modules

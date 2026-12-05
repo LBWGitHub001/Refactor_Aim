@@ -43,7 +43,7 @@ struct PnpProcess : tact::Process<TrackerModule<App>>
   /// 用图像时刻的云台姿态设 `R_gimbal2world`，再对每块板解 PnP 和 yaw。
   ///
   /// @param selected 选板给出的 2D 板，可为空
-  /// @param q 云台到世界的四元数，通常是 `GimbalLink::q(图像时刻)`
+  /// @param q 云台到世界的四元数，通常来自 `GimbalStateMemory::at(图像时刻)`
   /// @return 写好 xyz/yaw 的板；空输入原样返回空
   std::list<auto_aim::Armor> apply(
     std::list<auto_aim::Armor> selected, const Eigen::Quaterniond & q)

@@ -6,6 +6,8 @@
 
 #include "modules/camera/camera_module.hpp"
 #include "modules/detector/detector_module.hpp"
+#include "modules/memory/chassis_state_memory.hpp"
+#include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/planner/planner_module.hpp"
 #include "modules/tracker/tracker_module.hpp"
 #include "modules/uart/uart_module.hpp"
@@ -15,10 +17,12 @@
 namespace mpc_debug
 {
 
-/// MPC 调试线装配根。`uart` 必须在 `tracker` 之前构造，因为跟踪注入 `q()`。
+/// MPC 调试线装配根。云台 / 底盘 Memory 是 Application 成员；模块 init 里绑这一份。
 struct Application : tact::Application<>
 {
   ParamsInitial<Application> params;
+  modules::GimbalStateMemory gimbal_states{1000};
+  modules::ChassisStateMemory chassis_states{1000};
   modules::CameraDevice<Application> camera;
   modules::UartModule<Application> uart;
   modules::DetectorModule<Application> detector;
@@ -35,7 +39,7 @@ struct Application : tact::Application<>
     camera(*this),
     uart(*this),
     detector(*this),
-    tracker(*this, uart),
+    tracker(*this),
     planner(*this)
   {}
 };
