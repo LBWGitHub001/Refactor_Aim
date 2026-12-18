@@ -14,18 +14,19 @@
 #include "modules/params_initial.hpp"
 #include "modules/tact.hpp"
 
+#include "modules/target/target_module.hpp"
+
 namespace mpc_debug
 {
 
-/// MPC 调试线装配根。云台 / 底盘 Memory 是 Application 成员；构造时显式传入模块。
+/// MPC 调试线装配根。状态由 TacT 应用级 GSM 按 Topic 持有。
 struct Application : tact::Application<>
 {
   modules::ParamsInitial<Application> params;
-  modules::GimbalStateMemory gimbal_states{1000};
-  modules::ChassisStateMemory chassis_states{1000};
   modules::CameraDevice<Application> camera;
   modules::UartModule<Application> uart;
   modules::DetectorModule<Application> detector;
+  modules::TargetModule<Application> target{*this};
   modules::TrackerModule<Application> tracker;
   modules::PlannerModule<Application> planner;
 
@@ -35,17 +36,17 @@ struct Application : tact::Application<>
   explicit Application(std::string source)
   : params(*this, std::move(source)),
     camera(*this),
-    uart(*this, gimbal_states, chassis_states),
+    uart(*this),
     detector(*this),
-    tracker(*this, gimbal_states),
-    planner(*this, gimbal_states)
+    tracker(*this),
+    planner(*this)
   {
   }
 };
 
 static_assert(
   tact::check_application<
-    modules::CameraDevice<Application>, modules::DetectorModule<Application>,
+    modules::CameraDevice<Application>, modules::DetectorModule<Application>, modules::TargetModule<Application>,
     modules::TrackerModule<Application>, modules::PlannerModule<Application>,
     modules::UartModule<Application>>(),
   "mpc_debug 端口必须 1-1");

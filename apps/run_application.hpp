@@ -32,7 +32,6 @@ int run_application(int argc, char ** argv, const std::string & default_path)
     }
     app.request_stop();
     spinner.join();
-    app.finish();
   }
   omniscope::shutdown();
   return 0;

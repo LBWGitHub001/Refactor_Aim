@@ -11,7 +11,7 @@ struct Application : tact::Application<>
   const std::string config_path;
   modules::FrameInitial<Application, false> params{*this, config_path};
   modules::CameraDevice<Application> camera{*this};
-  modules::DriverDevice<Application, io::Gimbal> link{*this};
+  modules::UartModule<Application> uart{*this};
   modules::buff::BuffModule<Application> pipeline{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
@@ -21,15 +21,15 @@ struct Application : tact::Application<>
 
   void start()
   {
-    pipeline.start(config_path, link.open(config_path));
+    pipeline.start(config_path);
+    uart.start();
     camera.start();
   }
-
-  void finish() {}
 };
 
 static_assert(tact::check_application<
-              modules::CameraDevice<Application>, modules::buff::BuffModule<Application>>());
+              modules::CameraDevice<Application>, modules::UartModule<Application>,
+              modules::buff::BuffModule<Application>>());
 
 }  // namespace auto_buff_debug_mpc
 

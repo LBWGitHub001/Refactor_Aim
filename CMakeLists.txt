@@ -54,7 +54,7 @@ set(AUTO_AIM_WITH_INFER ${_infer_default} CACHE BOOL "Build YOLO / OpenVINO fron
 # TacT 作为子工程：关掉它自己的示例 / 测试。
 set(TACT_BUILD_EXAMPLES OFF CACHE BOOL "Build TacT examples")
 set(TACT_BUILD_TESTS OFF CACHE BOOL "Build TacT tests")
-set(TACT_VIEW_STRUCT OFF CACHE BOOL "TacT example structure graphs")
+set(TACT_VIEW_STRUCT ${AUTO_AIM_VIEW_STRUCT} CACHE BOOL "TacT structure graphs" FORCE)
 set(TACT_WITH_YAML ON CACHE BOOL "Enable TacT ParaServer")
 add_subdirectory(library/TacT)
 
@@ -78,9 +78,17 @@ if(AUTO_AIM_WITH_OMNISCOPE)
   endif()
 endif()
 
-include("${CMAKE_SOURCE_DIR}/cmake/DumpStructView.cmake")
+include("${CMAKE_SOURCE_DIR}/library/TacT/cmake/DumpStructView.cmake")
+
+if(AUTO_AIM_WITH_IO)
+  include("${CMAKE_SOURCE_DIR}/cmake/ros2.cmake")
+  ros2_init()
+  ros2_find_messages()
+  ros2_setup_interfaces()
+endif()
 
 add_subdirectory(tools)
+add_subdirectory(Driver)
 add_subdirectory(modules)
 
 function(auto_aim_add_app name ns)
@@ -94,13 +102,17 @@ function(auto_aim_add_app name ns)
     add_executable(${name} "${CMAKE_SOURCE_DIR}/apps/${name}/main.cpp")
     target_link_libraries(${name} PRIVATE ${name}_app)
   endif()
-  auto_aim_add_struct_view(${name} ${name}_app ${ns})
+  tact_add_struct_view(${name} ${name}_app ${ns})
 endfunction()
 
 auto_aim_add_app(mpc_debug mpc_debug auto_aim::modules)
 
 if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   add_subdirectory(apps)
+endif()
+
+if(AUTO_AIM_WITH_IO)
+  ros2_finalize()
 endif()
 
 if(AUTO_AIM_BUILD_TESTS)

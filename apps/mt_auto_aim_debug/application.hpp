@@ -9,9 +9,9 @@ namespace mt_auto_aim_debug
 struct Application : tact::Application<>
 {
   const std::string config_path;
-  modules::FrameInitial<Application, false> params{*this, config_path};
+  modules::FrameInitial<Application, false, true> params{*this, config_path};
   modules::CameraDevice<Application> camera{*this};
-  modules::DriverDevice<Application, io::CBoard> link{*this};
+  modules::UartModule<Application> uart{*this};
   modules::async_aim::Submission<Application> submit{*this};
   modules::async_aim::TrackingModule<Application> pipeline{*this};
 
@@ -22,15 +22,15 @@ struct Application : tact::Application<>
 
   void start()
   {
-    pipeline.start(config_path, link.open(config_path), submit.start(config_path));
+    pipeline.start(config_path, submit.start(config_path));
+    uart.start();
     camera.start();
   }
-
-  void finish() {}
 };
 
 static_assert(tact::check_application<
-              modules::CameraDevice<Application>, modules::async_aim::Submission<Application>,
+              modules::CameraDevice<Application>, modules::UartModule<Application>,
+              modules::async_aim::Submission<Application>,
               modules::async_aim::TrackingModule<Application>>());
 
 }  // namespace mt_auto_aim_debug

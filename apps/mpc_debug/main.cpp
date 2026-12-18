@@ -49,7 +49,6 @@ int main(int argc, char * argv[])
   }
   app.request_stop();
   spinner.join();
-  app.uart.send_zero();
 #ifdef AUTO_AIM_WITH_OMNISCOPE
   omniscope::shutdown();
 #endif
