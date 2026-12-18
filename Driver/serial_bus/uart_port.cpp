@@ -10,23 +10,23 @@
 static constexpr float DEG2RAD = static_cast<float>(M_PI / 180.0);
 static constexpr float RAD2DEG = static_cast<float>(180.0 / M_PI);
 
-namespace modules
+namespace io
 {
 
 UartPort::UartPort()
 {
-  registerSetter([](io::FrameHead & h, int payload_size) {
+  registerSetter([](FrameHead & h, int payload_size) {
     h.header = 0xFF;
     h.length = static_cast<uint8_t>(
-      static_cast<int>(sizeof(io::FrameHead)) + payload_size +
-      static_cast<int>(sizeof(io::FrameTail)));
+      static_cast<int>(sizeof(FrameHead)) + payload_size +
+      static_cast<int>(sizeof(FrameTail)));
   });
-  registerChecker([](const io::FrameHead & h) -> int { return h.header == 0xFF ? 0 : 1; });
+  registerChecker([](const FrameHead & h) -> int { return h.header == 0xFF ? 0 : 1; });
   // 空 checker 时 Listener 结果未初始化。恒返回 0，与源 SerialBus 一样不是 CRC。
-  registerChecker([](const io::FrameTail &, const uint8_t *, int) -> int { return 0; });
-  setGetId([](const io::FrameHead & h) { return static_cast<int>(h.id); });
-  setGetLength([](const io::FrameHead & h) -> size_t {
-    const auto min_len = sizeof(io::FrameHead) + sizeof(io::FrameTail);
+  registerChecker([](const FrameTail &, const uint8_t *, int) -> int { return 0; });
+  setGetId([](const FrameHead & h) { return static_cast<int>(h.id); });
+  setGetLength([](const FrameHead & h) -> size_t {
+    const auto min_len = sizeof(FrameHead) + sizeof(FrameTail);
     if (h.length < min_len) {
       return 0;
     }
@@ -41,12 +41,12 @@ void UartPort::open_and_spin(const std::string & port, int baud)
   spin(true);
 }
 
-bool UartPort::write_command(const io::GimbalCommand & command)
+bool UartPort::write_command(const GimbalCommand & command)
 {
   (void)command.yaw_acc;
   (void)command.pitch_acc;
 
-  io::VisionToGimbal msg{};
+  VisionToGimbal msg{};
   msg.success = command.control ? (command.fire ? 2 : 1) : 0;
   msg.yaw = command.yaw * RAD2DEG;
   msg.pitch = command.pitch * RAD2DEG;
@@ -57,9 +57,9 @@ bool UartPort::write_command(const io::GimbalCommand & command)
   msg.target_rate = 20;
   msg.target_number = 0;
 
-  io::FrameHead head;
+  FrameHead head;
   head.header = 0xFF;
-  head.id = io::Send_ID::GimbalCmd;
+  head.id = Send_ID::GimbalCmd;
   try {
     return write(head, msg);
   } catch (const std::exception & e) {
@@ -83,9 +83,12 @@ Eigen::Quaterniond UartPort::euler_deg_to_q(float roll_deg, float pitch_deg, flo
   return (yaw_aa * pitch_aa * roll_aa).normalized();
 }
 
-io::GimbalState UartPort::make_state(const io::GimbalToVision & msg)
+GimbalState UartPort::make_state(const GimbalToVision & msg)
 {
-  io::GimbalState st;
+  GimbalState st;
+  if (msg.mode <= static_cast<uint8_t>(GimbalMode::BIG_BUFF)) {
+    st.mode = static_cast<GimbalMode>(msg.mode);
+  }
   st.yaw = static_cast<float>(static_cast<double>(msg.yaw) * DEG2RAD);
   st.pitch = static_cast<float>(static_cast<double>(msg.pitch) * DEG2RAD);
   st.yaw_vel = 0.0f;
@@ -96,13 +99,13 @@ io::GimbalState UartPort::make_state(const io::GimbalToVision & msg)
   return st;
 }
 
-io::ChassisState UartPort::make_chassis_state(const io::ChassisToVision & msg)
+ChassisState UartPort::make_chassis_state(const ChassisToVision & msg)
 {
-  io::ChassisState st;
+  ChassisState st;
   st.acc_x = msg.acc_x;
   st.acc_y = msg.acc_y;
   st.acc_z = msg.acc_z;
   return st;
 }
 
-}  // namespace modules
+}  // namespace io

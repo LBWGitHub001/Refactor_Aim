@@ -23,7 +23,9 @@ struct __attribute__((packed)) FrameTail
 enum Recv_ID
 {
   GimbalMsg = 0x14,
-  ChassisMsg = 0x86,
+  ChassisMsg = 0x86,  // 旧固件的底盘加速度
+  ChassisAccMsg = 0x87,
+  ReferenceMsg = 0x2F,
 };
 
 enum Send_ID
@@ -44,6 +46,17 @@ struct __attribute__((packed)) ChassisToVision
   float acc_x;
   float acc_y;
   float acc_z;
+};
+
+struct __attribute__((packed)) ReferenceToVision
+{
+  uint8_t right_down;
+};
+static_assert(sizeof(ReferenceToVision) == 1);
+
+struct ReferenceState
+{
+  bool right_down = false;
 };
 
 struct __attribute__((packed)) VisionToGimbal
@@ -73,6 +86,7 @@ enum class GimbalMode
 
 struct GimbalState
 {
+  GimbalMode mode = GimbalMode::IDLE;
   float yaw = 0;
   float yaw_vel = 0;
   float pitch = 0;
@@ -88,6 +102,19 @@ struct ChassisState
   float acc_x = 0;
   float acc_y = 0;
   float acc_z = 0;
+};
+
+/// 发给云台的 8 个数。单位是弧度和弧度每秒；加速度字段协议里没有，发送时忽略。
+struct GimbalCommand
+{
+  bool control = false;
+  bool fire = false;
+  float yaw = 0;
+  float yaw_vel = 0;
+  float yaw_acc = 0;
+  float pitch = 0;
+  float pitch_vel = 0;
+  float pitch_acc = 0;
 };
 
 }  // namespace io

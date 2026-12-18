@@ -9,9 +9,9 @@
 #   add_subdirectory(...)                # 子目录里用 ros2_use
 #   ros2_finalize()                      # ④ 收尾检查 + 状态汇总
 #
-# 子 CMake（如 io/ros2）用法：
+# 子 CMake（如 Driver/ros2）用法：
 #   if(USE_ROS2)
-#     ros2_use(io)                       # rclcpp + std_msgs/sp_msgs + 本地消息包
+#     ros2_use(board_io)                 # rclcpp + std_msgs/sp_msgs + 本地消息包
 #   endif()
 #
 # 变量（配置后可在子目录读取）：
@@ -156,11 +156,11 @@ endmacro()
 
 # ---------------------------------------------------------------------------
 # ② 设置消息组件搜索目录并扫描（子目录可读 ROS2_MSG_*）
-#    本分支 io 桥接依赖系统包 std_msgs + sp_msgs；本地 io/ros2/msg 可选。
+#    本分支 Driver/ros2 桥接依赖系统包 std_msgs + sp_msgs；本地 Driver/ros2/msg 可选。
 # ---------------------------------------------------------------------------
 macro(ros2_find_messages)
   if(USE_ROS2)
-    set(ROS2_MSG_ROOT "${PROJECT_SOURCE_DIR}/io/ros2/msg")
+    set(ROS2_MSG_ROOT "${PROJECT_SOURCE_DIR}/Driver/ros2/msg")
     if(${ARGC} GREATER 0)
       set(ROS2_MSG_ROOT "${ARGV0}")
     endif()

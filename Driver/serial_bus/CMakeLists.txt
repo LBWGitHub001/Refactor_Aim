@@ -10,3 +10,12 @@ target_include_directories(serialPro INTERFACE
   ${CMAKE_CURRENT_SOURCE_DIR}/serialPro/include
   ${CMAKE_CURRENT_SOURCE_DIR}/serialPro/msg_serializer)
 target_link_libraries(serialPro INTERFACE serialib Threads::Threads)
+
+# 总线负责帧协议和回调，公共头文件中的 UartPort 继承 serialPro。
+add_library(serial_bus STATIC uart_port.cpp)
+target_include_directories(serial_bus PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(serial_bus PUBLIC serialPro Eigen3::Eigen yaml-cpp)
+if(TARGET OmniScope::Cpp)
+  target_link_libraries(serial_bus PRIVATE OmniScope::Cpp)
+  target_compile_definitions(serial_bus PRIVATE AUTO_AIM_WITH_OMNISCOPE=1)
+endif()

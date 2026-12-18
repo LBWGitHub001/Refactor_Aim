@@ -55,7 +55,7 @@ R_camera2gimbal: [0,0,1,-1,0,0,0,-1,0]
 t_camera2gimbal: [0.18089617453251859, 0.0038468007459533785, 0.094139945222010288]
 
 #####-----相机 / 云台-----#####
-camera_name: "hikrobot"
+camera_name: "hikCamera"
 exposure_ms: 4
 gain: 10
 vid_pid: "2bdf:0001"

@@ -15,7 +15,6 @@ struct CameraParams
   double exposure_ms = 0;
   double gain = 0;
   std::string vid_pid;
-  double gamma = 0;
 };
 
 }  // namespace io
@@ -33,11 +32,7 @@ struct convert<io::CameraParams>
     }
     out.camera_name = node["camera_name"].as<std::string>();
     out.exposure_ms = node["exposure_ms"].as<double>();
-    if (out.camera_name == "mindvision") {
-      out.gamma = node["gamma"].as<double>();
-    } else {
-      out.gain = node["gain"].as<double>();
-    }
+    out.gain = node["gain"].as<double>();
     out.vid_pid = node["vid_pid"].as<std::string>();
     return true;
   }

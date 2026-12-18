@@ -5,7 +5,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "modules/camera/camera_params.hpp"
+#include "Driver/hikCamera/camera_params.hpp"
 
 namespace modules
 {

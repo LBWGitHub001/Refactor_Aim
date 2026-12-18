@@ -5,7 +5,9 @@
 #include <mutex>
 #include <thread>
 
-#include "modules/camera/camera.hpp"
+#ifdef AUTO_AIM_WITH_IO
+#include "Driver/hikCamera/camera.hpp"
+#endif
 #include "modules/camera/frame.hpp"
 #include "modules/tact.hpp"
 
@@ -35,15 +37,18 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
   /// 初始化后打开相机，供同步逐帧驱动和异步采集共用。
   void open()
   {
+#ifdef AUTO_AIM_WITH_IO
     std::lock_guard<std::mutex> lock(join_mu_);
     if (impl_ == nullptr) {
       impl_ = std::make_unique<io::Camera>(params_.value());
     }
+#endif
   }
 
   /// 选择异步采集时由设备线程独占 run()。
   void start()
   {
+#ifdef AUTO_AIM_WITH_IO
     open();
     std::lock_guard<std::mutex> lock(join_mu_);
     if (worker_.joinable()) {
@@ -54,11 +59,13 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
         run();
       }
     });
+#endif
   }
 
   /// 一拍：读图并覆盖发给检测。
   void run() override
   {
+#ifdef AUTO_AIM_WITH_IO
     if (impl_ == nullptr) {
       return;
     }
@@ -66,6 +73,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
     frame.id = next_id++;
     impl_->read(frame.img, frame.timestamp);
     this->Port::template send<CamToDet>(std::move(frame));
+#endif
   }
 
   /// 测试用：直接往端口塞一帧，不经过硬件。
@@ -84,7 +92,9 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
   }
 
  private:
+#ifdef AUTO_AIM_WITH_IO
   std::unique_ptr<io::Camera> impl_;
+#endif
   std::mutex join_mu_;
   std::thread worker_;
 };

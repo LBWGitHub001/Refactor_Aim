@@ -4,7 +4,7 @@
 #include <mutex>
 
 #include "blend.hpp"
-#include "modules/topics.hpp"
+#include "modules/uart/topics.hpp"
 #include "tact/memory/global_memory.hpp"
 
 namespace modules
@@ -29,6 +29,7 @@ class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalState
     return memory_detail::blend_samples<Sample, io::GimbalState>(
       this->samples_, t, [](const io::GimbalState & a, const io::GimbalState & b, double k) {
         io::GimbalState out;
+        out.mode = a.mode;
         out.yaw = static_cast<float>(
           static_cast<double>(a.yaw) + k * (static_cast<double>(b.yaw) - static_cast<double>(a.yaw)));
         out.pitch = static_cast<float>(
@@ -45,5 +46,16 @@ class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalState
 };
 
 }  // namespace modules
+
+// 让 TacT 应用级 GSM 使用带插值的时间表，读写句柄仍按同一 Topic 解析。
+namespace tact
+{
+template <>
+struct global_memory_impl<io::GimbalState, modules::GimbalStateTopic>
+{
+  using type = modules::GimbalStateMemory;
+  static std::unique_ptr<type> make() { return std::make_unique<type>(); }
+};
+}  // namespace tact
 
 #endif  // MODULES_MEMORY_GIMBAL_STATE_MEMORY_HPP

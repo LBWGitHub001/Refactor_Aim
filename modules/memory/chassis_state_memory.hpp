@@ -4,7 +4,7 @@
 #include <mutex>
 
 #include "blend.hpp"
-#include "modules/topics.hpp"
+#include "modules/uart/topics.hpp"
 #include "tact/memory/global_memory.hpp"
 
 namespace modules
@@ -44,5 +44,16 @@ class ChassisStateMemory : public tact::GlobalMemory<io::ChassisState, ChassisSt
 };
 
 }  // namespace modules
+
+// 让 TacT 应用级 GSM 使用带插值的时间表，读写句柄仍按同一 Topic 解析。
+namespace tact
+{
+template <>
+struct global_memory_impl<io::ChassisState, modules::ChassisStateTopic>
+{
+  using type = modules::ChassisStateMemory;
+  static std::unique_ptr<type> make() { return std::make_unique<type>(); }
+};
+}  // namespace tact
 
 #endif  // MODULES_MEMORY_CHASSIS_STATE_MEMORY_HPP
