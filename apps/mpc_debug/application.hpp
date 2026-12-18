@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "modules/camera/camera_module.hpp"
-#include "modules/detector/detector_module.hpp"
+#include "modules/detector/armor_detector.hpp"
 #include "modules/memory/chassis_state_memory.hpp"
 #include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/planner/planner_module.hpp"
@@ -25,7 +25,7 @@ struct Application : tact::Application<>
   modules::ParamsInitial<Application> params;
   modules::CameraDevice<Application> camera;
   modules::UartModule<Application> uart;
-  modules::DetectorModule<Application> detector;
+  modules::ArmorDetector<Application> detector;
   modules::TargetModule<Application> target{*this};
   modules::TrackerModule<Application> tracker;
   modules::PlannerModule<Application> planner;
@@ -46,9 +46,9 @@ struct Application : tact::Application<>
 
 static_assert(
   tact::check_application<
-    modules::CameraDevice<Application>, modules::DetectorModule<Application>, modules::TargetModule<Application>,
-    modules::TrackerModule<Application>, modules::PlannerModule<Application>,
-    modules::UartModule<Application>>(),
+    modules::CameraDevice<Application>, modules::ArmorDetector<Application>,
+    modules::TargetModule<Application>, modules::TrackerModule<Application>,
+    modules::PlannerModule<Application>, modules::UartModule<Application>>(),
   "mpc_debug 端口必须 1-1");
 
 }  // namespace mpc_debug

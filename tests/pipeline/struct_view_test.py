@@ -21,6 +21,19 @@ assert any(node["name"].startswith("modules::CameraDevice<") for node in nodes.v
 for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
         assert node["name"].startswith("modules::"), node["name"]
+# 检测的两个过程必须同属检测模块，跟踪模块不接收模型张量。
+kind = "Buff" if app == "auto_buff_debug_mpc" else "Armor"
+(detector,) = [
+    n
+    for n in root["children"]
+    if n["name"].split("<")[0].endswith("::" + kind + "Detector")
+]
+assert detector["layer"] == "Module"
+assert [
+    n["name"].split("<")[0].split("::")[-1]
+    for n in detector["children"]
+    if n["layer"] == "Process"
+] == [kind + "YOLOProcess", kind + "PostProcess"]
 if app in {"auto_aim_debug_mpc", "waggle"}:
     processes = {
         node["name"].split("<")[0]
@@ -28,7 +41,8 @@ if app in {"auto_aim_debug_mpc", "waggle"}:
         if node["layer"] == "Process"
     }
     assert processes == {
-        "modules::DetectProcess",
+        "modules::ArmorYOLOProcess",
+        "modules::ArmorPostProcess",
         "modules::SelectProcess",
         "modules::TrackingProcess",
         "modules::MpcPlanProcess",
@@ -55,8 +69,10 @@ for state in ("GimbalState", "ChassisState", "ReferenceState"):
 
 expected = ["modules::CamToDet", "modules::PlanToUart"]
 if app == "mt_auto_aim_debug":
-    expected.append("modules::async_aim::Submitted")
-elif app != "auto_buff_debug_mpc":
+    expected.extend(["modules::async_aim::Submitted", "modules::DetToTarget"])
+elif app == "auto_buff_debug_mpc":
+    expected.append("modules::BuffToTrack")
+else:
     expected.append("modules::DetToTarget")
     if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
         expected.append("modules::TargetToTrack")

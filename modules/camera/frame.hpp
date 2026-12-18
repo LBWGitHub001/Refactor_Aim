@@ -14,7 +14,7 @@ namespace modules
 struct CamToDet {};
 struct CameraParamsTopic {};
 
-/// 相机一帧。`CameraDevice` 发出，`DetectorModule` 接收。
+/// 相机一帧。`CameraDevice` 发出，`ArmorDetector` 接收。
 struct ImageFrame
 {
   cv::Mat img;

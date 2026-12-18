@@ -2,6 +2,7 @@
 #define APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
 
 #include "modules/omniperception/sentry_module.hpp"
+#include "modules/detector/armor_detector.hpp"
 
 namespace sentry_multithread
 {
@@ -12,7 +13,7 @@ struct Application : tact::Application<>
   modules::FrameInitial<Application, true> params{*this, config_path};
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
-  modules::DetectorModule<Application> detector{*this};
+  modules::ArmorDetector<Application> detector{*this};
   std::unique_ptr<io::Navigation> navigation;
   modules::perception::SentryModule<Application> pipeline{*this};
 
@@ -33,7 +34,7 @@ struct Application : tact::Application<>
 static_assert(
   tact::check_application<
     modules::CameraDevice<Application>, modules::UartModule<Application>,
-    modules::DetectorModule<Application>, modules::perception::SentryModule<Application>>());
+    modules::ArmorDetector<Application>, modules::perception::SentryModule<Application>>());
 
 }  // namespace sentry_multithread
 

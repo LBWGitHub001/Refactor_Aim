@@ -54,11 +54,11 @@ YOLOV8::YOLOV8(const DetectParams & params, bool debug)
 #endif
 }
 
-std::list<Armor> YOLOV8::detect(const cv::Mat & raw_img, int frame_count)
+ArmorInference YOLOV8::infer(const cv::Mat & raw_img)
 {
   if (raw_img.empty()) {
     omniscope::log("WARN", "Empty img!, camera drop!");
-    return std::list<Armor>();
+    return {};
   }
 
   cv::Mat bgr_img;
@@ -100,7 +100,8 @@ std::list<Armor> YOLOV8::detect(const cv::Mat & raw_img, int frame_count)
   cv::Mat output(output_shape[1], output_shape[2], CV_32F, output_tensor.data());
 #endif
 
-  return parse(scale, output, raw_img, frame_count);
+  // 推理请求在此返回后销毁，不能把借用其内存的 Mat 交给后处理。
+  return {scale, output.clone(), raw_img};
 }
 
 std::list<Armor> YOLOV8::parse(
@@ -321,10 +322,9 @@ void YOLOV8::sort_keypoints(std::vector<cv::Point2f> & keypoints)
   keypoints[3] = bottom_points[0];  // bottom-left
 }
 
-std::list<Armor> YOLOV8::postprocess(
-  double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count)
+std::list<Armor> YOLOV8::postprocess(ArmorInference & result, int frame_count)
 {
-  return parse(scale, output, bgr_img, frame_count);
+  return parse(result.scale, result.output, result.image, frame_count);
 }
 
 }  // namespace auto_aim

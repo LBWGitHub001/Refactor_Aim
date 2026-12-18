@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "modules/camera/camera_module.hpp"
-#include "modules/detector/detector_module.hpp"
+#include "modules/detector/frame.hpp"
 #include "tools/yaml.hpp"
 #include "modules/uart/uart_module.hpp"
 #include "Driver/command.hpp"

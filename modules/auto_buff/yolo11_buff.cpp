@@ -151,11 +151,14 @@ std::vector<YOLO11_BUFF::Object> YOLO11_BUFF::get_multicandidateboxes(cv::Mat & 
 
 std::vector<YOLO11_BUFF::Object> YOLO11_BUFF::get_onecandidatebox(cv::Mat & image)
 {
-  const int64 start = cv::getTickCount();  // 设置模型输入
+  return decode(infer(image), image);
+}
 
-  /// 预处理
-#if defined(SP_NX)
+YOLO11_BUFF::Inference YOLO11_BUFF::infer(const cv::Mat & image)
+{
   if (image.empty()) return {};
+  const int64 start = cv::getTickCount();
+#if defined(SP_NX)
   const float scale = std::min(640.f / image.rows, 640.f / image.cols);
   const int rh = static_cast<int>(image.rows * scale);
   const int rw = static_cast<int>(image.cols * scale);
@@ -176,6 +179,15 @@ std::vector<YOLO11_BUFF::Object> YOLO11_BUFF::get_onecandidatebox(cv::Mat & imag
   const cv::Mat det_output(out_rows, out_cols, CV_32F, (float *)output_buffer);
 #endif
 
+  return {det_output.clone(), factor, start};
+}
+
+std::vector<YOLO11_BUFF::Object> YOLO11_BUFF::decode(const Inference & raw, cv::Mat & image)
+{
+  const auto & det_output = raw.output;
+  if (image.empty() || det_output.empty()) return {};
+  const auto factor = raw.factor;
+  const auto start = raw.start;
   /// 寻找置信度最大的框
 
   int best_index = -1;

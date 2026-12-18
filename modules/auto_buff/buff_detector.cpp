@@ -4,9 +4,9 @@
 
 namespace auto_buff
 {
-Buff_Detector::Buff_Detector(const std::string & config) : status_(LOSE), lose_(0), MODE_(config) {}
+Buff_Detector::Buff_Detector(const std::string & config) : MODE_(config) {}
 
-void Buff_Detector::handle_img(const cv::Mat & bgr_img, cv::Mat & dilated_img)
+void BuffPostProcessor::handle_img(const cv::Mat & bgr_img, cv::Mat & dilated_img)
 {
   // 彩色图转灰度图
   cv::Mat gray_img;
@@ -24,7 +24,7 @@ void Buff_Detector::handle_img(const cv::Mat & bgr_img, cv::Mat & dilated_img)
   // cv::imshow("Dilated Image", dilated_img);  // 调试用
 }
 
-cv::Point2f Buff_Detector::get_r_center(std::vector<FanBlade> & fanblades, cv::Mat & bgr_img)
+cv::Point2f BuffPostProcessor::get_r_center(std::vector<FanBlade> & fanblades, cv::Mat & bgr_img)
 {
   /// error
 
@@ -76,7 +76,7 @@ cv::Point2f Buff_Detector::get_r_center(std::vector<FanBlade> & fanblades, cv::M
   return r_center;
 };
 
-void Buff_Detector::handle_lose()
+void BuffPostProcessor::handle_lose()
 {
   lose_++;
   if (lose_ >= LOSE_MAX) {
@@ -126,8 +126,12 @@ std::optional<PowerRune> Buff_Detector::detect(cv::Mat & bgr_img)
 {
   /// onnx 模型检测
 
-  std::vector<YOLO11_BUFF::Object> results = MODE_.get_onecandidatebox(bgr_img);
+  return assemble(bgr_img, MODE_.get_onecandidatebox(bgr_img));
+}
 
+std::optional<PowerRune> BuffPostProcessor::assemble(
+  cv::Mat & bgr_img, const std::vector<YOLO11_BUFF::Object> & results)
+{
   /// 处理未获得的情况
 
   if (results.empty()) {

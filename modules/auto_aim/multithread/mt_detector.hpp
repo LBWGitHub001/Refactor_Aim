@@ -26,27 +26,30 @@ public:
 
   void push(cv::Mat img, std::chrono::steady_clock::time_point t);
 
-  std::tuple<std::list<Armor>, std::chrono::steady_clock::time_point> pop();  //暂时不支持yolov8
+  std::tuple<std::list<Armor>, std::chrono::steady_clock::time_point> pop();
 
   std::tuple<cv::Mat, std::list<Armor>, std::chrono::steady_clock::time_point> debug_pop();
 
+  /// 请求与本帧的几何变换一起传递，避免跨线程读取下一帧的缩放参数。
+  struct Slot
+  {
+    int id = 0;
+    cv::Mat img;
+    std::chrono::steady_clock::time_point t{};
+    double scale = 1;
+    int left = 0;
+    int top = 0;
 #if defined(SP_NX)
-  struct Slot
-  {
-    cv::Mat img;
-    std::chrono::steady_clock::time_point t;
     cv::Mat output;
-  };
 #else
-  struct Slot
-  {
-    cv::Mat img;
-    std::chrono::steady_clock::time_point t;
     ov::InferRequest request;
-  };
 #endif
+  };
 
-  /// 提交与取结果分开，允许 TacT 在不同模块线程中执行。
+  /// 等待异步推理完成。返回的张量视图只在 slot 存活期间有效。
+  static ArmorInference wait(Slot & slot);
+  YOLO & decoder() { return yolo_; }
+
   Slot submit(cv::Mat img, std::chrono::steady_clock::time_point t);
   std::tuple<cv::Mat, std::list<Armor>, std::chrono::steady_clock::time_point> resolve(Slot slot);
 
@@ -57,6 +60,8 @@ private:
   ov::Core core_;
   ov::CompiledModel compiled_model_;
 #endif
+  int input_size_ = 640;
+  bool centered_ = false;
   std::string device_;
   YOLO yolo_;
 

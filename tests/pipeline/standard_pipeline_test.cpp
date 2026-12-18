@@ -103,7 +103,7 @@ struct IndependentAssembly : tact::Application<>
   modules::ParamsInitial<IndependentAssembly> settings{*this, kTestYaml};
   modules::CameraDevice<IndependentAssembly> source{*this};
   modules::UartModule<IndependentAssembly> transport{*this};
-  modules::DetectorModule<IndependentAssembly> inference{*this};
+  modules::ArmorDetector<IndependentAssembly> inference{*this};
   modules::TargetModule<IndependentAssembly> selector{*this};
   modules::TrackerModule<IndependentAssembly> tracking{*this};
   modules::PlannerModule<IndependentAssembly> planning{*this};
@@ -146,7 +146,7 @@ int main()
     const std::string info = app.struct_info();
     expect(info.find("CameraDevice") != std::string::npos, "struct_info CameraDevice");
     expect(info.find("UartModule") != std::string::npos, "struct_info UartModule");
-    expect(info.find("DetectorModule") != std::string::npos, "struct_info DetectorModule");
+    expect(info.find("ArmorDetector") != std::string::npos, "struct_info ArmorDetector");
     expect(info.find("TrackerModule") != std::string::npos, "struct_info TrackerModule");
     expect(info.find("PlannerModule") != std::string::npos, "struct_info PlannerModule");
   }

@@ -58,11 +58,11 @@ YOLOTUP::YOLOTUP(const DetectParams & params, bool debug)
 #endif
 }
 
-std::list<Armor> YOLOTUP::detect(const cv::Mat & raw_img, int frame_count)
+ArmorInference YOLOTUP::infer(const cv::Mat & raw_img)
 {
   if (raw_img.empty()) {
     omniscope::log("WARN", "Empty img!, camera drop!");
-    return std::list<Armor>();
+    return {};
   }
 
   cv::Mat bgr_img;
@@ -109,7 +109,8 @@ std::list<Armor> YOLOTUP::detect(const cv::Mat & raw_img, int frame_count)
   cv::Mat output(output_shape[1], output_shape[2], CV_32F, output_tensor.data());
 #endif
 
-  return parse(scale, left, top, output, bgr_img, frame_count);
+  // 推理请求在此返回后销毁，不能把借用其内存的 Mat 交给后处理。
+  return {scale, output.clone(), bgr_img, left, top};
 }
 
 std::list<Armor> YOLOTUP::parse(
@@ -248,11 +249,9 @@ void YOLOTUP::draw_detections(
   cv::imshow("detection", detection);
 }
 
-std::list<Armor> YOLOTUP::postprocess(
-  double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count)
+std::list<Armor> YOLOTUP::postprocess(ArmorInference & result, int frame_count)
 {
-  // 单线程检测流程的 postprocess 入口(多线程检测暂不支持 tup)
-  return parse(scale, 0, 0, output, bgr_img, frame_count);
+  return parse(result.scale, result.left, result.top, result.output, result.image, frame_count);
 }
 
 }  // namespace auto_aim

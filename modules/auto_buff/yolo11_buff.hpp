@@ -31,6 +31,20 @@ public:
   // 使用NMS，用来获取多个框
   std::vector<Object> get_multicandidateboxes(cv::Mat & image);
 
+  /// 原始输出和缩放因子必须来自同一次推理。
+  struct Inference
+  {
+    cv::Mat output;
+    float factor = 1;
+    int64 start = 0;
+  };
+
+  /// 只做图像预处理和模型推理，不修改输入图像。
+  Inference infer(const cv::Mat & image);
+
+  /// 从原始张量解码置信度最高的候选框并绘制调试信息。
+  static std::vector<Object> decode(const Inference & raw, cv::Mat & image);
+
   // 寻找置信度最高的框
   std::vector<Object> get_onecandidatebox(cv::Mat & image);
 
@@ -44,7 +58,7 @@ private:
   ov::InferRequest infer_request;
   ov::Tensor input_tensor;
 #endif
-  const int NUM_POINTS = 6;
+  static constexpr int NUM_POINTS = 6;
 
   // 转换图像数据: 先转换元素类型, (可选)然后归一化到[0, 1], (可选)然后交换RB通道
   void convert(
@@ -56,7 +70,7 @@ private:
 #endif
 
   // 将image保存为"../result/$${programName}.jpg"
-  void save(const std::string & programName, const cv::Mat & image);
+  static void save(const std::string & programName, const cv::Mat & image);
 };
 }  // namespace auto_buff
 #endif

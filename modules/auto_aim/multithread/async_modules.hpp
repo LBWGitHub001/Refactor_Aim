@@ -13,11 +13,9 @@
 #include "modules/auto_aim/aimer.hpp"
 #include "modules/tracker/kalman_markers.hpp"
 #include "modules/auto_aim/multithread/commandgener.hpp"
-#include "modules/auto_aim/multithread/mt_detector.hpp"
 #include "modules/auto_aim/shooter.hpp"
 #include "modules/auto_aim/solver.hpp"
 #include "modules/auto_aim/tracker.hpp"
-#include "modules/detector/yolo.hpp"
 #include "tools/img_tools.hpp"
 #include <omniscope/omniscope.hpp>
 #include "tools/yaml.hpp"
@@ -26,53 +24,6 @@
 namespace modules::async_aim
 {
 using namespace std::chrono_literals;
-
-using Detector = auto_aim::multithread::MultiThreadDetector;
-struct Submitted
-{
-};
-
-template <typename Parent>
-struct InferenceProcess : tact::Process<Parent>
-{
-  using tact::Process<Parent>::Process;
-  std::unique_ptr<Detector> detector;
-
-  Detector & open(const std::string & path)
-  {
-    detector = std::make_unique<Detector>(path, true);
-    return *detector;
-  }
-
-  Detector::Slot apply(const modules::ImageFrame & frame)
-  {
-    return detector->submit(frame.img, frame.timestamp);
-  }
-};
-
-/// 在采集与后处理之间传递独立推理请求，允许下一帧并发提交。
-template <typename App>
-struct Submission
-: tact::Module<
-    App, tact::InputTrigger<modules::CamToDet>,
-    tact::InPort<modules::ImageFrame, modules::CamToDet>, tact::OutPort<Detector::Slot, Submitted>>
-{
-  using Base = tact::Module<
-    App, tact::InputTrigger<modules::CamToDet>,
-    tact::InPort<modules::ImageFrame, modules::CamToDet>, tact::OutPort<Detector::Slot, Submitted>>;
-  explicit Submission(App & app) : Base(app), inference(*this) {}
-  InferenceProcess<Submission> inference;
-  using typename Base::Port;
-
-  Detector & start(const std::string & path) { return inference.open(path); }
-
-  void run() override
-  {
-    if (const auto * image = this->Port::template get<modules::CamToDet>()) {
-      this->Port::template send<Submitted>(inference.apply(*image));
-    }
-  }
-};
 
 /// 运行时资源在启动阶段创建，导出结构时无需连接外设。
 template <typename Parent>
@@ -91,7 +42,6 @@ struct TrackingProcess : tact::Process<Parent>
   struct State
   {
     TrackingProcess & owner;
-    Detector & detector;
     auto_aim::Solver solver;
     auto_aim::Tracker tracker;
     auto_aim::Aimer aimer;
@@ -99,9 +49,8 @@ struct TrackingProcess : tact::Process<Parent>
     auto_aim::multithread::CommandGener commandgener;
     io::GimbalMode last_mode = io::GimbalMode::IDLE;
 
-    State(const std::string & path, TrackingProcess & process, Detector & inference)
+    State(const std::string & path, TrackingProcess & process)
     : owner(process),
-      detector(inference),
       solver(path),
       tracker(path, solver),
       aimer(path),
@@ -111,10 +60,12 @@ struct TrackingProcess : tact::Process<Parent>
     {
     }
 
-    void apply(const Detector::Slot & frame)
+    void apply(const ArmorFrame & frame)
     {
       auto t0 = std::chrono::steady_clock::now();
-      auto [img, armors, t] = detector.resolve(frame);
+      auto img = frame.image.img;
+      auto armors = frame.armors;
+      const auto t = frame.image.timestamp;
       const auto gs = owner.samples.at(t - 1ms);
       if (!gs) return;
       const auto q = gs->q;
@@ -220,17 +171,14 @@ struct TrackingProcess : tact::Process<Parent>
 
   std::unique_ptr<State> state;
 
-  void apply(const Detector::Slot & frame) { state->apply(frame); }
+  void apply(const ArmorFrame & frame) { state->apply(frame); }
 
-  void start(const std::string & path, Detector & inference)
-  {
-    state = std::make_unique<State>(path, *this, inference);
-  }
+  void start(const std::string & path) { state = std::make_unique<State>(path, *this); }
 };
 
 template <typename App>
 using TrackingModule =
-  modules::InputStage<App, Detector::Slot, Submitted, TrackingProcess, CommandOutput>;
+  modules::InputStage<App, ArmorFrame, DetToTarget, TrackingProcess, CommandOutput>;
 
 }  // namespace modules::async_aim
 

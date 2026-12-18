@@ -49,11 +49,11 @@ YOLO11::YOLO11(const DetectParams & params, bool debug)
 #endif
 }
 
-std::list<Armor> YOLO11::detect(const cv::Mat & raw_img, int frame_count)
+ArmorInference YOLO11::infer(const cv::Mat & raw_img)
 {
   if (raw_img.empty()) {
     omniscope::log("WARN", "Empty img!, camera drop!");
-    return std::list<Armor>();
+    return {};
   }
 
   cv::Mat bgr_img;
@@ -96,7 +96,8 @@ std::list<Armor> YOLO11::detect(const cv::Mat & raw_img, int frame_count)
   cv::Mat output(output_shape[1], output_shape[2], CV_32F, output_tensor.data());
 #endif
 
-  return parse(scale, output, raw_img, frame_count);
+  // 推理请求在此返回后销毁，不能把借用其内存的 Mat 交给后处理。
+  return {scale, output.clone(), raw_img};
 }
 
 std::list<Armor> YOLO11::parse(
@@ -262,10 +263,9 @@ void YOLO11::save(const Armor & armor) const
   cv::imwrite(img_path, tmp_img_);
 }
 
-std::list<Armor> YOLO11::postprocess(
-  double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count)
+std::list<Armor> YOLO11::postprocess(ArmorInference & result, int frame_count)
 {
-  return parse(scale, output, bgr_img, frame_count);
+  return parse(result.scale, result.output, result.image, frame_count);
 }
 
 }  // namespace auto_aim

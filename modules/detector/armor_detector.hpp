@@ -1,7 +1,7 @@
-#ifndef MODULES_DETECTOR_DETECTOR_MODULE_HPP
-#define MODULES_DETECTOR_DETECTOR_MODULE_HPP
+#ifndef MODULES_DETECTOR_ARMOR_DETECTOR_HPP
+#define MODULES_DETECTOR_ARMOR_DETECTOR_HPP
 
-#include "detect_process.hpp"
+#include "armor_processes.hpp"
 #include "modules/tact.hpp"
 #include "modules/detector/frame.hpp"
 
@@ -12,21 +12,22 @@
 namespace modules
 {
 
-/// 输入触发：新图像到了就跑检测 Process，再覆盖发给跟踪。
+/// 输入触发：新图像到了就跑检测 Process，再发送给选板模块。
 template <typename App>
-struct DetectorModule : tact::Module<
-                          App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
-                          tact::OutPort<ArmorFrame, DetToTarget>>
+struct ArmorDetector : tact::Module<
+                         App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
+                         tact::OutPort<ArmorFrame, DetToTarget>>
 {
   using Base = tact::Module<
     App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
     tact::OutPort<ArmorFrame, DetToTarget>>;
   using typename Base::Port;
 
-  DetectProcess<App> detect;
+  ArmorYOLOProcess<App> yolo;
+  ArmorPostProcess<ArmorDetector> post;
 
   /// @param parent 装配根
-  explicit DetectorModule(App & parent) : Base(parent), detect(*this) {}
+  explicit ArmorDetector(App & parent) : Base(parent), yolo(*this), post(*this) {}
 
   void run() override
   {
@@ -36,7 +37,8 @@ struct DetectorModule : tact::Module<
     }
     ArmorFrame out;
     out.image = *frame;
-    out.armors = detect.apply(frame->img, frame->id);
+    auto raw = yolo.apply(frame->img);
+    out.armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
 #ifdef AUTO_AIM_WITH_OMNISCOPE
     if (!frame->img.empty()) {
       omniscope::plot_image(frame->img, {{"name", "detect"}});
@@ -48,4 +50,4 @@ struct DetectorModule : tact::Module<
 
 }  // namespace modules
 
-#endif  // MODULES_DETECTOR_DETECTOR_MODULE_HPP
+#endif  // MODULES_DETECTOR_ARMOR_DETECTOR_HPP

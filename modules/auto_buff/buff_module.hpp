@@ -8,7 +8,7 @@
 #include "modules/frame_pipeline.hpp"
 #include "Driver/serial_bus/protocol.hpp"
 #include "modules/auto_buff/buff_aimer.hpp"
-#include "modules/auto_buff/buff_detector.hpp"
+#include "modules/detector/buff_frame.hpp"
 #include "modules/auto_buff/buff_solver.hpp"
 #include "modules/auto_buff/buff_target.hpp"
 #include "modules/auto_buff/buff_type.hpp"
@@ -34,20 +34,19 @@ struct BuffProcess : tact::Process<Parent>
   struct State
   {
     BuffProcess & owner;
-    auto_buff::Buff_Detector detector;
     auto_buff::Solver solver;
     auto_buff::SmallTarget target;
     auto_buff::Aimer aimer;
 
     State(const std::string & path, BuffProcess & process)
-    : owner(process), detector(path), solver(path), aimer(path)
+    : owner(process), solver(path), aimer(path)
     {
     }
 
-    void apply(const modules::ImageFrame & frame)
+    void apply(const BuffFrame & frame)
     {
-      auto img = frame.img;
-      auto t = frame.timestamp;
+      auto img = frame.image.img;
+      auto t = frame.image.timestamp;
       const auto pose = owner.samples.at(t);
       if (!pose) return;
       const auto q = pose->q;
@@ -57,7 +56,7 @@ struct BuffProcess : tact::Process<Parent>
 
       solver.set_R_gimbal2world(q);
 
-      auto power_runes = detector.detect(img);
+      auto power_runes = frame.rune;
 
       solver.solve(power_runes);
 
@@ -162,14 +161,13 @@ struct BuffProcess : tact::Process<Parent>
 
   std::unique_ptr<State> state;
 
-  void apply(const modules::ImageFrame & frame) { state->apply(frame); }
+  void apply(const BuffFrame & frame) { state->apply(frame); }
 
   void start(const std::string & path) { state = std::make_unique<State>(path, *this); }
 };
 
 template <typename App>
-using BuffModule =
-  modules::InputStage<App, modules::ImageFrame, modules::CamToDet, BuffProcess, CommandOutput>;
+using BuffModule = modules::InputStage<App, BuffFrame, BuffToTrack, BuffProcess, CommandOutput>;
 
 }  // namespace modules::buff
 

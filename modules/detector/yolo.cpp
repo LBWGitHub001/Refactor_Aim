@@ -27,13 +27,14 @@ YOLO::YOLO(const DetectParams & params, bool debug)
 
 std::list<Armor> YOLO::detect(const cv::Mat & img, int frame_count)
 {
-  return yolo_->detect(img, frame_count);
+  auto result = infer(img);
+  return postprocess(result, frame_count);
 }
 
-std::list<Armor> YOLO::postprocess(
-  double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count)
+std::list<Armor> YOLO::postprocess(ArmorInference & result, int frame_count)
 {
-  return yolo_->postprocess(scale, output, bgr_img, frame_count);
+  if (result.output.empty()) return {};
+  return yolo_->postprocess(result, frame_count);
 }
 
 }  // namespace auto_aim

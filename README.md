@@ -11,7 +11,7 @@ Application
   ParamsInitial          Initial / ParaServer，init 里读 YAML 并 publish
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
-  DetectorModule         InputTrigger，同线程调 DetectProcess
+  ArmorDetector         InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
   TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
   TrackerModule          InputTrigger，同线程调 PnP / Kalman
   PlannerModule          Timer 10ms，同线程调 PlanProcess
@@ -21,6 +21,11 @@ Application
 - 相机是 **Device**。框架不 `spin` 它；`main` 里 `start()` 再 `Application::spin()`。
 - UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<PlanToUart>`。
 - 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
+
+## 检测模块
+
+- `ArmorDetector` 中的 `ArmorYOLOProcess` 负责预处理和推理，`ArmorPostProcess` 按模型解码、去重并修正角点。异步应用先由 Submission 提交请求，检测模块等待结果并复用相同的后处理。
+- `BuffDetector` 中的 `BuffYOLOProcess` 生成原始张量，`BuffPostProcess` 选择候选框、解码关键点并关联旋转中心。两类检测器都保留帧号和采集时间，未命中时发送空观测。
 
 ## 组件复用
 
@@ -69,8 +74,8 @@ ctest --test-dir build --output-on-failure
 | `mpc_debug` | 相机、串口、检测、跟踪和规划 |
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
-| `mt_auto_aim_debug` | 异步提交推理请求，通过端口交给跟踪模块处理 |
-| `auto_buff_debug_mpc` | 相机帧直接触发能量机关处理，启动时须指定 YAML |
+| `mt_auto_aim_debug` | 异步提交请求，ArmorDetector 等待推理并后处理，再交给跟踪模块 |
+| `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 发送观测帧，启动时须指定 YAML |
 | `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
 
 启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。

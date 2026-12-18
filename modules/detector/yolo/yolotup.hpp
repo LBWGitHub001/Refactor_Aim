@@ -25,10 +25,9 @@ class YOLOTUP : public YOLOBase
 public:
   YOLOTUP(const DetectParams & params, bool debug);
 
-  std::list<Armor> detect(const cv::Mat & bgr_img, int frame_count) override;
+  ArmorInference infer(const cv::Mat & bgr_img) override;
 
-  std::list<Armor> postprocess(
-    double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count) override;
+  std::list<Armor> postprocess(ArmorInference & result, int frame_count) override;
 
 private:
   std::string device_, model_path_;

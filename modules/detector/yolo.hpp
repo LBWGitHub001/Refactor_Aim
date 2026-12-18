@@ -11,14 +11,23 @@
 namespace auto_aim
 {
 
+/// 单帧推理结果。output 独立持有数据，image 保留解析所需的原图或 ROI。
+struct ArmorInference
+{
+  double scale = 1;
+  cv::Mat output;
+  cv::Mat image;
+  int left = 0;
+  int top = 0;
+};
+
 class YOLOBase
 {
  public:
   virtual ~YOLOBase() = default;
-  virtual std::list<Armor> detect(const cv::Mat & img, int frame_count) = 0;
+  virtual ArmorInference infer(const cv::Mat & img) = 0;
 
-  virtual std::list<Armor> postprocess(
-    double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count) = 0;
+  virtual std::list<Armor> postprocess(ArmorInference & result, int frame_count) = 0;
 };
 
 class YOLO
@@ -26,12 +35,14 @@ class YOLO
  public:
   explicit YOLO(const DetectParams & params, bool debug = true);
 
+  /// 预处理并推理，空图返回空张量。
+  ArmorInference infer(const cv::Mat & img) { return yolo_->infer(img); }
+
   std::list<Armor> detect(const cv::Mat & img, int frame_count = -1);
 
-  std::list<Armor> postprocess(
-    double scale, cv::Mat & output, const cv::Mat & bgr_img, int frame_count);
+  std::list<Armor> postprocess(ArmorInference & result, int frame_count);
 
- private:
+private:
   std::unique_ptr<YOLOBase> yolo_;
 };
 
