@@ -88,14 +88,20 @@ function(auto_aim_add_app name ns)
   target_include_directories(${name}_app INTERFACE
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/apps/${name})
-  target_link_libraries(${name}_app INTERFACE auto_aim::modules)
+  target_link_libraries(${name}_app INTERFACE ${ARGN})
   target_compile_definitions(${name}_app INTERFACE AUTO_AIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-  add_executable(${name} apps/${name}/main.cpp)
-  target_link_libraries(${name} PRIVATE ${name}_app)
+  if(NOT name STREQUAL "sentry_multithread" OR USE_ROS2)
+    add_executable(${name} "${CMAKE_SOURCE_DIR}/apps/${name}/main.cpp")
+    target_link_libraries(${name} PRIVATE ${name}_app)
+  endif()
   auto_aim_add_struct_view(${name} ${name}_app ${ns})
 endfunction()
 
-auto_aim_add_app(mpc_debug mpc_debug)
+auto_aim_add_app(mpc_debug mpc_debug auto_aim::modules)
+
+if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
+  add_subdirectory(apps)
+endif()
 
 if(AUTO_AIM_BUILD_TESTS)
   enable_testing()

@@ -10,7 +10,7 @@
 #include <opencv2/core.hpp>
 
 #include "modules/tact.hpp"
-#include "modules/topics.hpp"
+#include "modules/detector/frame.hpp"
 #include "modules/armor.hpp"
 
 namespace modules
@@ -32,16 +32,7 @@ struct DetectProcess : tact::Process<DetectorModule<App>>
   /// @param parent 父检测 Module
   explicit DetectProcess(DetectorModule<App> & parent) : Base(parent) {}
 
-  void init() override
-  {
-    CREATE_GLOBAL_BUS(params_);
-#ifdef AUTO_AIM_WITH_INFER
-    // `none` 给流水线测试用：只转发图像，不加载模型。
-    if (params_.value().yolo_name != "none") {
-      yolo_ = std::make_unique<auto_aim::YOLO>(params_.value(), false);
-    }
-#endif
-  }
+  void init() override { CREATE_GLOBAL_BUS(params_); }
 
   /// 对一帧做检测。
   ///
@@ -51,7 +42,11 @@ struct DetectProcess : tact::Process<DetectorModule<App>>
   std::list<auto_aim::Armor> apply(const cv::Mat & img, int frame_id)
   {
 #ifdef AUTO_AIM_WITH_INFER
-    if (yolo_ != nullptr && !img.empty()) {
+    // 导出组件树时只绑定参数，第一次收到有效图像才创建推理实例。
+    if (!img.empty() && params_.value().yolo_name != "none") {
+      if (!yolo_) {
+        yolo_ = std::make_unique<auto_aim::YOLO>(params_.value(), false);
+      }
       return yolo_->detect(img, frame_id);
     }
 #endif
@@ -60,7 +55,7 @@ struct DetectProcess : tact::Process<DetectorModule<App>>
     return {};
   }
 
- private:
+private:
 #ifdef AUTO_AIM_WITH_INFER
   std::unique_ptr<auto_aim::YOLO> yolo_;
 #endif

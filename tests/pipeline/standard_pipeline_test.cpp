@@ -97,10 +97,36 @@ io::GimbalState make_gs(float yaw, float pitch, const Eigen::Quaterniond & q)
   return gs;
 }
 
+/// 两套装配使用不同成员名称和独立的状态存储，验证模块不依赖应用布局。
+struct IndependentAssembly : tact::Application<>
+{
+  modules::ParamsInitial<IndependentAssembly> settings{*this, kTestYaml};
+  modules::GimbalStateMemory attitude;
+  modules::ChassisStateMemory motion;
+  modules::CameraDevice<IndependentAssembly> source{*this};
+  modules::UartModule<IndependentAssembly> transport{*this, attitude, motion};
+  modules::DetectorModule<IndependentAssembly> inference{*this};
+  modules::TrackerModule<IndependentAssembly> tracking{*this, attitude};
+  modules::PlannerModule<IndependentAssembly> planning{*this, attitude};
+};
+
 }  // namespace
 
 int main()
 {
+  {
+    IndependentAssembly first;
+    IndependentAssembly second;
+    first.init();
+    second.init();
+    const auto now = std::chrono::steady_clock::now();
+    const auto stamp = modules::to_ts(now);
+    first.transport.inject_state(make_gs(0.1f, 0.2f, Eigen::Quaterniond::Identity()), now);
+    expect(first.tracking.gimbal_state_.at(stamp).has_value(), "tracker reads injected state");
+    expect(first.planning.plan.gimbal_state_.at(stamp).has_value(), "planner reads injected state");
+    expect(!second.tracking.gimbal_state_.at(stamp).has_value(), "tracker state is isolated");
+    expect(!second.planning.plan.gimbal_state_.at(stamp).has_value(), "planner state is isolated");
+  }
 #ifdef AUTO_AIM_WITH_ALGO
   {
     auto_aim::Plan plan{};

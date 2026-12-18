@@ -11,16 +11,16 @@
 #include "modules/planner/planner_module.hpp"
 #include "modules/tracker/tracker_module.hpp"
 #include "modules/uart/uart_module.hpp"
-#include "params_initial.hpp"
+#include "modules/params_initial.hpp"
 #include "modules/tact.hpp"
 
 namespace mpc_debug
 {
 
-/// MPC 调试线装配根。云台 / 底盘 Memory 是 Application 成员；模块 init 里绑这一份。
+/// MPC 调试线装配根。云台 / 底盘 Memory 是 Application 成员；构造时显式传入模块。
 struct Application : tact::Application<>
 {
-  ParamsInitial<Application> params;
+  modules::ParamsInitial<Application> params;
   modules::GimbalStateMemory gimbal_states{1000};
   modules::ChassisStateMemory chassis_states{1000};
   modules::CameraDevice<Application> camera;
@@ -29,27 +29,24 @@ struct Application : tact::Application<>
   modules::TrackerModule<Application> tracker;
   modules::PlannerModule<Application> planner;
 
-  Application()
-  : Application(std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml")
-  {}
+  Application() : Application(std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml") {}
 
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string source)
   : params(*this, std::move(source)),
     camera(*this),
-    uart(*this),
+    uart(*this, gimbal_states, chassis_states),
     detector(*this),
-    tracker(*this),
-    planner(*this)
-  {}
+    tracker(*this, gimbal_states),
+    planner(*this, gimbal_states)
+  {
+  }
 };
 
 static_assert(
   tact::check_application<
-    modules::CameraDevice<Application>,
-    modules::DetectorModule<Application>,
-    modules::TrackerModule<Application>,
-    modules::PlannerModule<Application>,
+    modules::CameraDevice<Application>, modules::DetectorModule<Application>,
+    modules::TrackerModule<Application>, modules::PlannerModule<Application>,
     modules::UartModule<Application>>(),
   "mpc_debug 端口必须 1-1");
 

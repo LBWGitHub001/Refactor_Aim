@@ -19,8 +19,11 @@ if(AUTO_AIM_WITH_ALGO)
     target_link_libraries(tinympcstatic PUBLIC Eigen3::Eigen)
   endif()
 
+  # 图像检测和装甲板类型由所有入口共享，各跟踪实现单独链接。
+  add_library(vision_detector STATIC armor.cpp)
+  target_include_directories(vision_detector PUBLIC ${CMAKE_SOURCE_DIR})
+  target_link_libraries(vision_detector PUBLIC tools Eigen3::Eigen)
   add_library(auto_aim_algo STATIC
-    armor.cpp
     target.cpp
     target/extended_kalman_filter.cpp
     tracker/solver/solver.cpp
@@ -30,7 +33,7 @@ if(AUTO_AIM_WITH_ALGO)
   add_library(auto_aim::algo ALIAS auto_aim_algo)
 
   target_include_directories(auto_aim_algo PUBLIC ${CMAKE_SOURCE_DIR})
-  target_link_libraries(auto_aim_algo PUBLIC Eigen3::Eigen tools tinympcstatic)
+  target_link_libraries(auto_aim_algo PUBLIC Eigen3::Eigen tools tinympcstatic vision_detector)
   if(TARGET OmniScope::Cpp)
     target_link_libraries(auto_aim_algo PUBLIC OmniScope::Cpp)
     target_sources(auto_aim_algo PRIVATE tracker/kalman_markers.cpp)
@@ -46,7 +49,7 @@ if(AUTO_AIM_WITH_ALGO)
   endif()
 
   if(AUTO_AIM_WITH_INFER)
-    target_sources(auto_aim_algo PRIVATE
+    target_sources(vision_detector PRIVATE
       detector/yolo.cpp
       detector/yolo/classifier.cpp
       detector/yolo/detector.cpp
@@ -56,10 +59,10 @@ if(AUTO_AIM_WITH_ALGO)
       detector/yolo/yolotup.cpp
     )
     if(NX)
-      target_sources(auto_aim_algo PRIVATE detector/yolo/trt_engine.cpp)
-      target_link_libraries(auto_aim_algo PUBLIC rt_infer)
+      target_sources(vision_detector PRIVATE detector/yolo/trt_engine.cpp)
+      target_link_libraries(vision_detector PUBLIC rt_infer)
     else()
-      target_link_libraries(auto_aim_algo PUBLIC openvino::runtime)
+      target_link_libraries(vision_detector PUBLIC openvino::runtime)
     endif()
   endif()
 
@@ -71,6 +74,7 @@ if(AUTO_AIM_WITH_IO)
 
   add_library(io STATIC
     camera/camera.cpp
+    camera/mindvision/mindvision.cpp
     camera/hikrobot/hikrobot.cpp
     uart/uart_port.cpp
   )
@@ -79,6 +83,7 @@ if(AUTO_AIM_WITH_IO)
   target_include_directories(io PUBLIC
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/camera/hikrobot/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/camera/mindvision/include
   )
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
     set(_hik_libdir "${CMAKE_CURRENT_SOURCE_DIR}/camera/hikrobot/lib/amd64")
@@ -87,9 +92,10 @@ if(AUTO_AIM_WITH_IO)
   else()
     message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}!")
   endif()
-  target_link_directories(io PUBLIC ${_hik_libdir})
+  get_filename_component(camera_arch "${_hik_libdir}" NAME)
+  target_link_directories(io PUBLIC ${_hik_libdir} camera/mindvision/lib/${camera_arch})
   target_link_options(io PUBLIC "LINKER:-rpath-link,${_hik_libdir}")
-  target_link_libraries(io PUBLIC tools MvCameraControl usb-1.0 yaml-cpp serialPro Eigen3::Eigen)
+  target_link_libraries(io PUBLIC tools MVSDK MvCameraControl usb-1.0 yaml-cpp serialPro Eigen3::Eigen)
   if(TARGET OmniScope::Cpp)
     target_link_libraries(io PUBLIC OmniScope::Cpp)
     target_compile_definitions(io PUBLIC AUTO_AIM_WITH_OMNISCOPE=1)

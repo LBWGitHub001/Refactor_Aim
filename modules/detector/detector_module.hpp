@@ -3,7 +3,7 @@
 
 #include "detect_process.hpp"
 #include "modules/tact.hpp"
-#include "modules/topics.hpp"
+#include "modules/detector/frame.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
@@ -15,15 +15,11 @@ namespace modules
 /// 输入触发：新图像到了就跑检测 Process，再覆盖发给跟踪。
 template <typename App>
 struct DetectorModule : tact::Module<
-                          App,
-                          tact::InputTrigger<CamToDet>,
-                          tact::InPort<ImageFrame, CamToDet>,
+                          App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
                           tact::OutPort<ArmorFrame, DetToTrack>>
 {
   using Base = tact::Module<
-    App,
-    tact::InputTrigger<CamToDet>,
-    tact::InPort<ImageFrame, CamToDet>,
+    App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
     tact::OutPort<ArmorFrame, DetToTrack>>;
   using typename Base::Port;
 

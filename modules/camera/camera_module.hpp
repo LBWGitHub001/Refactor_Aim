@@ -6,7 +6,7 @@
 #include <thread>
 
 #include "modules/camera/camera.hpp"
-#include "modules/topics.hpp"
+#include "modules/camera/frame.hpp"
 #include "modules/tact.hpp"
 
 namespace modules
@@ -32,13 +32,20 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
 
   void init() override { CREATE_GLOBAL_BUS(params_); }
 
-  /// 打开相机并起采集线程。测试可以不调，改为 `inject`。
-  void start()
+  /// 初始化后打开相机，供同步逐帧驱动和异步采集共用。
+  void open()
   {
     std::lock_guard<std::mutex> lock(join_mu_);
     if (impl_ == nullptr) {
       impl_ = std::make_unique<io::Camera>(params_.value());
     }
+  }
+
+  /// 选择异步采集时由设备线程独占 run()。
+  void start()
+  {
+    open();
+    std::lock_guard<std::mutex> lock(join_mu_);
     if (worker_.joinable()) {
       return;
     }

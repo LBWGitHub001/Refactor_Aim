@@ -44,7 +44,8 @@ struct UartModule : tact::Module<
   ChassisBus * chassis_bus = nullptr;
 
   /// @param parent 装配根
-  explicit UartModule(App & parent) : Base(parent) {}
+  UartModule(App & parent, GimbalBus & gimbal, ChassisBus & chassis)
+  : Base(parent), gimbal_bus(&gimbal), chassis_bus(&chassis) {}
   UartModule(const UartModule &) = delete;
   UartModule & operator=(const UartModule &) = delete;
   ~UartModule() { request_stop(); }
@@ -52,8 +53,6 @@ struct UartModule : tact::Module<
   void init() override
   {
     CREATE_GLOBAL_BUS(params_);
-    gimbal_bus = &this->parent().gimbal_states;
-    chassis_bus = &this->parent().chassis_states;
   }
 
   /// 打开 serialPro 并起读线程。测试可以不调。

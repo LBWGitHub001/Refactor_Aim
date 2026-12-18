@@ -59,12 +59,12 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
   StateBus::ReadOnly gimbal_state_;
 
   /// @param parent 父规划 Module
-  explicit PlanProcess(PlannerModule<App> & parent) : Base(parent) {}
+  PlanProcess(PlannerModule<App> & parent, const StateBus & gimbal)
+  : Base(parent), gimbal_state_(gimbal) {}
 
   void init() override
   {
     CREATE_GLOBAL_BUS(params_);
-    gimbal_state_ = this->parent().parent().gimbal_states;
 #ifdef AUTO_AIM_WITH_ALGO
     planner_ = std::make_unique<auto_aim::Planner>(params_.value());
 #endif

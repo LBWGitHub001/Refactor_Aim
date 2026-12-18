@@ -10,7 +10,7 @@
 
 #include "tact/core/data/timestamp.hpp"
 
-#include "modules/camera/camera_params.hpp"
+#include "modules/camera/frame.hpp"
 #include "modules/gimbal_link.hpp"
 #include "modules/uart/uart_params.hpp"
 #include "modules/uart/protocol.hpp"
@@ -18,15 +18,11 @@
 #include "modules/planner/planner_params.hpp"
 #include "modules/target.hpp"
 #include "modules/tracker/track_params.hpp"
-#include "modules/detector/yolo/detect_params.hpp"
+#include "modules/detector/frame.hpp"
 
 namespace modules
 {
 
-/// 相机最新帧 → 检测。
-struct CamToDet {};
-/// 检测装甲板 → 跟踪。
-struct DetToTrack {};
 /// 跟踪最新目标 → 规划；规划只当槽读。
 struct TrackToPlan {};
 /// 规划瞄准点 → 跟踪画图；跟踪不当门铃。
@@ -34,8 +30,6 @@ struct PlanToDraw {};
 /// 规划命令 → UART；UART 的 InputTrigger 门铃。
 struct PlanToUart {};
 
-struct CameraParamsTopic {};
-struct DetectParamsTopic {};
 struct TrackParamsTopic {};
 struct PlannerParamsTopic {};
 struct UartParamsTopic {};
@@ -43,21 +37,6 @@ struct UartParamsTopic {};
 struct GimbalStateTopic {};
 /// 底盘加速度时间表。按图像时刻线性插值。
 struct ChassisStateTopic {};
-
-/// 相机一帧。`CameraDevice` 发出，`DetectorModule` 接收。
-struct ImageFrame
-{
-  cv::Mat img;
-  std::chrono::steady_clock::time_point timestamp{};
-  int id = 0;
-};
-
-/// 检测输出：原图加装甲板列表。跟踪要拿图做重投影。
-struct ArmorFrame
-{
-  ImageFrame image;
-  std::list<auto_aim::Armor> armors;
-};
 
 /// 跟踪输出：最新目标可为空。规划空目标时不下发。
 struct TrackFrame

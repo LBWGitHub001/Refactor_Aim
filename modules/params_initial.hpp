@@ -1,5 +1,5 @@
-#ifndef APPS_MPC_DEBUG_PARAMS_INITIAL_HPP
-#define APPS_MPC_DEBUG_PARAMS_INITIAL_HPP
+#ifndef MODULES_PARAMS_INITIAL_HPP
+#define MODULES_PARAMS_INITIAL_HPP
 
 #include <string>
 #include <utility>
@@ -7,7 +7,7 @@
 #include "modules/topics.hpp"
 #include "modules/tact.hpp"
 
-namespace mpc_debug
+namespace modules
 {
 
 /// 只在 init 里读 YAML 并 publish。模块之后用 ReadOnly::value()。
@@ -20,7 +20,8 @@ struct ParamsInitial : tact::ParaServer<App>
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit ParamsInitial(App & app, std::string source)
   : tact::ParaServer<App>(app), source_(std::move(source))
-  {}
+  {
+  }
 
   void init() override
   {
@@ -36,10 +37,10 @@ struct ParamsInitial : tact::ParaServer<App>
     this->template publish<auto_aim::PlannerParams, modules::PlannerParamsTopic>("");
   }
 
- private:
+private:
   std::string source_;
 };
 
-}  // namespace mpc_debug
+}  // namespace modules
 
-#endif  // APPS_MPC_DEBUG_PARAMS_INITIAL_HPP
+#endif  // MODULES_PARAMS_INITIAL_HPP

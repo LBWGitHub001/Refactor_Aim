@@ -53,11 +53,9 @@ struct TrackerModule : tact::Module<
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  explicit TrackerModule(App & parent)
-  : Base(parent), select(*this), pnp(*this), kalman(*this)
+  TrackerModule(App & parent, const GimbalBus & gimbal)
+  : Base(parent), gimbal_state_(gimbal), select(*this), pnp(*this), kalman(*this)
   {}
-
-  void init() override { gimbal_state_ = this->parent().gimbal_states; }
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame)

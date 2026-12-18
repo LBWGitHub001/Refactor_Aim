@@ -29,7 +29,8 @@ struct PlannerModule : tact::Module<
   PlanProcess<App> plan;
 
   /// @param parent 装配根
-  explicit PlannerModule(App & parent) : Base(parent), plan(*this) {}
+  PlannerModule(App & parent, const typename PlanProcess<App>::StateBus & gimbal)
+  : Base(parent), plan(*this, gimbal) {}
 
   void run() override
   {
