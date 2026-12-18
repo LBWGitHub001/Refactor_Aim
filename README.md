@@ -2,7 +2,7 @@
 
 RoboMaster 机载自瞄。装配单位都是 TacT 组件：Application、Initial、Device、Module、Process。
 
-源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口是 UART Module。
+源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口是 UART Module。
 
 ## mpc_debug 组件
 
@@ -12,7 +12,8 @@ Application
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
   DetectorModule         InputTrigger，同线程调 DetectProcess
-  TrackerModule          InputTrigger，同线程调 Select / PnP / Kalman
+  TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
+  TrackerModule          InputTrigger，同线程调 PnP / Kalman
   PlannerModule          Timer 10ms，同线程调 PlanProcess
 ```
 
@@ -23,17 +24,32 @@ Application
 
 ## 组件复用
 
-应用选择组件、传入依赖、连接端口并管理启动和停止。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块通过构造函数或启动接口接收状态存储、配置和驱动，不要求应用提供特定名称的成员。
+应用选择组件、传入依赖、连接端口并管理启动和停止。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
 
-两套 MPC 装配使用同一个 `MpcTracking` 和 `MpcPlanning`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。驱动及状态存储的生命周期必须覆盖使用它们的模块。先完成初始化与依赖绑定，再启动采集和调度。
+两套 MPC 装配使用同一个 `MpcTracking` 和 `MpcPlanning`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。先完成初始化与依赖绑定，再启动采集和调度。
+
+## 串口与相机
+
+所有应用共用 `UartModule`。接收端由 serialPro 按帧 ID 分发，模块只在初始化时绑定 TacT 全局共享内存（GSM），运行时通过只读句柄取样。
+
+| 帧 ID | 数据 | 传递方式 |
+| --- | --- | --- |
+| `0x14` | 云台姿态和模式 | `GimbalStateTopic`，支持按图像时间插值 |
+| `0x86`、`0x87` | 旧版、新版底盘加速度 | `ChassisStateTopic`，两版固件择一发送 |
+| `0x2F` | 裁判和操作手状态 | `ReferenceStateTopic`，取最新值 |
+| `0x81` | 下行云台命令 | `PlanToUart` 端口，关闭前发送零命令 |
+
+现有 13 字节云台载荷不提供弹速、弹丸计数和角速度。对应字段为零，算法沿用各自的缺省处理。原 CAN 板和旧云台串口的固件需要适配以上帧协议。
+
+主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；Module 层的 `CameraDevice` 与 `ImageFrame` 位于 `modules/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
 
 ## 依赖方向
 
 ```
-apps → modules → tools
+apps → modules → Driver → tools
 ```
 
-UART 另链 `serialPro`（serialib + 协议栈）。不要 `add_subdirectory(serialPro)` 其根工程。
+UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `Driver/serial_bus/serialPro` 提供协议栈及 serialib。首次构建前运行 `git submodule update --init --recursive Driver/serial_bus/serialPro`。
 
 ## 构建
 
