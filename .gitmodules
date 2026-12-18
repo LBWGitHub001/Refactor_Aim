@@ -4,3 +4,6 @@
 [submodule "library/OmniScope"]
 	path = library/OmniScope
 	url = git@github.com:nuaa-rm/OmniScope.git
+[submodule "Driver/serial_bus/serialPro"]
+	path = Driver/serial_bus/serialPro
+	url = git@github.com:nuaa-rm/serialPro.git
