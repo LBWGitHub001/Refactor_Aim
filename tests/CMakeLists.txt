@@ -23,3 +23,14 @@ foreach(app IN ITEMS mpc_debug auto_aim_debug_mpc waggle mt_auto_aim_debug
               "${CMAKE_BINARY_DIR}/struct/${app}.json")
   endif()
 endforeach()
+
+if(AUTO_AIM_WITH_IO AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(uart_gsm_test pipeline/uart_gsm_test.cpp)
+  target_link_libraries(uart_gsm_test PRIVATE mpc_debug_app)
+  add_test(NAME uart_gsm COMMAND uart_gsm_test)
+  set_tests_properties(uart_gsm PROPERTIES TIMEOUT 15)
+endif()
+
+add_executable(target_tracker_test pipeline/target_tracker_test.cpp)
+target_link_libraries(target_tracker_test PRIVATE armor_selection tracking_core)
+add_test(NAME target_tracker COMMAND target_tracker_test)

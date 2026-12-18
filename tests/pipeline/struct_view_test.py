@@ -1,8 +1,8 @@
 """检查每个应用的独立装配根和实际导出的端口连线。"""
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def descendants(node):
@@ -22,10 +22,17 @@ for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
         assert node["name"].startswith("modules::"), node["name"]
 if app in {"auto_aim_debug_mpc", "waggle"}:
-    processes = {node["name"].split("<")[0] for node in nodes.values()
-                 if node["layer"] == "Process"}
-    assert processes == {"modules::DetectProcess", "modules::TrackingProcess",
-                         "modules::MpcPlanProcess"}, processes
+    processes = {
+        node["name"].split("<")[0]
+        for node in nodes.values()
+        if node["layer"] == "Process"
+    }
+    assert processes == {
+        "modules::DetectProcess",
+        "modules::SelectProcess",
+        "modules::TrackingProcess",
+        "modules::MpcPlanProcess",
+    }, processes
 
 topics = []
 for link in root["links"]:
@@ -33,15 +40,38 @@ for link in root["links"]:
         topics.append(link["topic"])
         for endpoint, direction in [("from", "out"), ("to", "in")]:
             ports = nodes[link[endpoint]]["ports"]
-            assert any(p["topic"] == link["topic"] and p["dir"] == direction for p in ports)
+            assert any(
+                p["topic"] == link["topic"] and p["dir"] == direction for p in ports
+            )
 
-expected = ["modules::CamToDet"]
+# 所有应用都必须通过同一 UART 模块写应用级状态，跟踪和规划只读 GSM。
+(uart,) = [n for n in nodes.values() if n["name"].startswith("modules::UartModule<")]
+buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
+for state in ("GimbalState", "ChassisState", "ReferenceState"):
+    bus = buses[f"modules::{state}Topic"]
+    assert bus["host"] == root["id"] and uart["id"] in bus["clients"]
+    if state == "GimbalState" or app == "waggle":
+        assert len(bus["clients"]) > 1, (app, state)
+
+expected = ["modules::CamToDet", "modules::PlanToUart"]
 if app == "mt_auto_aim_debug":
     expected.append("modules::async_aim::Submitted")
 elif app != "auto_buff_debug_mpc":
-    expected.append("modules::DetToTrack")
+    expected.append("modules::DetToTarget")
+    if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
+        expected.append("modules::TargetToTrack")
+        siblings = {n["name"].split("<")[0]: n for n in root["children"]}
+        target = siblings["modules::TargetModule"]
+        tracker = siblings[
+            "modules::TrackerModule" if app == "mpc_debug" else "modules::MpcTracking"
+        ]
+        selectors = [
+            n for n in nodes.values() if n["name"].startswith("modules::SelectProcess<")
+        ]
+        assert len(selectors) == 1 and selectors[0] in target["children"]
+        assert selectors[0] not in list(descendants(tracker))
     if app == "mpc_debug":
-        expected.extend(["modules::TrackToPlan", "modules::PlanToDraw", "modules::PlanToUart"])
+        expected.extend(["modules::TrackToPlan", "modules::PlanToDraw"])
     elif app in ("waggle", "auto_aim_debug_mpc"):
         expected.extend(["modules::TrackingOutput", "modules::ProjectionOutput"])
 assert sorted(topics) == sorted(expected), topics
