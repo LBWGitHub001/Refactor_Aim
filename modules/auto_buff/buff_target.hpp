@@ -9,7 +9,7 @@
 
 #include "buff_detector.hpp"
 #include "buff_type.hpp"
-#include "tools/extended_kalman_filter.hpp"
+#include "modules/math/extended_kalman_filter.hpp"
 #include <omniscope/omniscope.hpp>
 #include "tools/math_tools.hpp"
 #include "tools/ransac_sine_fitter.hpp"
@@ -58,7 +58,7 @@ protected:
   Eigen::MatrixXd Q_;
   Eigen::MatrixXd H_;
   Eigen::MatrixXd R_;
-  tools::ExtendedKalmanFilter ekf_;
+  modules::math::ExtendedKalmanFilter ekf_;
   double lasttime_ = 0;
   Voter voter;  // 逆时针-1 顺时针1
   bool first_in_;

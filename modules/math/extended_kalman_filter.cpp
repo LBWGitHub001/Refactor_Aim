@@ -2,7 +2,7 @@
 
 #include <numeric>
 
-namespace tools
+namespace modules::math
 {
 ExtendedKalmanFilter::ExtendedKalmanFilter(
   const Eigen::VectorXd & x0, const Eigen::MatrixXd & P0,
@@ -51,8 +51,7 @@ Eigen::VectorXd ExtendedKalmanFilter::update(
 Eigen::VectorXd ExtendedKalmanFilter::update(
   const Eigen::VectorXd & z, const Eigen::MatrixXd & H, const Eigen::MatrixXd & R,
   std::function<Eigen::VectorXd(const Eigen::VectorXd &)> h,
-  std::function<Eigen::VectorXd(const Eigen::VectorXd &, const Eigen::VectorXd &)> z_subtract,
-  const std::optional<io::ChassisState>& cs)
+  std::function<Eigen::VectorXd(const Eigen::VectorXd &, const Eigen::VectorXd &)> z_subtract)
 {
   Eigen::VectorXd x_prior = x;
   Eigen::MatrixXd K = P * H.transpose() * (H * P * H.transpose() + R).inverse();
@@ -88,10 +87,12 @@ Eigen::VectorXd ExtendedKalmanFilter::update(
   int recent_failures = std::accumulate(recent_nis_failures.begin(), recent_nis_failures.end(), 0);
   double recent_rate = static_cast<double>(recent_failures) / recent_nis_failures.size();
 
-  data["residual_yaw"] = residual[0];
-  data["residual_pitch"] = residual[1];
-  data["residual_distance"] = residual[2];
-  data["residual_angle"] = residual[3];
+  // 小维度观测同样可用；缺失分量不访问越界，也不沿用上次的残差。
+  constexpr const char * keys[] = {
+    "residual_yaw", "residual_pitch", "residual_distance", "residual_angle"};
+  for (int i = 0; i < 4; ++i) {
+    data[keys[i]] = i < residual.size() ? residual[i] : 0.0;
+  }
   data["nis"] = nis;
   data["nees"] = nees;
   data["recent_nis_failures"] = recent_rate;
@@ -99,4 +100,4 @@ Eigen::VectorXd ExtendedKalmanFilter::update(
   return x;
 }
 
-}  // namespace tools
+}  // namespace modules::math

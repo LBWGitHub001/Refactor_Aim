@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "tools/extended_kalman_filter.hpp"
+#include "modules/math/extended_kalman_filter.hpp"
 #include "tools/img_tools.hpp"
 #include <omniscope/omniscope.hpp>
 const double SMALL_W = CV_PI / 3;
@@ -28,7 +28,7 @@ protected:
   Eigen::MatrixXd Q;
   Eigen::MatrixXd H;
   Eigen::MatrixXd R;
-  tools::ExtendedKalmanFilter ekf;
+  modules::math::ExtendedKalmanFilter ekf;
   Eigen::VectorXd X_best;
   double lastangle = 0;
   double lasttime = 0;
@@ -63,7 +63,7 @@ public:
     // 测量噪声协方差矩阵                            //// 调整
     R << 0.05;
     // 创建扩展卡尔曼滤波器对象
-    ekf = tools::ExtendedKalmanFilter(x0, P0);
+    ekf = modules::math::ExtendedKalmanFilter(x0, P0);
   }
 
   virtual void update(double angle, double nowtime) override
@@ -185,7 +185,7 @@ public:
     // 测量噪声协方差矩阵                            //// 调整
     R << 0.05;
     // 创建扩展卡尔曼滤波器对象
-    ekf = tools::ExtendedKalmanFilter(x0, P0);
+    ekf = modules::math::ExtendedKalmanFilter(x0, P0);
   }
 
   virtual void update(double angle, double nowtime) override
@@ -285,7 +285,7 @@ public:
   Eigen::MatrixXd Q;
   Eigen::MatrixXd H;
   Eigen::MatrixXd R;
-  tools::ExtendedKalmanFilter ekf;
+  modules::math::ExtendedKalmanFilter ekf;
   Eigen::VectorXd X_best;
   XYZ_predictor()
   : x0(Eigen::VectorXd(3)),
@@ -308,7 +308,7 @@ public:
     // 测量噪声协方差矩阵                            //// 调整
     R << 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0;
     // 创建扩展卡尔曼滤波器对象
-    ekf = tools::ExtendedKalmanFilter(x0, P0);
+    ekf = modules::math::ExtendedKalmanFilter(x0, P0);
   }
 
   void kalman(Eigen::Vector3d & XYZ)

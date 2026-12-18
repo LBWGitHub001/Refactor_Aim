@@ -179,7 +179,7 @@ void SmallTarget::init(double nowtime, const PowerRune & p)
     return c;
   };
   // 创建扩展卡尔曼滤波器对象
-  ekf_ = tools::ExtendedKalmanFilter(x0_, P0_, x_add);
+  ekf_ = modules::math::ExtendedKalmanFilter(x0_, P0_, x_add);
 }
 
 void SmallTarget::update(double nowtime, const PowerRune & p)
@@ -521,7 +521,7 @@ void BigTarget::init(double nowtime, const PowerRune & p)
     return c;
   };
   // 创建扩展卡尔曼滤波器对象
-  ekf_ = tools::ExtendedKalmanFilter(x0_, P0_, x_add);
+  ekf_ = modules::math::ExtendedKalmanFilter(x0_, P0_, x_add);
 }
 
 void BigTarget::update(double nowtime, const PowerRune & p)
