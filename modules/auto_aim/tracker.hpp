@@ -11,7 +11,6 @@
 #include "solver.hpp"
 #include "modules/tracker/track_state.hpp"
 #include "modules/omniperception/perceptron.hpp"
-#include "tools/thread_safe_queue.hpp"
 
 namespace auto_aim
 {

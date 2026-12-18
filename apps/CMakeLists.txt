@@ -10,8 +10,6 @@ add_shared_module(omniperception)
 add_library(vision_tools STATIC
   ../tools/ransac_sine_fitter.cpp
   ../tools/trajectory.cpp
-  ../tools/pid.cpp
-  ../tools/crc.cpp
 )
 target_link_libraries(vision_tools PUBLIC tools)
 

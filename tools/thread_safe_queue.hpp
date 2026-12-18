@@ -6,10 +6,12 @@
 #include <iostream>
 #include <mutex>
 #include <queue>
+#include <utility>
 
 namespace tools
 {
-template <typename T, bool PopWhenFull = false>
+/// 有界队列。队列满时执行回调并丢弃新元素，消费者可阻塞等待。
+template <typename T>
 class ThreadSafeQueue
 {
 public:
@@ -24,12 +26,8 @@ public:
     std::unique_lock<std::mutex> lock(mutex_);
 
     if (queue_.size() >= max_size_) {
-      if (PopWhenFull) {
-        queue_.pop();
-      } else {
-        full_handler_();
-        return;
-      }
+      full_handler_();
+      return;
     }
 
     queue_.push(value);
@@ -41,11 +39,6 @@ public:
     std::unique_lock<std::mutex> lock(mutex_);
 
     not_empty_condition_.wait(lock, [this] { return !queue_.empty(); });
-
-    if (queue_.empty()) {
-      std::cerr << "Error: Attempt to pop from an empty queue." << std::endl;
-      return;
-    }
 
     value = queue_.front();
     queue_.pop();
@@ -59,16 +52,7 @@ public:
 
     T value = std::move(queue_.front());
     queue_.pop();
-    return std::move(value);
-  }
-
-  T front()
-  {
-    std::unique_lock<std::mutex> lock(mutex_);
-
-    not_empty_condition_.wait(lock, [this] { return !queue_.empty(); });
-
-    return queue_.front();
+    return value;
   }
 
   void back(T & value)

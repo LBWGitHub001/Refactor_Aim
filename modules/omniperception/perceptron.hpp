@@ -2,14 +2,18 @@
 #define OMNIPERCEPTION__PERCEPTRON_HPP
 
 #include <chrono>
+#include <condition_variable>
 #include <list>
 #include <memory>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 #include "decider.hpp"
 #include "detection.hpp"
 #include "Driver/usbcamera/usbcamera.hpp"
 #include "modules/armor.hpp"
-#include "tools/thread_pool.hpp"
+#include "modules/detector/yolo.hpp"
 #include "tools/thread_safe_queue.hpp"
 
 namespace omniperception
