@@ -24,14 +24,6 @@ struct Application : tact::Application<>
   : config_path(tools::project_path(path))
   {
   }
-
-  void start()
-  {
-    tracking.start(config_path);
-    planning.start(config_path);
-    uart.start();
-    camera.start();
-  }
 };
 
 static_assert(tact::check_application<

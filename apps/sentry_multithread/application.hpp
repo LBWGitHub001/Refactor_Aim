@@ -21,14 +21,6 @@ struct Application : tact::Application<>
   : config_path(tools::project_path(path))
   {
   }
-
-  void start()
-  {
-    navigation = io::make_navigation();
-    pipeline.start(config_path, *navigation);
-    uart.start();
-    camera.start();
-  }
 };
 
 static_assert(
