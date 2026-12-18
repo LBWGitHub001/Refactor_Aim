@@ -189,7 +189,7 @@ void Decider::sort(std::vector<DetectionResult> & detection_queue)
 }
 
 Eigen::Vector4d Decider::get_target_info(
-  const std::list<auto_aim::Armor> & armors, const std::list<auto_aim::Target> & targets)
+  const std::list<auto_aim::Armor> & armors, const std::list<auto_aim::TrackState> & targets)
 {
   if (armors.empty() || targets.empty()) return Eigen::Vector4d::Zero();
 

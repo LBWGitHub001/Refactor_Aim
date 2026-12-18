@@ -3,12 +3,13 @@
 
 #include <optional>
 #include <omniscope/omniscope.hpp>
-#include "modules/auto_aim/kalman_markers.hpp"
+#include "modules/tracker/kalman_markers.hpp"
 #include "tools/math_tools.hpp"
 
 #include "modules/auto_aim/planner/planner.hpp"
 #include "modules/auto_aim/tracker.hpp"
 #include "modules/frame_pipeline.hpp"
+#include "modules/detector/frame.hpp"
 #include "tools/img_tools.hpp"
 
 namespace modules
@@ -17,7 +18,7 @@ namespace modules
 /// 目标与观测一起跨线程发布，规划线程始终持有同一帧的快照。
 struct TrackingSample
 {
-  std::optional<auto_aim::Target> target;
+  std::optional<auto_aim::TrackState> target;
   std::list<auto_aim::Armor> armors;
 };
 struct TrackingOutput
@@ -35,11 +36,20 @@ struct TrackingProcess : tact::Process<Parent>
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
 
-  Policy policy;
+  using typename tact::Process<Parent>::GlobalAccess;
+  SerialSamples samples;
 
-  void start(const std::string & path, Policy source)
+  void init() override
   {
-    policy = source;
+    CREATE_GLOBAL_BUS(samples.gimbal);
+    if constexpr (Policy::kChassis) {
+      CREATE_GLOBAL_BUS(samples.chassis);
+      CREATE_GLOBAL_BUS(samples.reference);
+    }
+  }
+
+  void start(const std::string & path)
+  {
     solver = std::make_unique<auto_aim::Solver>(path);
     tracker = std::make_unique<auto_aim::Tracker>(path, *solver);
   }
@@ -48,14 +58,17 @@ struct TrackingProcess : tact::Process<Parent>
   {
     TrackingSample sample;
     sample.armors = frame.armors;
-    auto targets = policy.track(*solver, *tracker, sample.armors, frame.image.timestamp);
+    const auto pose = samples.at(frame.image.timestamp);
+    if (!pose) return sample;
+    solver->set_R_gimbal2world(pose->q);
+    auto targets = Policy::track(samples, *tracker, sample.armors, frame.image.timestamp);
     if (!targets.empty()) {
       sample.target = targets.front();
     }
     return sample;
   }
 
-  void draw(cv::Mat img, const auto_aim::Target & target, const Eigen::Vector4d * projection)
+  void draw(cv::Mat img, const auto_aim::TrackState & target, const Eigen::Vector4d * projection)
   {
     for (const auto & xyza : target.armor_xyza_list()) {
       auto points =
@@ -74,25 +87,22 @@ struct TrackingProcess : tact::Process<Parent>
 template <typename App, typename Policy>
 struct MpcTracking
 : tact::Module<
-    App, tact::InputTrigger<DetToTrack>, tact::InPort<ArmorFrame, DetToTrack>,
+    App, tact::InputTrigger<TargetToTrack>, tact::InPort<ArmorFrame, TargetToTrack>,
     tact::OutPort<TrackingSample, TrackingOutput>, tact::InPort<Eigen::Vector4d, ProjectionOutput>>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<DetToTrack>, tact::InPort<ArmorFrame, DetToTrack>,
+    App, tact::InputTrigger<TargetToTrack>, tact::InPort<ArmorFrame, TargetToTrack>,
     tact::OutPort<TrackingSample, TrackingOutput>, tact::InPort<Eigen::Vector4d, ProjectionOutput>>;
   using typename Base::Port;
   explicit MpcTracking(App & app) : Base(app), process(*this) {}
 
   TrackingProcess<MpcTracking, Policy> process;
 
-  void start(const std::string & path, typename Policy::Driver & driver)
-  {
-    process.start(path, Policy{&driver});
-  }
+  void start(const std::string & path) { process.start(path); }
 
   void run() override
   {
-    const auto * frame = this->Port::template get<DetToTrack>();
+    const auto * frame = this->Port::template get<TargetToTrack>();
     if (!frame) {
       return;
     }
@@ -110,34 +120,40 @@ template <typename Parent, typename Policy>
 struct MpcPlanProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
-  typename Policy::Driver * driver = nullptr;
+  using typename tact::Process<Parent>::GlobalAccess;
+  SerialSamples samples;
+  void init() override
+  {
+    CREATE_GLOBAL_BUS(samples.gimbal);
+    if constexpr (Policy::kChassis) {
+      CREATE_GLOBAL_BUS(samples.chassis);
+    }
+  }
   std::unique_ptr<auto_aim::Planner> planner;
   std::chrono::steady_clock::time_point t0{};
   uint16_t last_bullet_count = 0;
 
-  void start(const std::string & path, typename Policy::Driver & device)
+  void start(const std::string & path)
   {
-    driver = &device;
     planner = std::make_unique<auto_aim::Planner>(path);
     t0 = std::chrono::steady_clock::now();
   }
 
-  void finish() { driver->send(false, false, 0, 0, 0, 0, 0, 0); }
-
   void apply(const modules::TrackingSample & sample)
   {
-    auto & device = *driver;
+    const auto * current = samples.gimbal.latest();
+    if (!current) return;
     const auto & target = sample.target;
-    auto gs = Policy::state(device);
+    const auto gs = *current;
     auto plan = planner->plan(target, gs.bullet_speed);
     const auto yaw_err = tools::limit_rad(plan.yaw0 - gs.yaw);
     const auto pitch_err = plan.pitch0 + gs.pitch;
     const auto yp_error = std::hypot(yaw_err, pitch_err);
     const bool fire = yp_error < planner->fire_thresh();
     if (plan.control) {
-      device.send(
+      this->parent().send_command(io::GimbalCommand{
         plan.control, fire, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
-        plan.pitch_acc);
+        plan.pitch_acc});
     }
     auto fired = gs.bullet_count > last_bullet_count;
     last_bullet_count = gs.bullet_count;
@@ -175,7 +191,7 @@ struct MpcPlanProcess : tact::Process<Parent>
       data["target_yaw"] = target->ekf_x()[6];
       data["target_yaw_vel"] = target->ekf_x()[7];
     }
-    Policy::append_debug(device, sample, data);
+    Policy::append_debug(samples, sample, data);
     if (target.has_value()) {
       data["w"] = target->ekf_x()[7];
       omniscope::plot_markers(tools::viz::kalman_markers(*target));
@@ -190,22 +206,22 @@ struct MpcPlanProcess : tact::Process<Parent>
 template <typename App, typename Policy>
 struct MpcPlanning : tact::Module<
                        App, tact::Timer<10>, tact::InPort<TrackingSample, TrackingOutput>,
-                       tact::OutPort<Eigen::Vector4d, ProjectionOutput>>
+                       tact::OutPort<Eigen::Vector4d, ProjectionOutput>, CommandOutput>
 {
   using Base = tact::Module<
     App, tact::Timer<10>, tact::InPort<TrackingSample, TrackingOutput>,
-    tact::OutPort<Eigen::Vector4d, ProjectionOutput>>;
+    tact::OutPort<Eigen::Vector4d, ProjectionOutput>, CommandOutput>;
   using typename Base::Port;
   explicit MpcPlanning(App & app) : Base(app), process(*this) {}
 
   MpcPlanProcess<MpcPlanning, Policy> process;
 
-  void start(const std::string & path, typename Policy::Driver & driver)
-  {
-    process.start(path, driver);
-  }
+  void start(const std::string & path) { process.start(path); }
 
-  void finish() { process.finish(); }
+  void send_command(io::GimbalCommand command)
+  {
+    this->Port::template send<PlanToUart>(std::move(command));
+  }
 
   void run() override
   {

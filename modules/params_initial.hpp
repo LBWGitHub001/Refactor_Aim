@@ -7,6 +7,8 @@
 #include "modules/topics.hpp"
 #include "modules/tact.hpp"
 
+#include "modules/target/target_params.hpp"
+
 namespace modules
 {
 
@@ -33,6 +35,7 @@ struct ParamsInitial : tact::ParaServer<App>
     this->template publish<io::CameraParams, modules::CameraParamsTopic>("");
     this->template publish<io::UartParams, modules::UartParamsTopic>("");
     this->template publish<auto_aim::DetectParams, modules::DetectParamsTopic>("");
+    this->template publish<TargetParams, TargetParamsTopic>("");
     this->template publish<auto_aim::TrackParams, modules::TrackParamsTopic>("");
     this->template publish<auto_aim::PlannerParams, modules::PlannerParamsTopic>("");
   }

@@ -8,9 +8,10 @@
 #include <opencv2/opencv.hpp>
 
 #include "modules/frame_pipeline.hpp"
-#include "modules/hardware/cboard.hpp"
+#include "modules/target/target.hpp"
+#include "Driver/command.hpp"
 #include "modules/auto_aim/aimer.hpp"
-#include "modules/auto_aim/kalman_markers.hpp"
+#include "modules/tracker/kalman_markers.hpp"
 #include "modules/auto_aim/multithread/commandgener.hpp"
 #include "modules/auto_aim/multithread/mt_detector.hpp"
 #include "modules/auto_aim/shooter.hpp"
@@ -78,26 +79,35 @@ template <typename Parent>
 struct TrackingProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
+  using typename tact::Process<Parent>::GlobalAccess;
+  SerialSamples samples;
+  tact::GlobalBus<TargetParams, TargetParamsTopic>::ReadOnly selection;
+  void init() override
+  {
+    CREATE_GLOBAL_BUS(samples.gimbal);
+    CREATE_GLOBAL_BUS(selection);
+  }
 
   struct State
   {
-    io::CBoard & cboard;
+    TrackingProcess & owner;
     Detector & detector;
     auto_aim::Solver solver;
     auto_aim::Tracker tracker;
     auto_aim::Aimer aimer;
     auto_aim::Shooter shooter;
     auto_aim::multithread::CommandGener commandgener;
-    io::Mode last_mode = io::Mode::idle;
+    io::GimbalMode last_mode = io::GimbalMode::IDLE;
 
-    State(const std::string & path, io::CBoard & driver, Detector & inference)
-    : cboard(driver),
+    State(const std::string & path, TrackingProcess & process, Detector & inference)
+    : owner(process),
       detector(inference),
       solver(path),
       tracker(path, solver),
       aimer(path),
       shooter(path),
-      commandgener(shooter, aimer, cboard, true)
+      commandgener(
+        shooter, aimer, [this](const io::Command & cmd) { owner.parent().send_command(cmd); }, true)
     {
     }
 
@@ -105,11 +115,13 @@ struct TrackingProcess : tact::Process<Parent>
     {
       auto t0 = std::chrono::steady_clock::now();
       auto [img, armors, t] = detector.resolve(frame);
-      Eigen::Quaterniond q = cboard.imu_at(t - 1ms);
-      const auto mode = cboard.mode;
+      const auto gs = owner.samples.at(t - 1ms);
+      if (!gs) return;
+      const auto q = gs->q;
+      const auto mode = gs->mode;
 
       if (last_mode != mode) {
-        omniscope::log("INFO", "Switch to {}", io::MODES[mode]);
+        omniscope::log("INFO", "Switch to {}", static_cast<int>(mode));
         last_mode = mode;
       }
 
@@ -117,9 +129,10 @@ struct TrackingProcess : tact::Process<Parent>
 
       Eigen::Vector3d ypr = tools::eulers(solver.R_gimbal2world(), 2, 1, 0);
 
+      auto_aim::Target::rank(armors, owner.selection.value().enemy);
       auto targets = tracker.track(armors, t);
 
-      commandgener.push(targets, t, cboard.bullet_speed, ypr);  // 发送给决策线程
+      commandgener.push(targets, t, gs->bullet_speed, ypr);  // 发送给决策线程
 
       /// debug
       tools::draw_text(img, fmt::format("[{}]", tracker.state()), {10, 30}, {255, 255, 255});
@@ -198,7 +211,7 @@ struct TrackingProcess : tact::Process<Parent>
       // 云台响应情况
       data["gimbal_yaw"] = ypr[0] * 57.3;
       data["gimbal_pitch"] = ypr[1] * 57.3;
-      data["bullet_speed"] = cboard.bullet_speed;
+      data["bullet_speed"] = gs->bullet_speed;
 
       omniscope::plot(data);
       omniscope::plot_image(img, {{"name", "reprojection"}});
@@ -209,14 +222,15 @@ struct TrackingProcess : tact::Process<Parent>
 
   void apply(const Detector::Slot & frame) { state->apply(frame); }
 
-  void start(const std::string & path, io::CBoard & driver, Detector & inference)
+  void start(const std::string & path, Detector & inference)
   {
-    state = std::make_unique<State>(path, driver, inference);
+    state = std::make_unique<State>(path, *this, inference);
   }
 };
 
 template <typename App>
-using TrackingModule = modules::InputStage<App, Detector::Slot, Submitted, TrackingProcess>;
+using TrackingModule =
+  modules::InputStage<App, Detector::Slot, Submitted, TrackingProcess, CommandOutput>;
 
 }  // namespace modules::async_aim
 

@@ -5,9 +5,8 @@
 #include <chrono>
 #include <list>
 
-#include "modules/hardware/cboard.hpp"
-#include "modules/hardware/command.hpp"
-#include "target.hpp"
+#include "Driver/command.hpp"
+#include "modules/tracker/track_state.hpp"
 
 namespace auto_aim
 {
@@ -24,11 +23,11 @@ public:
   AimPoint debug_aim_point;
   explicit Aimer(const std::string & config_path);
   io::Command aim(
-    std::list<Target> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
+    std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
     bool to_now = true);
 
   io::Command aim(
-    std::list<Target> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
+    std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
     io::ShootMode shoot_mode, bool to_now = true);
 
 private:
@@ -42,7 +41,7 @@ private:
   double low_speed_delay_time_;
   double decision_speed_;
 
-  AimPoint choose_aim_point(const Target & target);
+  AimPoint choose_aim_point(const TrackState & target);
 };
 
 }  // namespace auto_aim

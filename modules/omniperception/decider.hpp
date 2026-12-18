@@ -7,11 +7,11 @@
 #include <unordered_map>
 
 #include "detection.hpp"
-#include "modules/camera/camera.hpp"
-#include "modules/hardware/command.hpp"
-#include "modules/hardware/usbcamera/usbcamera.hpp"
+#include "Driver/hikCamera/camera.hpp"
+#include "Driver/command.hpp"
+#include "Driver/usbcamera/usbcamera.hpp"
 #include "modules/armor.hpp"
-#include "modules/auto_aim/target.hpp"
+#include "modules/tracker/track_state.hpp"
 #include "modules/detector/yolo.hpp"
 
 namespace omniperception
@@ -40,7 +40,7 @@ public:
   void sort(std::vector<DetectionResult> & detection_queue);
 
   Eigen::Vector4d get_target_info(
-    const std::list<auto_aim::Armor> & armors, const std::list<auto_aim::Target> & targets);
+    const std::list<auto_aim::Armor> & armors, const std::list<auto_aim::TrackState> & targets);
 
   void get_invincible_armor(const std::vector<int8_t> & invincible_enemy_ids);
 

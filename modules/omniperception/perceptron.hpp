@@ -7,7 +7,7 @@
 
 #include "decider.hpp"
 #include "detection.hpp"
-#include "modules/hardware/usbcamera/usbcamera.hpp"
+#include "Driver/usbcamera/usbcamera.hpp"
 #include "modules/armor.hpp"
 #include "tools/thread_pool.hpp"
 #include "tools/thread_safe_queue.hpp"

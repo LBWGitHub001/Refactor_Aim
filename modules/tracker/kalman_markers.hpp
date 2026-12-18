@@ -5,13 +5,13 @@
 
 #include <omniscope/marker.hpp>
 
-#include "modules/target.hpp"
+#include "modules/tracker/track_state.hpp"
 
 namespace tools::viz
 {
 
-/// Target EKF 的可视化。几何与原来一致，图元用 OmniScope Marker。
-std::vector<omniscope::Marker> kalman_markers(const auto_aim::Target & target);
+/// TrackState EKF 的可视化。几何与原来一致，图元用 OmniScope Marker。
+std::vector<omniscope::Marker> kalman_markers(const auto_aim::TrackState & target);
 
 }  // namespace tools::viz
 

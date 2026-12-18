@@ -1,4 +1,5 @@
 #include "tracker.hpp"
+#include "modules/target/target.hpp"
 
 #include <yaml-cpp/yaml.h>
 
@@ -19,7 +20,6 @@ Tracker::Tracker(const std::string & config_path, Solver & solver)
   omni_target_priority_{ArmorPriority::fifth}
 {
   auto yaml = YAML::LoadFile(config_path);
-  enemy_color_ = (yaml["enemy_color"].as<std::string>() == "red") ? Color::red : Color::blue;
   min_detect_count_ = yaml["min_detect_count"].as<int>();
   max_temp_lost_count_ = yaml["max_temp_lost_count"].as<int>();
   outpost_max_temp_lost_count_ = yaml["outpost_max_temp_lost_count"].as<int>();
@@ -52,9 +52,8 @@ Tracker::Tracker(const std::string & config_path, Solver & solver)
 
 std::string Tracker::state() const { return state_; }
 
-std::list<Target> Tracker::track(
-  std::list<Armor> & armors, std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs ,
-  bool use_enemy_color)
+std::list<TrackState> Tracker::track(
+  std::list<Armor> & armors, std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs )
 {
   ego_acc_.reset();
   auto dt = tools::delta_time(t, last_timestamp_);
@@ -65,28 +64,6 @@ std::list<Target> Tracker::track(
     omniscope::log("WARN", "[Tracker] Large dt: {:.3f}s", dt);
     state_ = "lost";
   }
-  // 过滤掉非我方装甲板
-  armors.remove_if([&](const auto_aim::Armor & a) { return a.color != enemy_color_; });
-
-  // 过滤前哨站顶部装甲板
-  // armors.remove_if([this](const auto_aim::Armor & a) {
-  //   return a.name == ArmorName::outpost &&
-  //          solver_.oupost_reprojection_error(a, 27.5 * CV_PI / 180.0) <
-  //            solver_.oupost_reprojection_error(a, -15 * CV_PI / 180.0);
-  // });
-
-  // 优先选择靠近图像中心的装甲板
-  armors.sort([](const Armor & a, const Armor & b) {
-    cv::Point2f img_center(1440 / 2, 1080 / 2);  // TODO
-    auto distance_1 = cv::norm(a.center - img_center);
-    auto distance_2 = cv::norm(b.center - img_center);
-    return distance_1 < distance_2;
-  });
-
-  // 按优先级排序，优先级最高在首位(优先级越高数字越小，1的优先级最高)
-  armors.sort(
-    [](const auto_aim::Armor & a, const auto_aim::Armor & b) { return a.priority < b.priority; });
-
   bool found;
   if (state_ == "lost") {
     found = set_target(armors, t);
@@ -98,7 +75,7 @@ std::list<Target> Tracker::track(
 
   // 发散检测
   if (state_ != "lost" && target_.diverged()) {
-    omniscope::log("DEBUG", "[Tracker] Target diverged!");
+    omniscope::log("DEBUG", "[Tracker] TrackState diverged!");
     state_ = "lost";
     return {};
   }
@@ -108,7 +85,7 @@ std::list<Target> Tracker::track(
     std::accumulate(
       target_.ekf().recent_nis_failures.begin(), target_.ekf().recent_nis_failures.end(), 0) >=
     (0.4 * target_.ekf().window_size)) {
-    omniscope::log("DEBUG", "[Target] Bad Converge Found!");
+    omniscope::log("DEBUG", "[TrackState] Bad Converge Found!");
     state_ = "lost";
     return {};
   }
@@ -116,27 +93,20 @@ std::list<Target> Tracker::track(
   if (state_ == "lost") return {};
 
   last_armor_name_ = target_.name;
-  std::list<Target> targets = {target_};
+  std::list<TrackState> targets = {target_};
   return targets;
 }
-std::list<Target> Tracker::track(
+std::list<TrackState> Tracker::track(
   std::list<Armor> & armors, std::chrono::steady_clock::time_point t,
-  io::ReferenceState & reference_state, std::optional<io::ChassisState> cs, bool use_enemy_color)
+  io::ReferenceState & reference_state, std::optional<io::ChassisState> cs)
 {
-  // 操作手右键锁
-  if (reference_state.right_down)
-    armors.erase(
-      std::remove_if(
-        armors.begin(), armors.end(),
-        [&](const Armor & armor) { return armor.name != last_armor_name_; }),
-      armors.end());
-
-  return track(armors, t, cs, use_enemy_color);
+  if (reference_state.right_down) Target::lock(armors, last_armor_name_);
+  return track(armors, t, cs);
 }
 
-std::tuple<omniperception::DetectionResult, std::list<Target>> Tracker::track(
+std::tuple<omniperception::DetectionResult, std::list<TrackState>> Tracker::track(
   const std::vector<omniperception::DetectionResult> & detection_queue, std::list<Armor> & armors,
-  std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs,bool use_enemy_color)
+  std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs)
 {
   omniperception::DetectionResult switch_target{std::list<Armor>(), t, 0, 0};
   omniperception::DetectionResult temp_target{std::list<Armor>(), t, 0, 0};
@@ -153,17 +123,6 @@ std::tuple<omniperception::DetectionResult, std::list<Target>> Tracker::track(
     omniscope::log("WARN", "[Tracker] Large dt: {:.3f}s", dt);
     state_ = "lost";
   }
-
-  // 优先选择靠近图像中心的装甲板
-  armors.sort([](const Armor & a, const Armor & b) {
-    cv::Point2f img_center(1440 / 2, 1080 / 2);  // TODO
-    auto distance_1 = cv::norm(a.center - img_center);
-    auto distance_2 = cv::norm(b.center - img_center);
-    return distance_1 < distance_2;
-  });
-
-  // 按优先级排序，优先级最高在首位(优先级越高数字越小，1的优先级最高)
-  armors.sort([](const Armor & a, const Armor & b) { return a.priority < b.priority; });
 
   bool found;
   if (state_ == "lost") {
@@ -206,14 +165,14 @@ std::tuple<omniperception::DetectionResult, std::list<Target>> Tracker::track(
 
   // 发散检测
   if (state_ != "lost" && target_.diverged()) {
-    omniscope::log("DEBUG", "[Tracker] Target diverged!");
+    omniscope::log("DEBUG", "[Tracker] TrackState diverged!");
     state_ = "lost";
     return {switch_target, {}};  // 返回switch_target和空的targets
   }
 
   if (state_ == "lost") return {switch_target, {}};  // 返回switch_target和空的targets
 
-  std::list<Target> targets = {target_};
+  std::list<TrackState> targets = {target_};
 
   return {switch_target, targets};
 }
@@ -284,7 +243,7 @@ bool Tracker::set_target(std::list<Armor> & armors, std::chrono::steady_clock::t
   else
     cfg = &normal_cfg_;
 
-  target_ = Target(armor, t, cfg->radius, cfg->armor_num, cfg->p0, ekf_params_);
+  target_ = TrackState(armor, t, cfg->radius, cfg->armor_num, cfg->p0, ekf_params_);
 
   return true;
 }
@@ -303,29 +262,17 @@ bool Tracker::update_target(std::list<Armor> & armors, std::optional<io::Chassis
   if (cs && ekf_params_.enable_ego_acc) ego_acc_ = world_acc(*cs, solver_.R_gimbal2world());
   target_.predict(t, ego_acc_);
 
-  int found_count = 0;
-  double min_x = 1e10;  // 画面最左侧
-  for (const auto & armor : armors) {
-    if (armor.name != target_.name || armor.type != target_.armor_type) continue;
-    found_count++;
-    min_x = armor.center.x < min_x ? armor.center.x : min_x;
-  }
-
-  if (found_count == 0) return false;
-
+  const ArmorIdentity identity{target_.name, target_.armor_type};
+  bool corrected = false;
   for (auto & armor : armors) {
-    if (
-      armor.name != target_.name || armor.type != target_.armor_type
-      //  || armor.center.x != min_x
-    )
-      continue;
-
+    if (!identity.matches(armor)) continue;
     solver_.solve(armor);
-
-    target_.update(armor);
+    if (const auto id = Target::associate(armor, target_.armor_xyza_list())) {
+      target_.update(armor, *id);
+      corrected = true;
+    }
   }
-
-  return true;
+  return corrected;
 }
 
 }  // namespace auto_aim

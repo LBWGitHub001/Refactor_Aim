@@ -48,7 +48,7 @@ omniscope::Quaternion q4(const Eigen::Quaterniond & q)
 
 }  // namespace
 
-std::vector<omniscope::Marker> kalman_markers(const auto_aim::Target & target)
+std::vector<omniscope::Marker> kalman_markers(const auto_aim::TrackState & target)
 {
   std::vector<omniscope::Marker> out;
   const Eigen::VectorXd x = target.ekf_x();

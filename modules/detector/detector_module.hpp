@@ -16,11 +16,11 @@ namespace modules
 template <typename App>
 struct DetectorModule : tact::Module<
                           App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
-                          tact::OutPort<ArmorFrame, DetToTrack>>
+                          tact::OutPort<ArmorFrame, DetToTarget>>
 {
   using Base = tact::Module<
     App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
-    tact::OutPort<ArmorFrame, DetToTrack>>;
+    tact::OutPort<ArmorFrame, DetToTarget>>;
   using typename Base::Port;
 
   DetectProcess<App> detect;
@@ -42,7 +42,7 @@ struct DetectorModule : tact::Module<
       omniscope::plot_image(frame->img, {{"name", "detect"}});
     }
 #endif
-    this->Port::template send<DetToTrack>(std::move(out));
+    this->Port::template send<DetToTarget>(std::move(out));
   }
 };
 

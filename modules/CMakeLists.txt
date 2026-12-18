@@ -23,9 +23,14 @@ if(AUTO_AIM_WITH_ALGO)
   add_library(vision_detector STATIC armor.cpp)
   target_include_directories(vision_detector PUBLIC ${CMAKE_SOURCE_DIR})
   target_link_libraries(vision_detector PUBLIC tools Eigen3::Eigen)
+  add_library(aim_math STATIC math/extended_kalman_filter.cpp)
+  target_include_directories(aim_math PUBLIC ${CMAKE_SOURCE_DIR})
+  target_link_libraries(aim_math PUBLIC Eigen3::Eigen)
+  add_library(armor_selection STATIC target/target.cpp)
+  target_link_libraries(armor_selection PUBLIC vision_detector tools)
+  add_library(tracking_core STATIC tracker/track_state.cpp)
+  target_link_libraries(tracking_core PUBLIC aim_math vision_detector tools)
   add_library(auto_aim_algo STATIC
-    target.cpp
-    target/extended_kalman_filter.cpp
     tracker/solver/solver.cpp
     planner/planner.cpp
     planner/trajectory.cpp
@@ -33,10 +38,10 @@ if(AUTO_AIM_WITH_ALGO)
   add_library(auto_aim::algo ALIAS auto_aim_algo)
 
   target_include_directories(auto_aim_algo PUBLIC ${CMAKE_SOURCE_DIR})
-  target_link_libraries(auto_aim_algo PUBLIC Eigen3::Eigen tools tinympcstatic vision_detector)
+  target_link_libraries(auto_aim_algo PUBLIC tracking_core armor_selection Eigen3::Eigen tools tinympcstatic vision_detector)
   if(TARGET OmniScope::Cpp)
     target_link_libraries(auto_aim_algo PUBLIC OmniScope::Cpp)
-    target_sources(auto_aim_algo PRIVATE tracker/kalman_markers.cpp)
+    target_sources(tracking_core PRIVATE tracker/kalman_markers.cpp)
   endif()
   if(OpenCV_FOUND)
     target_link_libraries(auto_aim_algo PUBLIC ${OpenCV_LIBS})
@@ -70,40 +75,6 @@ if(AUTO_AIM_WITH_ALGO)
 endif()
 
 if(AUTO_AIM_WITH_IO)
-  add_subdirectory(uart)
-
-  add_library(io STATIC
-    camera/camera.cpp
-    camera/mindvision/mindvision.cpp
-    camera/hikrobot/hikrobot.cpp
-    uart/uart_port.cpp
-  )
-  add_library(auto_aim::io ALIAS io)
-
-  target_include_directories(io PUBLIC
-    ${CMAKE_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/camera/hikrobot/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/camera/mindvision/include
-  )
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-    set(_hik_libdir "${CMAKE_CURRENT_SOURCE_DIR}/camera/hikrobot/lib/amd64")
-  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
-    set(_hik_libdir "${CMAKE_CURRENT_SOURCE_DIR}/camera/hikrobot/lib/arm64")
-  else()
-    message(FATAL_ERROR "Unsupported architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}!")
-  endif()
-  get_filename_component(camera_arch "${_hik_libdir}" NAME)
-  target_link_directories(io PUBLIC ${_hik_libdir} camera/mindvision/lib/${camera_arch})
-  target_link_options(io PUBLIC "LINKER:-rpath-link,${_hik_libdir}")
-  target_link_libraries(io PUBLIC tools MVSDK MvCameraControl usb-1.0 yaml-cpp serialPro Eigen3::Eigen)
-  if(TARGET OmniScope::Cpp)
-    target_link_libraries(io PUBLIC OmniScope::Cpp)
-    target_compile_definitions(io PUBLIC AUTO_AIM_WITH_OMNISCOPE=1)
-  endif()
-  if(OpenCV_FOUND)
-    target_link_libraries(io PUBLIC ${OpenCV_LIBS})
-  endif()
-
   target_link_libraries(modules INTERFACE io)
 endif()
 if(TARGET OmniScope::Cpp)

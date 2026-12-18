@@ -11,8 +11,8 @@
 #include "../auto_aim/planner/planner.hpp"
 #include "buff_target.hpp"
 #include "buff_type.hpp"
-#include "modules/hardware/command.hpp"
-#include "modules/hardware/gimbal/gimbal.hpp"
+#include "Driver/command.hpp"
+#include "Driver/serial_bus/protocol.hpp"
 
 namespace auto_buff
 {

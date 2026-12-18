@@ -10,7 +10,9 @@
 namespace modules
 {
 
-struct DetToTrack
+struct TargetToTrack {};
+
+struct DetToTarget
 {
 };
 struct DetectParamsTopic

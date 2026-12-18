@@ -12,7 +12,7 @@
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "pnp_process.hpp"
-#include "select_process.hpp"
+#include "modules/detector/frame.hpp"
 
 #ifdef AUTO_AIM_WITH_ALGO
 #include "kalman_markers.hpp"
@@ -25,20 +25,20 @@
 namespace modules
 {
 
-/// 输入触发听检测。同一次 `run` 里顺序选板、PnP、Kalman，不新增端口。
+/// 接收候选板，根据当前跟踪身份解算 PnP，然后执行预测与校正。
 /// 规划画点走第二条 InPort，不当门铃。姿态从 GimbalStateMemory `at(图像时刻)` 取。
 template <typename App>
 struct TrackerModule : tact::Module<
                          App,
-                         tact::InputTrigger<DetToTrack>,
-                         tact::InPort<ArmorFrame, DetToTrack>,
+                         tact::InputTrigger<TargetToTrack>,
+                         tact::InPort<ArmorFrame, TargetToTrack>,
                          tact::InPort<AimDebug, PlanToDraw>,
                          tact::OutPort<TrackFrame, TrackToPlan>>
 {
   using Base = tact::Module<
     App,
-    tact::InputTrigger<DetToTrack>,
-    tact::InPort<ArmorFrame, DetToTrack>,
+    tact::InputTrigger<TargetToTrack>,
+    tact::InPort<ArmorFrame, TargetToTrack>,
     tact::InPort<AimDebug, PlanToDraw>,
     tact::OutPort<TrackFrame, TrackToPlan>>;
   using typename Base::Port;
@@ -46,16 +46,17 @@ struct TrackerModule : tact::Module<
   using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
 
   GimbalBus::ReadOnly gimbal_state_;
-  SelectProcess<App> select;
   PnpProcess<App> pnp;
   KalmanProcess<App> kalman;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  TrackerModule(App & parent, const GimbalBus & gimbal)
-  : Base(parent), gimbal_state_(gimbal), select(*this), pnp(*this), kalman(*this)
+  explicit TrackerModule(App & parent)
+  : Base(parent), pnp(*this), kalman(*this)
   {}
+
+  void init() override { CREATE_GLOBAL_BUS(gimbal_state_); }
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame)
@@ -65,7 +66,7 @@ struct TrackerModule : tact::Module<
 
   void run() override
   {
-    const ArmorFrame * in = this->Port::template get<DetToTrack>();
+    const ArmorFrame * in = this->Port::template get<TargetToTrack>();
     if (in == nullptr) {
       return;
     }
@@ -76,7 +77,7 @@ struct TrackerModule : tact::Module<
     if (auto hit = gimbal_state_.at(to_ts(in->image.timestamp))) {
       last_q = hit->get()->q;
     }
-    std::list<auto_aim::Armor> selected = select.apply(in->armors, kalman.hint());
+    std::list<auto_aim::Armor> selected = auto_aim::Target::select(in->armors, kalman.identity(in->image.timestamp));
     std::list<auto_aim::Armor> solved = pnp.apply(std::move(selected), last_q);
     out.target = kalman.apply(solved, in->image.timestamp);
 #ifdef AUTO_AIM_WITH_ALGO

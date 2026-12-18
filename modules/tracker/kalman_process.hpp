@@ -10,7 +10,7 @@
 #include <Eigen/Dense>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "modules/target.hpp"
+#include "modules/tracker/track_state.hpp"
 #endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
@@ -18,7 +18,7 @@
 #include "modules/armor.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
-#include "select_process.hpp"
+#include "modules/target/target.hpp"
 #include "tools/math_tools.hpp"
 
 namespace modules
@@ -56,16 +56,17 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
 #endif
   }
 
-  /// 当前是否 lost，以及正在跟的兵种。选板只读这个，不碰 Target。
-  SelectHint hint() const
+  /// 消费候选帧时再读取身份，避免异步选板使用落后一帧的反馈。
+  std::optional<auto_aim::ArmorIdentity> identity(std::chrono::steady_clock::time_point t) const
   {
-    SelectHint out;
 #ifdef AUTO_AIM_WITH_ALGO
-    out.lost = (state_ == "lost");
-    out.name = target_.name;
-    out.type = target_.armor_type;
+    if (state_ != "lost" && tools::delta_time(t, last_timestamp_) <= 0.1) {
+      return auto_aim::ArmorIdentity{target_.name, target_.armor_type};
+    }
+#else
+    (void)t;
 #endif
-    return out;
+    return std::nullopt;
   }
 
   /// 用已解算的板更新 EKF 和 lost/detecting/tracking/temp_lost/switching。
@@ -73,7 +74,7 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
   /// @param solved PnP 之后的板；空表示这一帧没有可关联的观测
   /// @param t 图像时刻；`dt > 0.1` 时强制 lost
   /// @return 状态不是 lost 且未发散时的目标
-  std::optional<auto_aim::Target> apply(
+  std::optional<auto_aim::TrackState> apply(
     const std::list<auto_aim::Armor> & solved, std::chrono::steady_clock::time_point t)
   {
 #ifdef AUTO_AIM_WITH_ALGO
@@ -98,7 +99,7 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
 
     if (state_ != "lost" && target_.diverged()) {
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-      omniscope::log("DEBUG", "[Tracker] Target diverged!");
+      omniscope::log("DEBUG", "[Tracker] TrackState diverged!");
 #endif
       state_ = "lost";
       return std::nullopt;
@@ -109,7 +110,7 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
         target_.ekf().recent_nis_failures.begin(), target_.ekf().recent_nis_failures.end(), 0) >=
       (0.4 * target_.ekf().window_size)) {
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-      omniscope::log("DEBUG", "[Target] Bad Converge Found!");
+      omniscope::log("DEBUG", "[TrackState] Bad Converge Found!");
 #endif
       state_ = "lost";
       return std::nullopt;
@@ -195,7 +196,7 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
     }
   }
 
-  /// 原 `set_target` 后半：板已经含 xyz/yaw，只按兵种选初值构造 Target。
+  /// 原 `set_target` 后半：板已经含 xyz/yaw，只按兵种选初值构造 TrackState。
   bool set_target(
     const std::list<auto_aim::Armor> & armors, std::chrono::steady_clock::time_point t)
   {
@@ -209,11 +210,11 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
     } else if (armor.name == auto_aim::ArmorName::base) {
       cfg = &base_cfg_;
     }
-    target_ = auto_aim::Target(armor, t, cfg->radius, cfg->armor_num, cfg->p0, ekf_params_);
+    target_ = auto_aim::TrackState(armor, t, cfg->radius, cfg->armor_num, cfg->p0, ekf_params_);
     return true;
   }
 
-  /// 原 `update_target` 后半：先 predict，再对每块只 `Target::update`。
+  /// 原 `update_target` 后半：先 predict，再对每块只 `TrackState::update`。
   bool update_target(
     const std::list<auto_aim::Armor> & armors, std::chrono::steady_clock::time_point t)
   {
@@ -221,10 +222,14 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
     if (armors.empty()) {
       return false;
     }
-    for (const auto_aim::Armor & armor : armors) {
-      target_.update(armor);
+    bool corrected = false;
+    for (const auto & armor : armors) {
+      if (auto id = auto_aim::Target::associate(armor, target_.armor_xyza_list())) {
+        target_.update(armor, *id);
+        corrected = true;
+      }
     }
-    return true;
+    return corrected;
   }
 
   int min_detect_count_ = 0;
@@ -234,7 +239,7 @@ struct KalmanProcess : tact::Process<TrackerModule<App>>
   int outpost_max_temp_lost_count_ = 0;
   int normal_temp_lost_count_ = 0;
   std::string state_{"lost"};
-  auto_aim::Target target_;
+  auto_aim::TrackState target_;
   std::chrono::steady_clock::time_point last_timestamp_{std::chrono::steady_clock::now()};
   auto_aim::EkfParams ekf_params_{};
   RobotConfig outpost_cfg_;

@@ -2,9 +2,12 @@
 #define AUTO_AIM_MULTITHREAD__HPP
 
 #include <atomic>
+#include <functional>
+#include <condition_variable>
+#include <thread>
 #include <optional>
 
-#include "modules/hardware/cboard.hpp"
+#include "Driver/command.hpp"
 #include "modules/auto_aim/shooter.hpp"
 #include "modules/auto_aim/tracker.hpp"
 #include "modules/omniperception/decider.hpp"
@@ -18,7 +21,8 @@ class CommandGener
 {
 public:
   CommandGener(
-    auto_aim::Shooter & shooter, auto_aim::Aimer & aimer, io::CBoard & cboard, bool debug = false);
+    auto_aim::Shooter & shooter, auto_aim::Aimer & aimer,
+    std::function<void(const io::Command &)> send, bool debug = false);
 
   ~CommandGener();
 
@@ -30,20 +34,20 @@ public:
   }
 
   void push(
-    const std::list<auto_aim::Target> & targets, const std::chrono::steady_clock::time_point & t,
+    const std::list<auto_aim::TrackState> & targets, const std::chrono::steady_clock::time_point & t,
     double bullet_speed, const Eigen::Vector3d & gimbal_pos);
 
 private:
   struct Input
   {
-    std::list<auto_aim::Target> targets_;
+    std::list<auto_aim::TrackState> targets_;
     std::chrono::steady_clock::time_point t;
     // std::function<void()> decide;
     double bullet_speed;
     Eigen::Vector3d gimbal_pos;
   };
 
-  io::CBoard & cboard_;
+  std::function<void(const io::Command &)> send_;
   auto_aim::Shooter & shooter_;
   auto_aim::Aimer & aimer_;
 

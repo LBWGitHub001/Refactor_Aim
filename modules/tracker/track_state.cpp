@@ -1,13 +1,16 @@
-#include "target.hpp"
+#include "track_state.hpp"
 
 #include <numeric>
 
+#include <stdexcept>
+#ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
+#endif
 #include "tools/math_tools.hpp"
 
 namespace auto_aim
 {
-Target::Target(
+TrackState::TrackState(
   const Armor & armor, std::chrono::steady_clock::time_point t, double radius, int armor_num,
   Eigen::VectorXd P0_dig, EkfParams ekf_params)
 : name(armor.name),
@@ -47,10 +50,10 @@ Target::Target(
     return c;
   };
 
-  ekf_ = tools::ExtendedKalmanFilter(x0, P0, x_add);  //初始化滤波器（预测量、预测量协方差）
+  ekf_ = modules::math::ExtendedKalmanFilter(x0, P0, x_add);  //初始化滤波器（预测量、预测量协方差）
 }
 
-Target::Target(double x, double vyaw, double radius, double h) : armor_num_(4)
+TrackState::TrackState(double x, double vyaw, double radius, double h) : armor_num_(4)
 {
   Eigen::VectorXd x0{{x, 0, 0, 0, 0, 0, 0, vyaw, radius, 0, h}};
   Eigen::VectorXd P0_dig{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
@@ -63,21 +66,21 @@ Target::Target(double x, double vyaw, double radius, double h) : armor_num_(4)
     return c;
   };
 
-  ekf_ = tools::ExtendedKalmanFilter(x0, P0, x_add);  //初始化滤波器（预测量、预测量协方差）
+  ekf_ = modules::math::ExtendedKalmanFilter(x0, P0, x_add);  //初始化滤波器（预测量、预测量协方差）
 }
 
-void Target::predict(std::chrono::steady_clock::time_point t) { predict(t, std::nullopt); }
+void TrackState::predict(std::chrono::steady_clock::time_point t) { predict(t, std::nullopt); }
 
-void Target::predict(
+void TrackState::predict(
   std::chrono::steady_clock::time_point t, const std::optional<Eigen::Vector2d> & acc)
 {
   predict_step(tools::delta_time(t, t_), acc);
   t_ = t;
 }
 
-void Target::predict(double dt) { predict_step(dt, std::nullopt); }
+void TrackState::predict(double dt) { predict_step(dt, std::nullopt); }
 
-void Target::control(double dt, const Eigen::Vector2d & acc)
+void TrackState::control(double dt, const Eigen::Vector2d & acc)
 {
   Eigen::Matrix<double, 11, 2> B = Eigen::Matrix<double, 11, 2>::Zero();
   B(0, 0) = B(2, 1) = 0.5 * dt * dt;
@@ -86,7 +89,7 @@ void Target::control(double dt, const Eigen::Vector2d & acc)
   ekf_.control(B, acc, variances.asDiagonal());
 }
 
-void Target::predict_step(double dt, const std::optional<Eigen::Vector2d> & acc)
+void TrackState::predict_step(double dt, const std::optional<Eigen::Vector2d> & acc)
 {
   // 状态转移矩阵
   // clang-format off
@@ -152,39 +155,9 @@ void Target::predict_step(double dt, const std::optional<Eigen::Vector2d> & acc)
   if (controlled) control(dt, *acc);
 }
 
-void Target::update(const Armor & armor,std::optional<io::ChassisState> cs)
+void TrackState::update(const Armor & armor, int id)
 {
-  // 装甲板匹配
-  int id;
-  auto min_angle_error = 1e10;
-  const std::vector<Eigen::Vector4d> & xyza_list = armor_xyza_list();
-
-  std::vector<std::pair<Eigen::Vector4d, int>> xyza_i_list;
-  for (int i = 0; i < armor_num_; i++) {
-    xyza_i_list.push_back({xyza_list[i], i});
-  }
-
-  std::sort(
-    xyza_i_list.begin(), xyza_i_list.end(),
-    [](const std::pair<Eigen::Vector4d, int> & a, const std::pair<Eigen::Vector4d, int> & b) {
-      Eigen::Vector3d ypd1 = tools::xyz2ypd(a.first.head(3));
-      Eigen::Vector3d ypd2 = tools::xyz2ypd(b.first.head(3));
-      return ypd1[2] < ypd2[2];
-    });
-
-  // 取前3个distance最小的装甲板
-  for (int i = 0; i < 3; i++) {
-    const auto & xyza = xyza_i_list[i].first;
-    Eigen::Vector3d ypd = tools::xyz2ypd(xyza.head(3));
-    auto angle_error = std::abs(tools::limit_rad(armor.ypr_in_world[0] - xyza[3])) +
-                       std::abs(tools::limit_rad(armor.ypd_in_world[0] - ypd[0]));
-
-    if (std::abs(angle_error) < std::abs(min_angle_error)) {
-      id = xyza_i_list[i].second;
-      min_angle_error = angle_error;
-    }
-  }
-
+  if (id < 0 || id >= armor_num_) throw std::out_of_range("装甲板索引超出跟踪模型范围");
   if (id != 0) jumped = true;
 
   if (id != last_id) {
@@ -198,10 +171,10 @@ void Target::update(const Armor & armor,std::optional<io::ChassisState> cs)
   last_id = id;
   update_count_++;
 
-  update_ypda(armor, id,cs);
+  update_ypda(armor, id);
 }
 
-void Target::update_ypda(const Armor & armor, int id,std::optional<io::ChassisState> cs)
+void TrackState::update_ypda(const Armor & armor, int id)
 {
   //观测jacobi
   Eigen::MatrixXd H = h_jacobian(ekf_.x, id);
@@ -214,10 +187,8 @@ void Target::update_ypda(const Armor & armor, int id,std::optional<io::ChassisSt
   //    log(std::abs(armor.ypd_in_world[2]) + 1) / 200 + 9e-2}};
   //哨兵
   Eigen::VectorXd R_dig{
-      {ekf_params_.r_yaw,
-       ekf_params_.r_pitch,
-       log(std::abs(delta_angle) + 1) + 1,
-       log(std::abs(armor.ypd_in_world[2]) + 1) / 200 + ekf_params_.r_dist_base}};
+    {ekf_params_.r_yaw, ekf_params_.r_pitch, log(std::abs(delta_angle) + 1) + 1,
+     log(std::abs(armor.ypd_in_world[2]) + 1) / 200 + ekf_params_.r_dist_base}};
 
   //测量过程噪声偏差的方差
   Eigen::MatrixXd R = R_dig.asDiagonal();
@@ -243,14 +214,14 @@ void Target::update_ypda(const Armor & armor, int id,std::optional<io::ChassisSt
   const Eigen::VectorXd & ypr = armor.ypr_in_world;
   Eigen::VectorXd z{{ypd[0], ypd[1], ypd[2], ypr[0]}};  //获得观测量
 
-  ekf_.update(z, H, R, h, z_subtract,cs);
+  ekf_.update(z, H, R, h, z_subtract);
 }
 
-Eigen::VectorXd Target::ekf_x() const { return ekf_.x; }
+Eigen::VectorXd TrackState::ekf_x() const { return ekf_.x; }
 
-const tools::ExtendedKalmanFilter & Target::ekf() const { return ekf_; }
+const modules::math::ExtendedKalmanFilter & TrackState::ekf() const { return ekf_; }
 
-std::vector<Eigen::Vector4d> Target::armor_xyza_list() const
+std::vector<Eigen::Vector4d> TrackState::armor_xyza_list() const
 {
   std::vector<Eigen::Vector4d> _armor_xyza_list;
 
@@ -262,18 +233,20 @@ std::vector<Eigen::Vector4d> Target::armor_xyza_list() const
   return _armor_xyza_list;
 }
 
-bool Target::diverged() const
+bool TrackState::diverged() const
 {
   auto r_ok = ekf_.x[8] > 0.05 && ekf_.x[8] < 0.5;
   auto l_ok = ekf_.x[8] + ekf_.x[9] > 0.05 && ekf_.x[8] + ekf_.x[9] < 0.5;
 
   if (r_ok && l_ok) return false;
 
-  omniscope::log("DEBUG", "[Target] r={:.3f}, l={:.3f}", ekf_.x[8], ekf_.x[9]);
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+  omniscope::log("DEBUG", "[Tracker] r={:.3f}, l={:.3f}", ekf_.x[8], ekf_.x[9]);
+#endif
   return true;
 }
 
-bool Target::convergened()
+bool TrackState::convergened()
 {
   if (this->name != ArmorName::outpost && update_count_ > 3 && !this->diverged()) {
     is_converged_ = true;
@@ -288,7 +261,7 @@ bool Target::convergened()
 }
 
 // 计算出装甲板中心的坐标（考虑长短轴）
-Eigen::Vector3d Target::h_armor_xyz(const Eigen::VectorXd & x, int id) const
+Eigen::Vector3d TrackState::h_armor_xyz(const Eigen::VectorXd & x, int id) const
 {
   auto angle = tools::limit_rad(x[6] + id * 2 * CV_PI / armor_num_);
   auto use_l_h = (armor_num_ == 4) && (id == 1 || id == 3);
@@ -301,7 +274,7 @@ Eigen::Vector3d Target::h_armor_xyz(const Eigen::VectorXd & x, int id) const
   return {armor_x, armor_y, armor_z};
 }
 
-Eigen::MatrixXd Target::h_jacobian(const Eigen::VectorXd & x, int id) const
+Eigen::MatrixXd TrackState::h_jacobian(const Eigen::VectorXd & x, int id) const
 {
   auto angle = tools::limit_rad(x[6] + id * 2 * CV_PI / armor_num_);
   auto use_l_h = (armor_num_ == 4) && (id == 1 || id == 3);
@@ -340,6 +313,6 @@ Eigen::MatrixXd Target::h_jacobian(const Eigen::VectorXd & x, int id) const
   return H_armor_ypda * H_armor_xyza;
 }
 
-bool Target::checkinit() { return isinit; }
+bool TrackState::checkinit() { return isinit; }
 
 }  // namespace auto_aim

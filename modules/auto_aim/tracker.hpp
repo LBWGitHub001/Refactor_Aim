@@ -6,10 +6,10 @@
 #include <list>
 #include <string>
 
-#include "modules/hardware/protocol.hpp"
+#include "Driver/serial_bus/protocol.hpp"
 #include "modules/armor.hpp"
 #include "solver.hpp"
-#include "target.hpp"
+#include "modules/tracker/track_state.hpp"
 #include "modules/omniperception/perceptron.hpp"
 #include "tools/thread_safe_queue.hpp"
 
@@ -31,19 +31,17 @@ public:
   /// @return 当前跟踪帧实际使用的世界系水平补偿，未应用时为空。仅跟踪线程读取。
   std::optional<Eigen::Vector2d> ego_acc() const { return ego_acc_; }
 
-  std::list<Target> track(
+  std::list<TrackState> track(
     std::list<Armor> & armors, std::chrono::steady_clock::time_point t,
-    std::optional<io::ChassisState> cs = std::nullopt, bool use_enemy_color = true);
+    std::optional<io::ChassisState> cs = std::nullopt);
 
-  std::list<Target> track(
+  std::list<TrackState> track(
     std::list<Armor> & armors, std::chrono::steady_clock::time_point t,
-    io::ReferenceState & reference_state, std::optional<io::ChassisState> cs = std::nullopt,
-    bool use_enemy_color = true);
+    io::ReferenceState & reference_state, std::optional<io::ChassisState> cs = std::nullopt);
 
-  std::tuple<omniperception::DetectionResult, std::list<Target>> track(
+  std::tuple<omniperception::DetectionResult, std::list<TrackState>> track(
     const std::vector<omniperception::DetectionResult> & detection_queue, std::list<Armor> & armors,
-    std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs = std::nullopt,
-    bool use_enemy_color = true);
+    std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs = std::nullopt);
 
 private:
   struct RobotConfig
@@ -55,7 +53,6 @@ private:
 
   std::optional<Eigen::Vector2d> ego_acc_;
   Solver & solver_;
-  Color enemy_color_;
   int min_detect_count_;
   int max_temp_lost_count_;
   int detect_count_;
@@ -63,7 +60,7 @@ private:
   int outpost_max_temp_lost_count_;
   int normal_temp_lost_count_;
   std::string state_, pre_state_;
-  Target target_;
+  TrackState target_;
   std::chrono::steady_clock::time_point last_timestamp_;
   ArmorPriority omni_target_priority_;
 
@@ -72,7 +69,7 @@ private:
   RobotConfig base_cfg_;
   RobotConfig normal_cfg_;
 
-  ArmorName last_armor_name_;
+  std::optional<ArmorName> last_armor_name_;
 
   void state_machine(bool found);
 

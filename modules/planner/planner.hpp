@@ -6,7 +6,7 @@
 #include <optional>
 
 #include "planner_params.hpp"
-#include "modules/target.hpp"
+#include "modules/tracker/track_state.hpp"
 #include "tinympc/tiny_api.hpp"
 
 namespace auto_aim
@@ -39,8 +39,8 @@ public:
   Eigen::Vector4d debug_xyza;
   explicit Planner(const PlannerParams & params);
 
-  Plan plan(Target target, double bullet_speed);
-  Plan plan(std::optional<Target> target, double bullet_speed);
+  Plan plan(TrackState target, double bullet_speed);
+  Plan plan(std::optional<TrackState> target, double bullet_speed);
 
   double fire_thresh() const { return fire_thresh_; }
 
@@ -56,8 +56,8 @@ private:
   void setup_yaw_solver(const PlannerParams & params);
   void setup_pitch_solver(const PlannerParams & params);
 
-  Eigen::Matrix<double, 2, 1> aim(const Target & target, double bullet_speed);
-  Trajectory get_trajectory(Target & target, double yaw0, double bullet_speed);
+  Eigen::Matrix<double, 2, 1> aim(const TrackState & target, double bullet_speed);
+  Trajectory get_trajectory(TrackState & target, double yaw0, double bullet_speed);
 };
 
 }  // namespace auto_aim

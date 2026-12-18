@@ -9,8 +9,9 @@ namespace multithread
 {
 
 CommandGener::CommandGener(
-  auto_aim::Shooter & shooter, auto_aim::Aimer & aimer, io::CBoard & cboard, bool debug)
-: shooter_(shooter), aimer_(aimer), cboard_(cboard), stop_(false), debug_(debug)
+  auto_aim::Shooter & shooter, auto_aim::Aimer & aimer,
+  std::function<void(const io::Command &)> send, bool debug)
+: send_(std::move(send)), shooter_(shooter), aimer_(aimer), stop_(false), debug_(debug)
 {
   thread_ = std::thread(&CommandGener::generate_command, this);
 }
@@ -26,7 +27,7 @@ CommandGener::~CommandGener()
 }
 
 void CommandGener::push(
-  const std::list<auto_aim::Target> & targets, const std::chrono::steady_clock::time_point & t,
+  const std::list<auto_aim::TrackState> & targets, const std::chrono::steady_clock::time_point & t,
   double bullet_speed, const Eigen::Vector3d & gimbal_pos)
 {
   std::lock_guard<std::mutex> lock(mtx_);
@@ -54,7 +55,7 @@ void CommandGener::generate_command()
                                    : std::sqrt(
                                        tools::square(input->targets_.front().ekf_x()[0]) +
                                        tools::square(input->targets_.front().ekf_x()[2]));
-      cboard_.send(command);
+      send_(command);
       if (debug_) {
         {
           std::lock_guard<std::mutex> lock(mtx_);

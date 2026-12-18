@@ -8,7 +8,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include "modules/armor.hpp"
-#include "modules/target.hpp"
+#include "modules/tracker/track_state.hpp"
 
 namespace auto_aim
 {
@@ -24,7 +24,6 @@ struct RobotParams
 /// 跟踪与 PnP 标定。角度相关量已经是弧度或矩阵，不再打开 YAML。
 struct TrackParams
 {
-  Color enemy_color = Color::blue;
   int min_detect_count = 0;
   int max_temp_lost_count = 0;
   int outpost_max_temp_lost_count = 0;
@@ -61,8 +60,6 @@ struct convert<auto_aim::TrackParams>
     if (!node.IsMap()) {
       return false;
     }
-    const std::string color = node["enemy_color"].as<std::string>();
-    out.enemy_color = (color == "red") ? auto_aim::Color::red : auto_aim::Color::blue;
     out.min_detect_count = node["min_detect_count"].as<int>();
     out.max_temp_lost_count = node["max_temp_lost_count"].as<int>();
     out.outpost_max_temp_lost_count = node["outpost_max_temp_lost_count"].as<int>();

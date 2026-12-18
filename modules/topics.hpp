@@ -11,12 +11,12 @@
 #include "tact/core/data/timestamp.hpp"
 
 #include "modules/camera/frame.hpp"
-#include "modules/gimbal_link.hpp"
-#include "modules/uart/uart_params.hpp"
-#include "modules/uart/protocol.hpp"
+#include "modules/uart/topics.hpp"
+#include "Driver/serial_bus/uart_params.hpp"
+#include "Driver/serial_bus/protocol.hpp"
 #include "modules/armor.hpp"
 #include "modules/planner/planner_params.hpp"
-#include "modules/target.hpp"
+#include "modules/tracker/track_state.hpp"
 #include "modules/tracker/track_params.hpp"
 #include "modules/detector/frame.hpp"
 
@@ -24,24 +24,23 @@ namespace modules
 {
 
 /// 跟踪最新目标 → 规划；规划只当槽读。
-struct TrackToPlan {};
+struct TrackToPlan
+{
+};
 /// 规划瞄准点 → 跟踪画图；跟踪不当门铃。
-struct PlanToDraw {};
-/// 规划命令 → UART；UART 的 InputTrigger 门铃。
-struct PlanToUart {};
-
-struct TrackParamsTopic {};
-struct PlannerParamsTopic {};
-struct UartParamsTopic {};
-/// 云台状态时间表。跟踪按图像时刻插值，规划开火读 latest。
-struct GimbalStateTopic {};
-/// 底盘加速度时间表。按图像时刻线性插值。
-struct ChassisStateTopic {};
-
+struct PlanToDraw
+{
+};
+struct TrackParamsTopic
+{
+};
+struct PlannerParamsTopic
+{
+};
 /// 跟踪输出：最新目标可为空。规划空目标时不下发。
 struct TrackFrame
 {
-  std::optional<auto_aim::Target> target;
+  std::optional<auto_aim::TrackState> target;
   std::list<auto_aim::Armor> armors;
 };
 
@@ -51,13 +50,6 @@ struct AimDebug
   Eigen::Vector4d xyza{0, 0, 0, 0};
   bool valid = false;
 };
-
-/// 把 steady_clock 换成 GlobalBus 用的纳秒时间戳。
-inline tact::Timestamp to_ts(std::chrono::steady_clock::time_point t)
-{
-  return tact::Timestamp(
-    std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
-}
 
 }  // namespace modules
 

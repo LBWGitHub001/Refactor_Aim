@@ -29,13 +29,12 @@ struct PlannerModule : tact::Module<
   PlanProcess<App> plan;
 
   /// @param parent 装配根
-  PlannerModule(App & parent, const typename PlanProcess<App>::StateBus & gimbal)
-  : Base(parent), plan(*this, gimbal) {}
+  explicit PlannerModule(App & parent) : Base(parent), plan(*this) {}
 
   void run() override
   {
     const TrackFrame * in = this->Port::template get<TrackToPlan>();
-    std::optional<auto_aim::Target> target;
+    std::optional<auto_aim::TrackState> target;
     if (in != nullptr) {
       target = in->target;
     }

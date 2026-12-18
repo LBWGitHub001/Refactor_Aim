@@ -6,7 +6,7 @@
 #include <string>
 
 #include "modules/frame_pipeline.hpp"
-#include "modules/hardware/gimbal/gimbal.hpp"
+#include "Driver/serial_bus/protocol.hpp"
 #include "modules/auto_buff/buff_aimer.hpp"
 #include "modules/auto_buff/buff_detector.hpp"
 #include "modules/auto_buff/buff_solver.hpp"
@@ -27,17 +27,20 @@ template <typename Parent>
 struct BuffProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
+  using typename tact::Process<Parent>::GlobalAccess;
+  SerialSamples samples;
+  void init() override { CREATE_GLOBAL_BUS(samples.gimbal); }
 
   struct State
   {
-    io::Gimbal & gimbal;
+    BuffProcess & owner;
     auto_buff::Buff_Detector detector;
     auto_buff::Solver solver;
     auto_buff::SmallTarget target;
     auto_buff::Aimer aimer;
 
-    State(const std::string & path, io::Gimbal & driver)
-    : gimbal(driver), detector(path), solver(path), aimer(path)
+    State(const std::string & path, BuffProcess & process)
+    : owner(process), detector(path), solver(path), aimer(path)
     {
     }
 
@@ -45,8 +48,10 @@ struct BuffProcess : tact::Process<Parent>
     {
       auto img = frame.img;
       auto t = frame.timestamp;
-      auto q = gimbal.q(t);
-      auto gs = gimbal.state();
+      const auto pose = owner.samples.at(t);
+      if (!pose) return;
+      const auto q = pose->q;
+      const auto gs = *owner.samples.gimbal.latest();
 
       // -------------- 打符核心逻辑 --------------
 
@@ -62,9 +67,16 @@ struct BuffProcess : tact::Process<Parent>
 
       auto plan = aimer.mpc_aim(target_copy, t, gs, true);
 
-      gimbal.send(
-        plan.control, plan.fire, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
-        plan.pitch_acc);
+      io::GimbalCommand command{};
+      command.control = plan.control;
+      command.fire = plan.fire;
+      command.yaw = plan.yaw;
+      command.yaw_vel = plan.yaw_vel;
+      command.yaw_acc = plan.yaw_acc;
+      command.pitch = plan.pitch;
+      command.pitch_vel = plan.pitch_vel;
+      command.pitch_acc = plan.pitch_acc;
+      owner.parent().send_command(command);
       // -------------- 调试输出 --------------
 
       nlohmann::json data;
@@ -152,14 +164,12 @@ struct BuffProcess : tact::Process<Parent>
 
   void apply(const modules::ImageFrame & frame) { state->apply(frame); }
 
-  void start(const std::string & path, io::Gimbal & driver)
-  {
-    state = std::make_unique<State>(path, driver);
-  }
+  void start(const std::string & path) { state = std::make_unique<State>(path, *this); }
 };
 
 template <typename App>
-using BuffModule = modules::InputStage<App, modules::ImageFrame, modules::CamToDet, BuffProcess>;
+using BuffModule =
+  modules::InputStage<App, modules::ImageFrame, modules::CamToDet, BuffProcess, CommandOutput>;
 
 }  // namespace modules::buff
 

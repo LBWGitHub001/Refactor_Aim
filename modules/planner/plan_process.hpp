@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
 #endif
-#include "modules/gimbal_link.hpp"
+#include "Driver/serial_bus/protocol.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
@@ -59,12 +59,12 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
   StateBus::ReadOnly gimbal_state_;
 
   /// @param parent 父规划 Module
-  PlanProcess(PlannerModule<App> & parent, const StateBus & gimbal)
-  : Base(parent), gimbal_state_(gimbal) {}
+  explicit PlanProcess(PlannerModule<App> & parent) : Base(parent) {}
 
   void init() override
   {
     CREATE_GLOBAL_BUS(params_);
+    CREATE_GLOBAL_BUS(gimbal_state_);
 #ifdef AUTO_AIM_WITH_ALGO
     planner_ = std::make_unique<auto_aim::Planner>(params_.value());
 #endif
@@ -74,7 +74,7 @@ struct PlanProcess : tact::Process<PlannerModule<App>>
   ///
   /// @param target 跟踪槽里的目标，可为空
   /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
-  PlanTick apply(const std::optional<auto_aim::Target> & target)
+  PlanTick apply(const std::optional<auto_aim::TrackState> & target)
   {
     PlanTick tick;
 #ifdef AUTO_AIM_WITH_ALGO

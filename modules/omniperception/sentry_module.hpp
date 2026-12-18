@@ -12,10 +12,11 @@
 #include <thread>
 
 #include "modules/frame_pipeline.hpp"
-#include "modules/hardware/cboard.hpp"
-#include "modules/hardware/usbcamera/usbcamera.hpp"
+#include "modules/target/target.hpp"
+#include "Driver/command.hpp"
+#include "Driver/usbcamera/usbcamera.hpp"
 #include "modules/auto_aim/aimer.hpp"
-#include "modules/auto_aim/kalman_markers.hpp"
+#include "modules/tracker/kalman_markers.hpp"
 #include "modules/auto_aim/shooter.hpp"
 #include "modules/auto_aim/solver.hpp"
 #include "modules/auto_aim/tracker.hpp"
@@ -27,7 +28,7 @@
 #include "tools/yaml.hpp"
 #include "tools/math_tools.hpp"
 
-#include "modules/hardware/navigation.hpp"
+#include "Driver/navigation.hpp"
 
 namespace modules::perception
 {
@@ -38,11 +39,14 @@ template <typename Parent>
 struct SentryProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
+  using typename tact::Process<Parent>::GlobalAccess;
+  SerialSamples samples;
+  void init() override { CREATE_GLOBAL_BUS(samples.gimbal); }
 
   struct State
   {
     io::Navigation & ros2;
-    io::CBoard & cboard;
+    SentryProcess & owner;
     io::USBCamera usbcam1, usbcam2, usbcam3, usbcam4;
     auto_aim::Solver solver;
     auto_aim::Tracker tracker;
@@ -51,9 +55,9 @@ struct SentryProcess : tact::Process<Parent>
     omniperception::Decider decider;
     omniperception::Perceptron perceptron;
 
-    State(const std::string & path, io::CBoard & driver, io::Navigation & navigation)
+    State(const std::string & path, SentryProcess & process, io::Navigation & navigation)
     : ros2(navigation),
-      cboard(driver),
+      owner(process),
       usbcam1("video0", path),
       usbcam2("video2", path),
       usbcam3("video4", path),
@@ -70,7 +74,9 @@ struct SentryProcess : tact::Process<Parent>
     void apply(const modules::ArmorFrame & frame)
     {
       const auto timestamp = frame.image.timestamp;
-      Eigen::Quaterniond q = cboard.imu_at(timestamp - 1ms);
+      const auto gs = owner.samples.at(timestamp - 1ms);
+      if (!gs) return;
+      const auto q = gs->q;
       /// 自瞄核心逻辑
       solver.set_R_gimbal2world(q);
 
@@ -88,6 +94,7 @@ struct SentryProcess : tact::Process<Parent>
 
       decider.sort(detection_queue);
 
+      auto_aim::Target::rank(armors);
       auto [switch_target, targets] = tracker.track(detection_queue, armors, timestamp);
 
       if (!targets.empty()) {
@@ -110,14 +117,14 @@ struct SentryProcess : tact::Process<Parent>
       }
 
       else {
-        command = aimer.aim(targets, timestamp, cboard.bullet_speed);
+        command = aimer.aim(targets, timestamp, gs->bullet_speed);
       }
 
       /// 发射逻辑
       command.shoot = shooter.shoot(command, aimer, targets, gimbal_pos);
       // command.shoot = false;
 
-      cboard.send(command);
+      owner.parent().send_command(command);
 
       /// ROS2通信
       Eigen::Vector4d target_info = decider.get_target_info(armors, targets);
@@ -130,15 +137,15 @@ struct SentryProcess : tact::Process<Parent>
 
   void apply(const modules::ArmorFrame & frame) { state->apply(frame); }
 
-  void start(const std::string & path, io::CBoard & driver, io::Navigation & navigation)
+  void start(const std::string & path, io::Navigation & navigation)
   {
-    state = std::make_unique<State>(path, driver, navigation);
+    state = std::make_unique<State>(path, *this, navigation);
   }
 };
 
 template <typename App>
 using SentryModule =
-  modules::InputStage<App, modules::ArmorFrame, modules::DetToTrack, SentryProcess>;
+  modules::InputStage<App, modules::ArmorFrame, modules::DetToTarget, SentryProcess, CommandOutput>;
 
 }  // namespace modules::perception
 
