@@ -10,7 +10,7 @@
 #include "modules/uart/uart.h"
 #include "devices/camera/camera_device.hpp"
 #include "apps/params_initial.hpp"
-#include "shared/planner/chassis_mpc.hpp"
+#include "modules/planner/chassis_mpc.hpp"
 #include "modules/armor_detector/armor_detector.h"
 
 #include "modules/target/target.h"

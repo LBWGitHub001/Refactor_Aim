@@ -4,18 +4,18 @@
 
 #include <string>
 
-#include "shared/frame_pipeline.hpp"
+#include "modules/frame_pipeline.hpp"
 #include "Driver/serial_bus/protocol.hpp"
-#include "shared/planner/buff/buff_aimer.hpp"
-#include "shared/detector/buff_frame.hpp"
-#include "shared/tracker/buff/buff_solver.hpp"
-#include "shared/tracker/buff/buff_target.hpp"
-#include "shared/detector/buff/buff_type.hpp"
+#include "methods/planner/buff/buff_aimer.hpp"
+#include "modules/detector/buff_frame.hpp"
+#include "methods/tracker/buff/buff_solver.hpp"
+#include "methods/tracker/buff/buff_target.hpp"
+#include "methods/detector/buff/buff_type.hpp"
 #include "tools/img_tools.hpp"
 #include <omniscope/omniscope.hpp>
 #include "tools/yaml.hpp"
 #include "tools/math_tools.hpp"
-#include "shared/planner/trajectory.hpp"
+#include "methods/planner/trajectory.hpp"
 
 namespace modules::buff
 {

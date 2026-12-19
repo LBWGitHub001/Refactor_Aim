@@ -2,7 +2,7 @@
 #include <iostream>
 
 #include "apps/auto_aim_debug_mpc/application.hpp"
-#include "shared/frame_pipeline.hpp"
+#include "modules/frame_pipeline.hpp"
 
 namespace
 {

@@ -10,15 +10,15 @@
 #include <Eigen/Dense>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "shared/tracker/track_state.hpp"
+#include "methods/tracker/track_state.hpp"
 #endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
 #endif
-#include "shared/armor.hpp"
-#include "shared/tact.hpp"
-#include "shared/topics.hpp"
-#include "shared/target/target.hpp"
+#include "methods/armor.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
+#include "methods/target/target.hpp"
 #include "tools/math_tools.hpp"
 
 namespace modules

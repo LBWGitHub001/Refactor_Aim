@@ -20,20 +20,20 @@ if(AUTO_AIM_WITH_ALGO)
   endif()
 
   # 图像检测和装甲板类型由所有入口共享，各跟踪实现单独链接。
-  add_library(vision_detector STATIC ../shared/armor.cpp)
+  add_library(vision_detector STATIC ../methods/armor.cpp)
   target_include_directories(vision_detector PUBLIC ${CMAKE_SOURCE_DIR})
   target_link_libraries(vision_detector PUBLIC tools Eigen3::Eigen)
-  add_library(aim_math STATIC ../shared/math/extended_kalman_filter.cpp)
+  add_library(aim_math STATIC ../methods/math/extended_kalman_filter.cpp)
   target_include_directories(aim_math PUBLIC ${CMAKE_SOURCE_DIR})
   target_link_libraries(aim_math PUBLIC Eigen3::Eigen)
-  add_library(armor_selection STATIC ../shared/target/target.cpp)
+  add_library(armor_selection STATIC ../methods/target/target.cpp)
   target_link_libraries(armor_selection PUBLIC vision_detector tools)
-  add_library(tracking_core STATIC ../shared/tracker/track_state.cpp)
+  add_library(tracking_core STATIC ../methods/tracker/track_state.cpp)
   target_link_libraries(tracking_core PUBLIC aim_math vision_detector tools)
   add_library(auto_aim_algo STATIC
-    ../shared/tracker/solver/solver.cpp
-    ../shared/planner/planner.cpp
-    ../shared/planner/trajectory.cpp
+    ../methods/tracker/solver/solver.cpp
+    ../methods/planner/planner.cpp
+    ../methods/planner/trajectory.cpp
   )
   add_library(auto_aim::algo ALIAS auto_aim_algo)
 
@@ -41,7 +41,7 @@ if(AUTO_AIM_WITH_ALGO)
   target_link_libraries(auto_aim_algo PUBLIC tracking_core armor_selection Eigen3::Eigen tools tinympcstatic vision_detector)
   if(TARGET OmniScope::Cpp)
     target_link_libraries(auto_aim_algo PUBLIC OmniScope::Cpp)
-    target_sources(tracking_core PRIVATE ../shared/tracker/kalman_markers.cpp)
+    target_sources(tracking_core PRIVATE ../methods/tracker/kalman_markers.cpp)
   endif()
   if(OpenCV_FOUND)
     target_link_libraries(auto_aim_algo PUBLIC ${OpenCV_LIBS})
@@ -55,16 +55,16 @@ if(AUTO_AIM_WITH_ALGO)
 
   if(AUTO_AIM_WITH_INFER)
     target_sources(vision_detector PRIVATE
-      ../shared/detector/yolo.cpp
-      ../shared/detector/yolo/classifier.cpp
-      ../shared/detector/yolo/detector.cpp
-      ../shared/detector/yolo/yolov5.cpp
-      ../shared/detector/yolo/yolov8.cpp
-      ../shared/detector/yolo/yolo11.cpp
-      ../shared/detector/yolo/yolotup.cpp
+      ../methods/detector/yolo.cpp
+      ../methods/detector/yolo/classifier.cpp
+      ../methods/detector/yolo/detector.cpp
+      ../methods/detector/yolo/yolov5.cpp
+      ../methods/detector/yolo/yolov8.cpp
+      ../methods/detector/yolo/yolo11.cpp
+      ../methods/detector/yolo/yolotup.cpp
     )
     if(NX)
-      target_sources(vision_detector PRIVATE ../shared/detector/yolo/trt_engine.cpp)
+      target_sources(vision_detector PRIVATE ../methods/detector/yolo/trt_engine.cpp)
       target_link_libraries(vision_detector PUBLIC rt_infer)
     else()
       target_link_libraries(vision_detector PUBLIC openvino::runtime)
@@ -100,13 +100,13 @@ endif()
 if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   find_package(Ceres REQUIRED)
   add_library(armor_runtime OBJECT
-    ../shared/planner/aimer.cpp ../shared/tracker/tracker.cpp ../shared/target/voter.cpp
-    ../shared/shooter/shooter.cpp ../shared/shooter/commandgener.cpp ../shared/detector/mt_detector.cpp)
+    ../methods/planner/aimer.cpp ../methods/tracker/tracker.cpp ../methods/target/voter.cpp
+    ../methods/shooter/shooter.cpp ../methods/shooter/commandgener.cpp ../methods/detector/mt_detector.cpp)
   target_link_libraries(armor_runtime PUBLIC auto_aim_algo board_io)
 
   add_library(buff_runtime OBJECT
-    ../shared/detector/buff/buff_type.cpp ../shared/detector/buff/buff_detector.cpp ../shared/detector/buff/yolo11_buff.cpp
-    ../shared/tracker/buff/buff_solver.cpp ../shared/tracker/buff/buff_target.cpp ../shared/planner/buff/buff_aimer.cpp)
+    ../methods/detector/buff/buff_type.cpp ../methods/detector/buff/buff_detector.cpp ../methods/detector/buff/yolo11_buff.cpp
+    ../methods/tracker/buff/buff_solver.cpp ../methods/tracker/buff/buff_target.cpp ../methods/planner/buff/buff_aimer.cpp)
   target_link_libraries(buff_runtime PUBLIC auto_aim_algo board_io ${CERES_LIBRARIES} OmniScope::Cpp)
   if(NOT NX)
     target_link_libraries(buff_runtime PUBLIC openvino::runtime)

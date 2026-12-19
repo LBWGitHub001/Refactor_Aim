@@ -1,9 +1,10 @@
 #pragma once
 
-#include "shared/detector/frame.hpp"
-#include "shared/tact.hpp"
-#include "shared/target/target.hpp"
-#include "shared/params/target_params.hpp"
+#include "modules/detector/frame.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
+#include "methods/target/target.hpp"
+#include "methods/params/target_params.hpp"
 
 namespace modules
 {

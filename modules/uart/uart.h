@@ -13,10 +13,10 @@
 #ifdef AUTO_AIM_WITH_IO
 #include "Driver/serial_bus/uart_port.hpp"
 #endif
-#include "shared/tact.hpp"
-#include "shared/uart/topics.hpp"
-#include "shared/memory/gimbal_state_memory.hpp"
-#include "shared/memory/chassis_state_memory.hpp"
+#include "modules/tact.hpp"
+#include "modules/uart/topics.hpp"
+#include "modules/memory/gimbal_state_memory.hpp"
+#include "modules/memory/chassis_state_memory.hpp"
 
 #include "modules/uart/send/process.hpp"
 

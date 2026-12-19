@@ -5,14 +5,14 @@
 #include <utility>
 
 #include "apps/driver_params_yaml.hpp"
-#include "shared/params/model_params.hpp"
-#include "shared/topics.hpp"
-#include "shared/tact.hpp"
+#include "methods/params/model_params.hpp"
+#include "modules/topics.hpp"
+#include "modules/tact.hpp"
 
-#include "shared/params/target_params.hpp"
-#include "shared/params/aim_params.hpp"
-#include "shared/params/buff_params.hpp"
-#include "shared/params/sentry_params.hpp"
+#include "methods/params/target_params.hpp"
+#include "methods/params/aim_params.hpp"
+#include "methods/params/buff_params.hpp"
+#include "methods/params/sentry_params.hpp"
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include "apps/logger_params.hpp"
 #endif

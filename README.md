@@ -1,8 +1,8 @@
 # auto_aim
 
-RoboMaster 机载自瞄。装配单位都是 TacT 组件：Application、Initial、Device、Module、Process。
+RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织：Methods 只写算法，接口不受 TacT 约束；Modules 把算法接到 TacT 并做格式兼容；Application 只串联 Modules、Device 和 Initial。
 
-源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口是 UART Module。
+装配单位仍是 TacT 组件：Application、Initial、Device、Module、Process。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口是 UART Module。
 
 ## mpc_debug 组件
 
@@ -52,12 +52,12 @@ Application
 
 现有 13 字节云台载荷不提供弹速、弹丸计数和角速度。对应字段为零，算法沿用各自的缺省处理。原 CAN 板和旧云台串口的固件需要适配以上帧协议。
 
-主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；`CameraDevice` 位于 `devices/camera`，`ImageFrame` 位于 `shared/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
+主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；`CameraDevice` 位于 `devices/camera`，`ImageFrame` 位于 `modules/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
 
 ## 依赖方向
 
 ```
-apps → modules → Driver → tools
+apps → modules → methods → Driver / tools
 ```
 
 UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `Driver/serial_bus/serialPro` 提供协议栈及 serialib。首次构建前运行 `git submodule update --init --recursive Driver/serial_bus/serialPro`。
@@ -98,12 +98,12 @@ cmake --build build --target auto_aim_struct_view -j 4
 
 ## 模块目录
 
-`modules` 下每个子目录对应一个 TacT Module。与目录同名的 `.h` 声明端口、触发器和 Process，同名 `.cpp` 定义运行逻辑。由于模块按父应用类型实例化，头文件直接包含模板实现，无需单独编译该文件。每个 Process 位于模块内的独立子目录。异步检测复用同步检测的后处理。
+`modules` 承接 TacT 组合、Topic、端口载荷和 GSM。每个 TacT Module 仍用与目录同名的 `.h` / `.cpp` 声明端口、触发器和 Process；Process 位于模块内的独立子目录。载荷类型（`ImageFrame`、`ArmorFrame` 等）和插值 Memory 也放在 `modules`。由于模块按父应用类型实例化，头文件直接包含模板实现。
 
-`shared` 存放数据、参数、数学和算法代码，`devices` 存放设备适配，`third_party` 存放外部算法库。应用负责装配和选择策略。
+`methods` 只放算法及其参数、数据结构，前后接口保持算法自身形式，不出现 `tact::`、Topic 或 Port。`devices` 存放设备适配，`third_party` 存放外部算法库。Application 只装配下一层组件，不直接调用 Methods。
 
 ## 驱动与组件边界
 
 - Driver 只提供硬件接口、协议、参数结构和设备所需的线程或回调。驱动独立于 TacT，调用方可以直接使用普通 C++ 接口。
 - 参数服务器负责把项目配置转换为驱动参数。设备和串口模块负责 TacT 生命周期、端口和 GSM 接线。
-- modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用。独立算法放在 shared，避免依赖应用装配。
+- modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用，并把 Methods 的自由接口转成 Topic 载荷。独立算法放在 methods，不得依赖 TacT 或 modules。

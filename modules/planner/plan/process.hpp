@@ -6,15 +6,15 @@
 #include <optional>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "shared/planner/planner.hpp"
+#include "methods/planner/planner.hpp"
 #endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
 #endif
 #include "Driver/serial_bus/protocol.hpp"
-#include "shared/tact.hpp"
-#include "shared/topics.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
 
 namespace modules

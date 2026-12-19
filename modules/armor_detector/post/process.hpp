@@ -3,12 +3,12 @@
 #include <list>
 #include <memory>
 
-#include "shared/detector/yolo.hpp"
+#include "methods/detector/yolo.hpp"
 #include <opencv2/core.hpp>
 
-#include "shared/tact.hpp"
-#include "shared/detector/frame.hpp"
-#include "shared/armor.hpp"
+#include "modules/tact.hpp"
+#include "modules/detector/frame.hpp"
+#include "methods/armor.hpp"
 
 namespace modules
 {

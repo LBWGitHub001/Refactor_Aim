@@ -8,13 +8,13 @@
 #include <Eigen/Geometry>
 
 #include "modules/tracker/kalman/process.hpp"
-#include "shared/tact.hpp"
-#include "shared/topics.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
 #include "modules/tracker/pnp/process.hpp"
-#include "shared/detector/frame.hpp"
+#include "modules/detector/frame.hpp"
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "shared/tracker/kalman_markers.hpp"
+#include "methods/tracker/kalman_markers.hpp"
 #include "tools/img_tools.hpp"
 #endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE

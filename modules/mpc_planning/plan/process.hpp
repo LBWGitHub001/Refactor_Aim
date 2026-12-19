@@ -2,16 +2,16 @@
 
 #include <optional>
 #include <omniscope/omniscope.hpp>
-#include "shared/tracker/kalman_markers.hpp"
+#include "methods/tracker/kalman_markers.hpp"
 #include "tools/math_tools.hpp"
 
-#include "shared/planner/planner.hpp"
-#include "shared/tracker/tracker.hpp"
-#include "shared/frame_pipeline.hpp"
-#include "shared/detector/frame.hpp"
+#include "methods/planner/planner.hpp"
+#include "methods/tracker/tracker.hpp"
+#include "modules/frame_pipeline.hpp"
+#include "modules/detector/frame.hpp"
 #include "tools/img_tools.hpp"
 
-#include "shared/mpc_sample.hpp"
+#include "modules/mpc_sample.hpp"
 
 namespace modules
 {

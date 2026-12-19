@@ -7,11 +7,11 @@
 #include <Eigen/Geometry>
 
 #ifdef AUTO_AIM_WITH_ALGO
-#include "shared/tracker/solver/solver.hpp"
+#include "methods/tracker/solver/solver.hpp"
 #endif
-#include "shared/armor.hpp"
-#include "shared/tact.hpp"
-#include "shared/topics.hpp"
+#include "methods/armor.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
 
 namespace modules
 {

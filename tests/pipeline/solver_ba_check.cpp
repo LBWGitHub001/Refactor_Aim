@@ -5,8 +5,8 @@
 
 #include <yaml-cpp/yaml.h>
 
-#include "shared/params/track_params.hpp"
-#include "shared/tracker/solver/solver.hpp"
+#include "methods/params/track_params.hpp"
+#include "methods/tracker/solver/solver.hpp"
 #include "tools/math_tools.hpp"
 
 namespace

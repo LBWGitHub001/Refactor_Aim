@@ -1,5 +1,5 @@
 # 各入口共用设备、工具与算法库。ROS 2 依赖只向哨兵程序传播。
-add_subdirectory("${PROJECT_SOURCE_DIR}/shared/omniperception" "${PROJECT_BINARY_DIR}/shared/omniperception")
+add_subdirectory("${PROJECT_SOURCE_DIR}/methods/omniperception" "${PROJECT_BINARY_DIR}/methods/omniperception")
 
 add_library(vision_tools STATIC
   ../tools/ransac_sine_fitter.cpp

@@ -8,8 +8,8 @@
 #ifdef AUTO_AIM_WITH_IO
 #include "Driver/hikCamera/camera.hpp"
 #endif
-#include "shared/camera/frame.hpp"
-#include "shared/tact.hpp"
+#include "modules/camera/frame.hpp"
+#include "modules/tact.hpp"
 
 namespace modules
 {

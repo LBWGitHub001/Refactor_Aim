@@ -9,11 +9,11 @@
 #include "devices/camera/camera_device.hpp"
 #include "apps/params_initial.hpp"
 #include "modules/armor_detector/armor_detector.h"
-#include "shared/memory/chassis_state_memory.hpp"
-#include "shared/memory/gimbal_state_memory.hpp"
+#include "modules/memory/chassis_state_memory.hpp"
+#include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tracker/tracker.h"
-#include "shared/tact.hpp"
+#include "modules/tact.hpp"
 
 #include "modules/target/target.h"
 

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "shared/tact.hpp"
-#include "shared/topics.hpp"
+#include "modules/tact.hpp"
+#include "modules/topics.hpp"
 #include "modules/planner/plan/process.hpp"
 
 namespace modules

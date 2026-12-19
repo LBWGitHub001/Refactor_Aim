@@ -4,10 +4,10 @@
 #include <string>
 #include <utility>
 
-#include "shared/detector/buff/buff_detector.hpp"
-#include "shared/detector/buff_frame.hpp"
-#include "shared/tact.hpp"
-#include "shared/params/model_params.hpp"
+#include "methods/detector/buff/buff_detector.hpp"
+#include "modules/detector/buff_frame.hpp"
+#include "modules/tact.hpp"
+#include "methods/params/model_params.hpp"
 
 namespace modules
 {

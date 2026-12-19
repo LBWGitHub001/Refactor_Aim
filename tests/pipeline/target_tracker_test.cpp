@@ -3,9 +3,9 @@
 #include <list>
 #include <stdexcept>
 
-#include "shared/math/extended_kalman_filter.hpp"
-#include "shared/target/target.hpp"
-#include "shared/tracker/track_state.hpp"
+#include "methods/math/extended_kalman_filter.hpp"
+#include "methods/target/target.hpp"
+#include "methods/tracker/track_state.hpp"
 
 namespace
 {

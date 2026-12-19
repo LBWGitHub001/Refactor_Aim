@@ -1,9 +1,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "shared/detector/mt_detector.hpp"
-#include "shared/detector/buff/buff_detector.hpp"
-#include "shared/detector/yolo.hpp"
+#include "methods/detector/mt_detector.hpp"
+#include "methods/detector/buff/buff_detector.hpp"
+#include "methods/detector/yolo.hpp"
 #include "tools/yaml.hpp"
 
 namespace

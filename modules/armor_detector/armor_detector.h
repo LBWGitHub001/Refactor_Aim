@@ -2,8 +2,8 @@
 
 #include "modules/armor_detector/post/process.hpp"
 #include "modules/armor_detector/yolo/process.hpp"
-#include "shared/tact.hpp"
-#include "shared/detector/frame.hpp"
+#include "modules/tact.hpp"
+#include "modules/detector/frame.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>

@@ -1,7 +1,7 @@
 #pragma once
 #include <mutex>
-#include "shared/tact.hpp"
-#include "shared/uart/topics.hpp"
+#include "modules/tact.hpp"
+#include "modules/uart/topics.hpp"
 
 namespace modules
 {
