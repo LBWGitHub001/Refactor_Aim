@@ -75,7 +75,7 @@ else:
     params.extend(["DetectParams", "TrackParams"])
     if app != "sentry_multithread":
         params.append("TargetParams")
-    if app in {"mt_auto_aim_debug", "sentry_multithread"}:
+    if app == "sentry_multithread":
         params.append("AimParams")
     else:
         params.append("PlannerParams")
@@ -92,9 +92,7 @@ for state in ("GimbalState", "ChassisState", "ReferenceState"):
         assert len(bus["clients"]) > 1, (app, state)
 
 expected = ["modules::CamToDet", "modules::PlanToUart"]
-if app == "mt_auto_aim_debug":
-    expected.extend(["modules::async_aim::Submitted", "modules::DetToTarget"])
-elif app == "auto_buff_debug_mpc":
+if app == "auto_buff_debug_mpc":
     expected.append("modules::BuffToTrack")
 else:
     expected.append("modules::DetToTarget")

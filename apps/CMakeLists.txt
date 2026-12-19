@@ -19,4 +19,3 @@ auto_aim_add_app(sentry_multithread sentry_multithread frame_support omnipercept
 if(USE_ROS2)
   ros2_use(sentry_multithread)
 endif()
-auto_aim_add_app(mt_auto_aim_debug mt_auto_aim_debug frame_support)

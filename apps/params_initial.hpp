@@ -23,7 +23,6 @@ namespace modules
 enum class Pipeline
 {
   Mpc,
-  Async,
   Buff,
   Sentry
 };

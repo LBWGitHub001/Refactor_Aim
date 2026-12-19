@@ -24,7 +24,7 @@ Application
 
 ## 检测模块
 
-- `ArmorDetector` 中的 `ArmorYOLOProcess` 负责预处理和推理，`ArmorPostProcess` 按模型解码、去重并修正角点。异步应用先由 Submission 提交请求，检测模块等待结果并复用相同的后处理。
+- `ArmorDetector` 中的 `ArmorYOLOProcess` 负责预处理和推理，`ArmorPostProcess` 按模型解码、去重并修正角点。
 - `BuffDetector` 中的 `BuffYOLOProcess` 生成原始张量，`BuffPostProcess` 选择候选框、解码关键点并关联旋转中心。两类检测器都保留帧号和采集时间，未命中时发送空观测。
 
 ## 组件复用
@@ -35,7 +35,7 @@ Application
 
 ## 应用退出
 
-六个应用继承 `apps::Application`。运行目标由基类持有 `Exiter`，构造时屏蔽 SIGINT 和 SIGTERM。进入 `spin()` 后，独立线程通过 `sigwait` 接收信号并调用 `request_stop()`。离开 `spin()` 前基类回收监听线程，主线程析构基类时恢复信号掩码。结构导出不启动监听。
+五个应用继承 `apps::Application`。运行目标由基类持有 `Exiter`，构造时屏蔽 SIGINT 和 SIGTERM。进入 `spin()` 后，独立线程通过 `sigwait` 接收信号并调用 `request_stop()`。离开 `spin()` 前基类回收监听线程，主线程析构基类时恢复信号掩码。结构导出不启动监听。
 
 只有运行目标启用信号监听。结构图导出和普通离线测试保留组件注册，不改变进程的信号处理。哨兵关闭 ROS 2 内置信号处理，统一通过应用退出。
 
@@ -80,7 +80,6 @@ ctest --test-dir build --output-on-failure
 | `mpc_debug` | 相机、串口、检测、跟踪和规划 |
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
-| `mt_auto_aim_debug` | 异步提交请求，ArmorDetector 等待推理并后处理，再交给跟踪模块 |
 | `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 发送观测帧，启动时须指定 YAML |
 | `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
 

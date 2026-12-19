@@ -15,7 +15,7 @@ if(TARGET frame_support)
   add_test(NAME frame_pipeline COMMAND frame_pipeline_test)
 endif()
 
-foreach(app IN ITEMS mpc_debug auto_aim_debug_mpc waggle mt_auto_aim_debug
+foreach(app IN ITEMS mpc_debug auto_aim_debug_mpc waggle
                      auto_buff_debug_mpc sentry_multithread)
   if(TARGET ${app}_dump_struct)
     add_test(NAME struct_view_${app}
