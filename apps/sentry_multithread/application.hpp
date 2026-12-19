@@ -1,24 +1,29 @@
 #ifndef APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
 #define APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
 
-#include "modules/omniperception/sentry_module.hpp"
-#include "modules/detector/armor_detector.hpp"
+#include <string>
+#include <utility>
+
+#include "apps/application.hpp"
+#include "modules/uart/uart.h"
+#include "devices/camera/camera_device.hpp"
+#include "apps/params_initial.hpp"
+#include "modules/sentry/sentry.h"
+#include "modules/armor_detector/armor_detector.h"
 
 namespace sentry_multithread
 {
-/// 组件按声明顺序注册。初始化阶段只绑定参数和端口。
-struct Application : tact::Application<>
+/// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
+struct Application : apps::Application
 {
-  const std::string config_path;
-  modules::FrameInitial<Application, true> params{*this, config_path};
+  modules::ParamsInitial<Application, modules::Pipeline::Sentry> params;
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
   modules::ArmorDetector<Application> detector{*this};
-  std::unique_ptr<io::Navigation> navigation;
   modules::perception::SentryModule<Application> pipeline{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
-  : config_path(tools::project_path(path))
+  : params(*this, std::move(path))
   {
   }
 };

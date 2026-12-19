@@ -18,7 +18,7 @@ Application
 ```
 
 - 检测 / 选板 / PnP / Kalman / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
-- 相机是 **Device**。框架不 `spin` 它；`main` 里 `start()` 再 `Application::spin()`。
+- 相机是 **Device**。运行目标由设备在 `init()` 中启动采集线程，框架只调度 Module。
 - UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<PlanToUart>`。
 - 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
 
@@ -29,9 +29,15 @@ Application
 
 ## 组件复用
 
-应用选择组件、传入依赖、连接端口并管理启动和停止。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
+应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
 
-两套 MPC 装配使用同一个 `MpcTracking` 和 `MpcPlanning`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。先完成初始化与依赖绑定，再启动采集和调度。
+两套 MPC 装配使用同一个 `MpcTracking` 和 `MpcPlanning`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
+
+## 应用退出
+
+六个应用继承 `apps::Application`。运行目标由基类持有 `Exiter`，构造时屏蔽 SIGINT 和 SIGTERM。进入 `spin()` 后，独立线程通过 `sigwait` 接收信号并调用 `request_stop()`。离开 `spin()` 前基类回收监听线程，主线程析构基类时恢复信号掩码。结构导出不启动监听。
+
+只有运行目标启用信号监听。结构图导出和普通离线测试保留组件注册，不改变进程的信号处理。哨兵关闭 ROS 2 内置信号处理，统一通过应用退出。
 
 ## 串口与相机
 
@@ -46,7 +52,7 @@ Application
 
 现有 13 字节云台载荷不提供弹速、弹丸计数和角速度。对应字段为零，算法沿用各自的缺省处理。原 CAN 板和旧云台串口的固件需要适配以上帧协议。
 
-主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；Module 层的 `CameraDevice` 与 `ImageFrame` 位于 `modules/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
+主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；`CameraDevice` 位于 `devices/camera`，`ImageFrame` 位于 `shared/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
 
 ## 依赖方向
 
@@ -67,7 +73,7 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。构造和 `init()` 只完成组件注册、参数发布与接线。运行入口负责启动设备和推理，退出时停止调度并释放资源。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置源只交给 `ParamsInitial`。它用 TacT ParaServer 读取一次 YAML，发布类型化参数。组件在 `init()` 中绑定只读句柄，模型在首次收到有效帧时加载。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |
@@ -78,7 +84,7 @@ ctest --test-dir build --output-on-failure
 | `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 发送观测帧，启动时须指定 YAML |
 | `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
 
-启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。
+启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。
 
 ## StructView
 
@@ -89,3 +95,15 @@ cmake --build build --target auto_aim_struct_view -j 4
 ```
 
 每个应用在 `build/struct/` 下生成同名 JSON、PNG 和 PDF。未安装 Graphviz 时生成 JSON 和 DOT。设置 `-DAUTO_AIM_VIEW_STRUCT=OFF` 可关闭导出。
+
+## 模块目录
+
+`modules` 下每个子目录对应一个 TacT Module。与目录同名的 `.h` 声明端口、触发器和 Process，同名 `.cpp` 定义运行逻辑。由于模块按父应用类型实例化，头文件直接包含模板实现，无需单独编译该文件。每个 Process 位于模块内的独立子目录。异步检测复用同步检测的后处理。
+
+`shared` 存放数据、参数、数学和算法代码，`devices` 存放设备适配，`third_party` 存放外部算法库。应用负责装配和选择策略。
+
+## 驱动与组件边界
+
+- Driver 只提供硬件接口、协议、参数结构和设备所需的线程或回调。驱动独立于 TacT，调用方可以直接使用普通 C++ 接口。
+- 参数服务器负责把项目配置转换为驱动参数。设备和串口模块负责 TacT 生命周期、端口和 GSM 接线。
+- modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用。独立算法放在 shared，避免依赖应用装配。

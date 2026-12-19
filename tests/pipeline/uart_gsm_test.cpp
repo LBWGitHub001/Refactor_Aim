@@ -44,7 +44,6 @@ bool check_uart(int fd)
   params["yolo_name"] = "none";
   mpc_debug::Application app(YAML::Dump(params));
   app.init();
-  app.uart.start();
   if (!publish(fd, 0x14, io::GimbalToVision{1, 0, 0, 90})) return false;
   if (!wait_until([&] { return app.tracker.gimbal_state_.latest() != nullptr; })) return false;
   const auto pose = *app.planner.plan.gimbal_state_.latest();

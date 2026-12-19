@@ -10,10 +10,16 @@
 
 namespace io
 {
+/// 调用方提供的 USB 相机采集参数。
+struct USBCameraParams
+{
+  double image_width{}, image_height{}, usb_exposure{}, usb_frame_rate{}, usb_gamma{}, usb_gain{};
+};
+
 class USBCamera
 {
 public:
-  USBCamera(const std::string & open_name, const std::string & config_path);
+  USBCamera(const std::string & open_name, const USBCameraParams & params);
   ~USBCamera();
   cv::Mat read();
   void read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp);

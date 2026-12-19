@@ -31,23 +31,29 @@ min_detect_count: 5
 max_temp_lost_count: 15
 outpost_max_temp_lost_count: 75
 ekf:
-  q_xyz_acc_var: 100.0
-  q_yaw_acc_var: 75.0
-  r_yaw: 4.0e-2
-  r_pitch: 4.0e-2
-  r_dist_base: 1.5e-2
+  q_xyz_acc_var: 0.3
+  q_yaw_acc_var: 50
+  r_yaw: 8.0e-4
+  r_pitch: 6.0e-4
+  r_dist_base: 0.15
+  r_dist_k: 1.334e-4
+  r_yaw_adaptive_factor: 50.0
   outpost:
     radius: 0.2765
     armor_num: 3
-    p0: [1, 64, 1, 64, 1, 81, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 81, 1.0, 0.4, 100, 1.0e-4, 0, 0]
   base:
     radius: 0.3205
     armor_num: 3
-    p0: [1, 64, 1, 64, 1, 64, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 100, 1.0e-4, 0, 0]
   normal:
     radius: 0.2
     armor_num: 4
-    p0: [1, 64, 1, 64, 1, 64, 0.4, 400, 1.0e-5, 1, 1]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 400, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0]
+  outpost_jump:
+    enabled: true
+    anchor_min_count: 5
+    anchor_sigma_gate: 3.0
 R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
 camera_matrix: [1818.2616078589235, 0.0, 703.8607727723271, 0.0, 1816.5751262244844, 570.2397898080102, 0.0, 0.0, 1.0]
 distort_coeffs: [-0.08283172203391537, 0.1751866754713143, -0.0003758661939308277, 3.2330374061035256e-05, 0.0]

@@ -6,7 +6,8 @@ namespace io
 {
 ROS2::ROS2()
 {
-  rclcpp::init(0, nullptr);
+  // 进程退出由应用的 Exiter 统一处理，ROS 只管理自身上下文。
+  rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
 
   publish2nav_ = std::make_shared<Publish2Nav>();
 

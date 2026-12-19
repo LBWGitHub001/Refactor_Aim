@@ -3,12 +3,10 @@
 
 #include <string>
 
-#include <yaml-cpp/yaml.h>
-
 namespace io
 {
 
-/// 相机设备参数。由 Initial 从 YAML 根节点读出后写入总线。
+/// 海康相机的曝光、增益和设备标识。
 struct CameraParams
 {
   std::string camera_name;
@@ -18,26 +16,5 @@ struct CameraParams
 };
 
 }  // namespace io
-
-namespace YAML
-{
-
-template <>
-struct convert<io::CameraParams>
-{
-  static bool decode(const Node & node, io::CameraParams & out)
-  {
-    if (!node.IsMap()) {
-      return false;
-    }
-    out.camera_name = node["camera_name"].as<std::string>();
-    out.exposure_ms = node["exposure_ms"].as<double>();
-    out.gain = node["gain"].as<double>();
-    out.vid_pid = node["vid_pid"].as<std::string>();
-    return true;
-  }
-};
-
-}  // namespace YAML
 
 #endif  // IO_CAMERA_CAMERA_PARAMS_HPP

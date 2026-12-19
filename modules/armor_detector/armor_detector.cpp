@@ -1,0 +1,26 @@
+#pragma once
+
+// 模板实现随模块声明一起实例化。
+#include "armor_detector.h"
+
+namespace modules
+{
+template <typename App>
+void ArmorDetector<App>::run()
+{
+  const ImageFrame * frame = this->Port::template get<CamToDet>();
+  if (frame == nullptr) {
+    return;
+  }
+  ArmorFrame out;
+  out.image = *frame;
+  auto raw = yolo.apply(frame->img);
+  out.armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+  if (!frame->img.empty()) {
+    omniscope::plot_image(frame->img, {{"name", "detect"}});
+  }
+#endif
+  this->Port::template send<DetToTarget>(std::move(out));
+}
+}  // namespace modules

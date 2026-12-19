@@ -1,9 +1,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "modules/auto_aim/multithread/mt_detector.hpp"
-#include "modules/auto_buff/buff_detector.hpp"
-#include "modules/detector/yolo.hpp"
+#include "shared/detector/mt_detector.hpp"
+#include "shared/detector/buff/buff_detector.hpp"
+#include "shared/detector/yolo.hpp"
 #include "tools/yaml.hpp"
 
 namespace
@@ -33,7 +33,7 @@ int main()
 
   // 默认 TUP 的异步请求与同步检测必须使用相同的图像变换。
   using Async = auto_aim::multithread::MultiThreadDetector;
-  Async async(path, false);
+  Async async(config.as<auto_aim::DetectParams>());
   cv::Mat pattern = image.clone();
   cv::randu(pattern, 0, 255);
   auto slot = async.submit(pattern, std::chrono::steady_clock::now());
@@ -47,7 +47,7 @@ int main()
     "异步 TUP 与同步推理不一致");
 
   using Model = auto_buff::YOLO11_BUFF;
-  Model buff(path);
+  Model buff(tools::read_path(config, "model"));
   auto raw = buff.infer(image);
   Check(!raw.output.empty() && raw.output.u != nullptr, "能量机关推理输出无效");
   Check(Model::decode(raw, image).empty(), "能量机关空白图误检");

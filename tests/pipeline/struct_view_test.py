@@ -18,6 +18,7 @@ assert root["name"] == f"{app}::Application"
 nodes = {node["id"]: node for node in descendants(root)}
 assert any(node["layer"] == "Process" for node in nodes.values())
 assert any(node["name"].startswith("modules::CameraDevice<") for node in nodes.values())
+assert all("Exiter" not in node["name"] for node in nodes.values())
 for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
         assert node["name"].startswith("modules::"), node["name"]
@@ -46,6 +47,7 @@ if app in {"auto_aim_debug_mpc", "waggle"}:
         "modules::SelectProcess",
         "modules::TrackingProcess",
         "modules::MpcPlanProcess",
+        "modules::SendProcess",
     }, processes
 
 topics = []
@@ -60,7 +62,29 @@ for link in root["links"]:
 
 # 所有应用都必须通过同一 UART 模块写应用级状态，跟踪和规划只读 GSM。
 (uart,) = [n for n in nodes.values() if n["name"].startswith("modules::UartModule<")]
+assert any(n["name"].startswith("modules::SendProcess<") for n in uart["children"])
 buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
+# 运行入口无需逐个传配置。所有参数消费者都与同一个参数服务器连接。
+(server,) = [
+    n for n in root["children"] if n["name"].startswith("modules::ParamsInitial<")
+]
+params = ["CameraParams", "UartParams"]
+if kind == "Buff":
+    params.extend(["BuffParams", "Calibration", "BuffModel"])
+else:
+    params.extend(["DetectParams", "TrackParams"])
+    if app != "sentry_multithread":
+        params.append("TargetParams")
+    if app in {"mt_auto_aim_debug", "sentry_multithread"}:
+        params.append("AimParams")
+    else:
+        params.append("PlannerParams")
+    if app == "sentry_multithread":
+        params.append("SentryParams")
+for name in params:
+    bus = buses[f"modules::{name}Topic"]
+    assert server["id"] in bus["clients"] and len(bus["clients"]) >= 2, (app, name)
+
 for state in ("GimbalState", "ChassisState", "ReferenceState"):
     bus = buses[f"modules::{state}Topic"]
     assert bus["host"] == root["id"] and uart["id"] in bus["clients"]

@@ -3,7 +3,6 @@ cmake_minimum_required(VERSION 3.16)
 find_package(yaml-cpp REQUIRED)
 
 add_library(tools STATIC
-  exiter.cpp
   img_tools.cpp
   math_tools.cpp
 )

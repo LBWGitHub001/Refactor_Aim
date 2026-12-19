@@ -3,9 +3,9 @@
 #include <list>
 #include <stdexcept>
 
-#include "modules/math/extended_kalman_filter.hpp"
-#include "modules/target/target.hpp"
-#include "modules/tracker/track_state.hpp"
+#include "shared/math/extended_kalman_filter.hpp"
+#include "shared/target/target.hpp"
+#include "shared/tracker/track_state.hpp"
 
 namespace
 {
@@ -55,10 +55,22 @@ int main()
   // 规划侧预测快照不应写回跟踪线程。
   const auto now = std::chrono::steady_clock::now();
   TrackState state(
-    a, now, 0.2, 4, Eigen::VectorXd::Ones(11), EkfParams{1, 1, 0.01, 0.01, 0.01, true});
+    a, now, 0.2, 4, Eigen::VectorXd::Ones(18),
+    EkfParams{1, 1, 0.01, 0.01, 0.01, -1.0, 50.0, true});
   auto copy = state;
   copy.predict(now + std::chrono::milliseconds(100), Eigen::Vector2d(1, 2));
   Check(std::abs(copy.ekf_x()[1] - 0.1) < 1e-8 && state.ekf_x()[1] == 0, "预测快照隔离");
+  Check(state.ekf_x().size() == 18, "18 维状态");
+  Check(std::abs(state.ekf_x()[11] - 0.2) < 1e-12 && std::abs(state.ekf_x()[14] - 0.2) < 1e-12,
+        "四板独立半径初值");
+
+  Armor outpost_armor = a;
+  outpost_armor.name = ArmorName::outpost;
+  TrackState outpost_state(
+    outpost_armor, now, 0.2765, 3, Eigen::VectorXd::Ones(18), EkfParams{1, 1, 0.01, 0.01, 0.01});
+  const auto plates = outpost_state.armor_xyza_list();
+  Check(plates.size() == 3, "前哨站三板");
+  Check(std::abs((plates[1][2] - plates[0][2]) - 0.102) < 1e-9, "前哨站锁定前中高档差 du");
 
   // 一维观测验证通用 EKF 不依赖装甲板观测的维数。
   const auto unit = Eigen::MatrixXd::Identity(1, 1).eval();

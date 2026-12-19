@@ -12,7 +12,7 @@ namespace io
 
 /// serialPro 适配：注册本线帧头/id，打开后后台读。
 ///
-/// 不公开继承给 TacT Module。写命令在 UART 框架线程，读循环在 serialPro 自持线程。
+/// 调用方负责串行写入命令，serialPro 在后台线程读取数据并执行回调。
 class UartPort : public sp::serialPro<FrameHead, FrameTail>
 {
 public:

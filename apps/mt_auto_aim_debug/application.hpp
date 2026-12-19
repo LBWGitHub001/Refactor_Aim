@@ -1,16 +1,23 @@
 #ifndef APPS_MT_AUTO_AIM_DEBUG_APPLICATION_HPP
 #define APPS_MT_AUTO_AIM_DEBUG_APPLICATION_HPP
 
-#include "modules/auto_aim/multithread/async_modules.hpp"
-#include "modules/detector/async_armor_detector.hpp"
+#include <string>
+#include <utility>
+
+#include "apps/application.hpp"
+#include "modules/uart/uart.h"
+#include "devices/camera/camera_device.hpp"
+#include "apps/params_initial.hpp"
+#include "modules/async_tracking/async_tracking.h"
+#include "modules/async_armor_detector/async_armor_detector.h"
+#include "modules/async_submission/async_submission.h"
 
 namespace mt_auto_aim_debug
 {
-/// 组件按声明顺序注册。初始化阶段只绑定参数和端口。
-struct Application : tact::Application<>
+/// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
+struct Application : apps::Application
 {
-  const std::string config_path;
-  modules::FrameInitial<Application, false, true> params{*this, config_path};
+  modules::ParamsInitial<Application, modules::Pipeline::Async> params;
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
   modules::async_aim::Submission<Application> submit{*this};
@@ -18,7 +25,7 @@ struct Application : tact::Application<>
   modules::async_aim::TrackingModule<Application> pipeline{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
-  : config_path(tools::project_path(path))
+  : params(*this, std::move(path))
   {
   }
 };

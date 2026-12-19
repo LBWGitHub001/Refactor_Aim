@@ -1,5 +1,5 @@
-#ifndef MODULES_HARDWARE_NAVIGATION_HPP
-#define MODULES_HARDWARE_NAVIGATION_HPP
+#ifndef DRIVER_NAVIGATION_HPP
+#define DRIVER_NAVIGATION_HPP
 
 #include <Eigen/Core>
 #include <cstdint>
@@ -19,4 +19,4 @@ std::unique_ptr<Navigation> make_navigation();
 
 }  // namespace io
 
-#endif  // MODULES_HARDWARE_NAVIGATION_HPP
+#endif  // DRIVER_NAVIGATION_HPP

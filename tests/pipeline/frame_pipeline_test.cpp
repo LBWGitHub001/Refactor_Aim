@@ -1,7 +1,8 @@
 #include <chrono>
 #include <iostream>
 
-#include "modules/frame_pipeline.hpp"
+#include "apps/auto_aim_debug_mpc/application.hpp"
+#include "shared/frame_pipeline.hpp"
 
 namespace
 {
@@ -21,18 +22,52 @@ struct Probe : tact::Process<Parent>
   }
 };
 
+template <typename App>
+struct Consumer : tact::Module<
+                    App, tact::InputTrigger<modules::CamToDet>,
+                    tact::InPort<modules::ImageFrame, modules::CamToDet>>
+{
+  using Base = tact::Module<
+    App, tact::InputTrigger<modules::CamToDet>,
+    tact::InPort<modules::ImageFrame, modules::CamToDet>>;
+  using typename Base::Port;
+  explicit Consumer(App & app) : Base(app), process(*this) {}
+  Probe<Consumer> process;
+  void run() override
+  {
+    if (const auto * frame = this->Port::template get<modules::CamToDet>()) process.apply(*frame);
+  }
+};
+
 struct Application : tact::Application<>
 {
   const std::string source = tools::project_path("configs/sentry_src.yaml");
-  modules::FrameInitial<Application, false> params{*this, source};
+  modules::ParamsInitial<Application> params{*this, source};
   modules::CameraDevice<Application> camera{*this};
-  modules::InputStage<Application, modules::ImageFrame, modules::CamToDet, Probe> consumer{*this};
+  Consumer<Application> consumer{*this};
 };
 
 }  // namespace
 
 int main()
 {
+  // 只有参数服务器能接触原始 YAML，算法构造时没有可供二次读取的文件路径。
+  auto yaml = tools::load("configs/sentry_src.yaml");
+  yaml["fire_thresh"] = 0.03125;
+  yaml["ekf"]["enable_ego_acc"] = true;
+  yaml["ekf"]["m_ax"] = 12.5;
+  auto_aim_debug_mpc::Application pipeline(YAML::Dump(yaml));
+  pipeline.init();
+  const auto & tracking = pipeline.tracking.process;
+  const auto & planning = pipeline.planning.process;
+  if (
+    !tracking.solver || !tracking.tracker || !planning.planner ||
+    planning.planner->fire_thresh() != 0.03125 || !tracking.params.value().ekf.enable_ego_acc ||
+    tracking.params.value().ekf.m_ax != 12.5) {
+    std::cerr << "参数服务器未在 init 阶段完成跟踪和规划初始化\n";
+    return 1;
+  }
+
   Application app;
   app.init();
   const auto timestamp = std::chrono::steady_clock::now();

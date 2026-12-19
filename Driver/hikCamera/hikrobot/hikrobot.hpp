@@ -18,6 +18,8 @@ class HikRobot : public CameraBase
 public:
   HikRobot(double exposure_ms, double gain, const std::string & vid_pid, bool auto_gain = false);
   ~HikRobot() override;
+  /// 队列为空时用空帧唤醒读线程，已有帧时读线程可直接返回。
+  void cancel_read() override { queue_.push(CameraData{}); }
   void read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp) override;
 
 private:

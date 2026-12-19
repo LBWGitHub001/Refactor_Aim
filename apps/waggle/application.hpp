@@ -1,18 +1,26 @@
 #ifndef APPS_WAGGLE_APPLICATION_HPP
 #define APPS_WAGGLE_APPLICATION_HPP
 
-#include "modules/auto_aim/chassis_mpc.hpp"
-#include "modules/detector/armor_detector.hpp"
+#include <string>
+#include <utility>
 
-#include "modules/target/target_module.hpp"
+#include "apps/application.hpp"
+#include "modules/mpc_planning/mpc_planning.h"
+#include "modules/mpc_tracking/mpc_tracking.h"
+#include "modules/uart/uart.h"
+#include "devices/camera/camera_device.hpp"
+#include "apps/params_initial.hpp"
+#include "shared/planner/chassis_mpc.hpp"
+#include "modules/armor_detector/armor_detector.h"
+
+#include "modules/target/target.h"
 
 namespace waggle
 {
-/// 组件按声明顺序注册。初始化阶段只绑定参数和端口。
-struct Application : tact::Application<>
+/// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
+struct Application : apps::Application
 {
-  const std::string config_path;
-  modules::FrameInitial<Application, true, true> params{*this, config_path};
+  modules::ParamsInitial<Application, modules::Pipeline::Mpc> params;
   modules::CameraDevice<Application> camera{*this};
   modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};
@@ -21,7 +29,7 @@ struct Application : tact::Application<>
   modules::MpcPlanning<Application, modules::chassis_mpc::TrackingPolicy> planning{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
-  : config_path(tools::project_path(path))
+  : params(*this, std::move(path))
   {
   }
 };

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "modules/sentry/perception/process.hpp"
+
+namespace modules::perception
+{
+/// 只消费已完成检测的帧，命令通过 TacT 端口送往串口模块。
+template <typename App>
+struct SentryModule
+: tact::Module<
+    App, tact::InputTrigger<DetToTarget>, tact::InPort<ArmorFrame, DetToTarget>, CommandOutput>
+{
+  using Base = tact::Module<
+    App, tact::InputTrigger<DetToTarget>, tact::InPort<ArmorFrame, DetToTarget>, CommandOutput>;
+  using typename Base::Port;
+  explicit SentryModule(App & app) : Base(app), process(*this) {}
+  SentryProcess<SentryModule> process;
+
+  void run() override;
+
+  void send_command(const io::Command & command)
+  {
+    this->Port::template send<PlanToUart>(gimbal_command(command));
+  }
+};
+}  // namespace modules::perception
+
+#include "sentry.cpp"

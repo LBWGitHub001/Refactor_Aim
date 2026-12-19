@@ -6,8 +6,8 @@
 #include <Eigen/Geometry>
 
 #include "apps/mpc_debug/application.hpp"
-#include "modules/planner/plan_process.hpp"
-#include "modules/tracker/track_state.hpp"
+#include "modules/planner/plan/process.hpp"
+#include "shared/tracker/track_state.hpp"
 
 namespace
 {
@@ -60,15 +60,15 @@ ekf:
   outpost:
     radius: 0.2765
     armor_num: 3
-    p0: [1, 64, 1, 64, 1, 81, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 81, 1.0, 0.4, 100, 1.0e-4, 0, 0]
   base:
     radius: 0.3205
     armor_num: 3
-    p0: [1, 64, 1, 64, 1, 64, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 100, 1.0e-4, 0, 0]
   normal:
     radius: 0.2
     armor_num: 4
-    p0: [1, 64, 1, 64, 1, 64, 0.4, 400, 1.0e-5, 1, 1]
+    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 400, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0]
 R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
 R_camera2gimbal: [0, 0, 1, -1, 0, 0, 0, -1, 0]
 t_camera2gimbal: [0.18, 0.0, 0.09]

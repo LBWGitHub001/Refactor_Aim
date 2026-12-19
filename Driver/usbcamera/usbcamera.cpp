@@ -3,22 +3,20 @@
 #include <stdexcept>
 
 #include <omniscope/omniscope.hpp>
-#include "tools/yaml.hpp"
 
 using namespace std::chrono_literals;
 
 namespace io
 {
-USBCamera::USBCamera(const std::string & open_name, const std::string & config_path)
+USBCamera::USBCamera(const std::string & open_name, const USBCameraParams & params)
 : open_name_(open_name), quit_(false), ok_(false), queue_(1), open_count_(0)
 {
-  auto yaml = tools::load(config_path);
-  image_width_ = tools::read<double>(yaml, "image_width");
-  image_height_ = tools::read<double>(yaml, "image_height");
-  usb_exposure_ = tools::read<double>(yaml, "usb_exposure");
-  usb_frame_rate_ = tools::read<double>(yaml, "usb_frame_rate");
-  usb_gamma_ = tools::read<double>(yaml, "usb_gamma");
-  usb_gain_ = tools::read<double>(yaml, "usb_gain");
+  image_width_ = params.image_width;
+  image_height_ = params.image_height;
+  usb_exposure_ = params.usb_exposure;
+  usb_frame_rate_ = params.usb_frame_rate;
+  usb_gamma_ = params.usb_gamma;
+  usb_gain_ = params.usb_gain;
   try_open();
 
   // 守护线程
