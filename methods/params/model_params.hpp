@@ -1,28 +1,17 @@
-#pragma once
+#ifndef METHODS_PARAMS_MODEL_PARAMS_HPP
+#define METHODS_PARAMS_MODEL_PARAMS_HPP
 
 #include <string>
-#include <yaml-cpp/yaml.h>
-
-#include "tools/yaml.hpp"
 
 namespace modules
 {
+
+/// 能量机关模型路径，assemble 时换成工程根下的实际文件。
 struct BuffModelParams
 {
   std::string path;
 };
+
 }  // namespace modules
 
-namespace YAML
-{
-template <>
-struct convert<modules::BuffModelParams>
-{
-  static bool decode(const Node & node, modules::BuffModelParams & out)
-  {
-    out.path = tools::sp_model_path(tools::project_path(node.as<std::string>()));
-    return true;
-  }
-};
-
-}  // namespace YAML
+#endif  // METHODS_PARAMS_MODEL_PARAMS_HPP

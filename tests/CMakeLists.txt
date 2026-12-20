@@ -41,7 +41,7 @@ target_link_libraries(target_tracker_test PRIVATE armor_selection tracking_core)
 add_test(NAME target_tracker COMMAND target_tracker_test)
 
 add_executable(solver_ba_check pipeline/solver_ba_check.cpp)
-target_link_libraries(solver_ba_check PRIVATE auto_aim_algo yaml-cpp)
+target_link_libraries(solver_ba_check PRIVATE auto_aim::modules auto_aim_algo)
 target_compile_definitions(solver_ba_check PRIVATE AUTO_AIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME solver_ba COMMAND solver_ba_check)
 

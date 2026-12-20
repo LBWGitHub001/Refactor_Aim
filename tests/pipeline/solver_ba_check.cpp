@@ -1,17 +1,17 @@
 /// 单帧 4-DOF BA：无噪重投影应恢复偏航角和距离。
+#include <yaml-cpp/yaml.h>
+
 #include <cmath>
 #include <stdexcept>
 #include <string>
 
-#include <yaml-cpp/yaml.h>
-
-#include "methods/params/track_params.hpp"
 #include "methods/tracker/solver/solver.hpp"
+#include "modules/params/assemble.hpp"
 #include "tools/math_tools.hpp"
 
 namespace
 {
-void Check(bool ok, const char * message)
+void Check(bool ok, const std::string & message)
 {
   if (!ok) throw std::runtime_error(message);
 }
@@ -19,7 +19,7 @@ void Check(bool ok, const char * message)
 auto_aim::TrackParams load_params()
 {
   const std::string path = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml";
-  return YAML::LoadFile(path).as<auto_aim::TrackParams>();
+  return modules::assemble_track(modules::ParamTable::from_yaml(YAML::LoadFile(path)));
 }
 }  // namespace
 

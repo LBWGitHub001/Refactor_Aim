@@ -1,9 +1,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "methods/detector/mt_detector.hpp"
 #include "methods/detector/buff/buff_detector.hpp"
+#include "methods/detector/mt_detector.hpp"
 #include "methods/detector/yolo.hpp"
+#include "modules/params/assemble.hpp"
 #include "tools/yaml.hpp"
 
 namespace
@@ -11,6 +12,12 @@ namespace
 void Check(bool ok, const std::string & message)
 {
   if (!ok) throw std::runtime_error(message);
+}
+
+auto_aim::DetectParams detect_params(YAML::Node config, const std::string & yolo_name)
+{
+  config["yolo_name"] = yolo_name;
+  return modules::assemble_detect(modules::ParamTable::from_yaml(config));
 }
 }  // namespace
 
@@ -21,8 +28,7 @@ int main()
   config["device"] = "CPU";
   cv::Mat image(360, 640, CV_8UC3, cv::Scalar::all(0));
   for (const std::string name : {"yolov5", "yolov8", "yolo11", "tup"}) {
-    config["yolo_name"] = name;
-    auto_aim::YOLO model(config.as<auto_aim::DetectParams>(), false);
+    auto_aim::YOLO model(detect_params(config, name), false);
     auto raw = model.infer(image);
     Check(!raw.output.empty() && raw.output.u != nullptr, name + " 推理结果未持有数据");
     if (name == "tup") Check(raw.top == 91 && raw.left == 0, "TUP 补边未传递");
@@ -33,11 +39,11 @@ int main()
 
   // 默认 TUP 的异步请求与同步检测必须使用相同的图像变换。
   using Async = auto_aim::multithread::MultiThreadDetector;
-  Async async(config.as<auto_aim::DetectParams>());
+  Async async(detect_params(config, "tup"));
   cv::Mat pattern = image.clone();
   cv::randu(pattern, 0, 255);
   auto slot = async.submit(pattern, std::chrono::steady_clock::now());
-  auto_aim::YOLO sync(config.as<auto_aim::DetectParams>(), false);
+  auto_aim::YOLO sync(detect_params(config, "tup"), false);
   auto reference = sync.infer(pattern);
   auto completed = Async::wait(slot);
   Check(
@@ -47,7 +53,7 @@ int main()
     "异步 TUP 与同步推理不一致");
 
   using Model = auto_buff::YOLO11_BUFF;
-  Model buff(tools::read_path(config, "model"));
+  Model buff(modules::assemble_buff_model(modules::ParamTable::from_yaml(config)).path);
   auto raw = buff.infer(image);
   Check(!raw.output.empty() && raw.output.u != nullptr, "能量机关推理输出无效");
   Check(Model::decode(raw, image).empty(), "能量机关空白图误检");
