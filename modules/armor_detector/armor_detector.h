@@ -2,8 +2,8 @@
 
 #include "modules/armor_detector/post/process.hpp"
 #include "modules/armor_detector/yolo/process.hpp"
-#include "modules/tact.hpp"
 #include "modules/detector/frame.hpp"
+#include "modules/tact.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
@@ -12,7 +12,7 @@
 namespace modules
 {
 
-/// 输入触发：新图像到了就跑检测 Process，再发送给选板模块。
+/// 新图像触发：同线程先推理再后处理，把装甲板帧交给选板。
 template <typename App>
 struct ArmorDetector : tact::Module<
                          App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
@@ -24,7 +24,7 @@ struct ArmorDetector : tact::Module<
   using typename Base::Port;
 
   ArmorYOLOProcess<App> yolo;
-  ArmorPostProcess<ArmorDetector> post;
+  ArmorPostProcess<App> post;
 
   /// @param parent 装配根
   explicit ArmorDetector(App & parent) : Base(parent), yolo(*this), post(*this) {}

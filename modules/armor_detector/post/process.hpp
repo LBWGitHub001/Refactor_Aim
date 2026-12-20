@@ -1,34 +1,46 @@
 #pragma once
 
 #include <list>
-#include <memory>
 
 #include "methods/detector/yolo.hpp"
-#include <opencv2/core.hpp>
-
 #include "modules/tact.hpp"
-#include "modules/detector/frame.hpp"
-#include "methods/armor.hpp"
 
 namespace modules
 {
-/// 同线程借用本帧模型的解析规则，执行解码、NMS 和可选的传统视觉修正。
-template <typename Parent>
-struct ArmorPostProcess : tact::Process<Parent>
-{
-  using tact::Process<Parent>::Process;
 
+template <typename App>
+struct ArmorDetector;
+
+/// 按本帧模型规则解码、NMS，并可选地做传统视觉角点修正。
+template <typename App>
+struct ArmorPostProcess : tact::Process<ArmorDetector<App>>
+{
+  using Base = tact::Process<ArmorDetector<App>>;
+
+  /// @param parent 父检测 Module
+  explicit ArmorPostProcess(ArmorDetector<App> & parent) : Base(parent) {}
+
+  /// 把原始张量变成装甲板列表。没有模型时本帧无观测。
+  ///
+  /// @param model 本帧推理使用的 YOLO；未加载时为空
+  /// @param result `ArmorYOLOProcess::apply` 的输出
+  /// @param frame_id 图像帧号，传给后处理做调试标记
+  /// @return 解码后的装甲板；空张量得到空列表
   std::list<auto_aim::Armor> apply(
     auto_aim::YOLO * model, auto_aim::ArmorInference result, int frame_id) const
   {
 #ifdef AUTO_AIM_WITH_INFER
-    if (model) return model->postprocess(result, frame_id);
+    if (model == nullptr) {
+      return {};
+    }
+    return model->postprocess(result, frame_id);
 #else
     (void)model;
     (void)result;
     (void)frame_id;
-#endif
     return {};
+#endif
   }
 };
+
 }  // namespace modules

@@ -8,9 +8,11 @@ namespace modules
 template <typename App>
 void BuffDetector<App>::run()
 {
-  if (const auto * frame = this->Port::template get<CamToDet>()) {
-    auto raw = yolo.apply(frame->img);
-    this->Port::template send<BuffToTrack>(post.apply(*frame, raw));
+  const ImageFrame * frame = this->Port::template get<CamToDet>();
+  if (frame == nullptr) {
+    return;
   }
+  auto raw = yolo.apply(frame->img);
+  this->Port::template send<BuffToTrack>(post.apply(*frame, raw));
 }
 }  // namespace modules

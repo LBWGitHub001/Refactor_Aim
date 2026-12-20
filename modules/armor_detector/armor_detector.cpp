@@ -12,9 +12,9 @@ void ArmorDetector<App>::run()
   if (frame == nullptr) {
     return;
   }
+  auto raw = yolo.apply(frame->img);
   ArmorFrame out;
   out.image = *frame;
-  auto raw = yolo.apply(frame->img);
   out.armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
 #ifdef AUTO_AIM_WITH_OMNISCOPE
   if (!frame->img.empty()) {

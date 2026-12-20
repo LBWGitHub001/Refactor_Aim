@@ -1,36 +1,50 @@
 #pragma once
 
 #include <memory>
-#include <string>
-#include <utility>
+#include <opencv2/core.hpp>
 
 #include "methods/detector/buff/buff_detector.hpp"
-#include "modules/detector/buff_frame.hpp"
+#include "methods/params/model_params.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
-#include "methods/params/model_params.hpp"
 
 namespace modules
 {
+
 template <typename App>
 struct BuffDetector;
 
+/// 预处理和推理。挂在 BuffDetector 上，没有端口和框架线程。
+///
 /// 首次收到有效图像时加载模型，导出组件树不依赖推理设备。
 template <typename App>
 struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 {
-  using tact::Process<BuffDetector<App>>::Process;
+  using Base = tact::Process<BuffDetector<App>>;
+  using typename Base::GlobalAccess;
+
+  tact::GlobalBus<BuffModelParams, BuffModelTopic>::ReadOnly params;
   std::unique_ptr<auto_buff::YOLO11_BUFF> model;
 
-  using typename tact::Process<BuffDetector<App>>::GlobalAccess;
-  tact::GlobalBus<BuffModelParams, BuffModelTopic>::ReadOnly params;
+  /// @param parent 父检测 Module
+  explicit BuffYOLOProcess(BuffDetector<App> & parent) : Base(parent) {}
+
   void init() override { CREATE_GLOBAL_BUS(params); }
 
-  auto_buff::YOLO11_BUFF::Inference apply(const cv::Mat & image)
+  /// 对一帧图像做推理。空图返回空张量，仍向下游发当前帧。
+  ///
+  /// @param img 当前帧图像
+  /// @return 模型原始张量；空图时各字段为空
+  auto_buff::YOLO11_BUFF::Inference apply(const cv::Mat & img)
   {
-    if (image.empty()) return {};
-    if (!model) model = std::make_unique<auto_buff::YOLO11_BUFF>(params.value().path);
-    return model->infer(image);
+    if (img.empty()) {
+      return {};
+    }
+    if (!model) {
+      model = std::make_unique<auto_buff::YOLO11_BUFF>(params.value().path);
+    }
+    return model->infer(img);
   }
 };
+
 }  // namespace modules
