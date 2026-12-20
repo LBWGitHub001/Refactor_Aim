@@ -50,6 +50,11 @@ struct SentryProcess : tact::Process<Parent>
   AimParams aim;
   SentryParams sentry;
   auto_aim::DetectParams detect;
+  io::USBCamera * usbcam1 = nullptr;
+  io::USBCamera * usbcam2 = nullptr;
+  io::USBCamera * usbcam3 = nullptr;
+  io::USBCamera * usbcam4 = nullptr;
+  io::Navigation * ros2 = nullptr;
   std::uint64_t generation = ~std::uint64_t{0};
   void init() override
   {
@@ -68,9 +73,8 @@ struct SentryProcess : tact::Process<Parent>
 
   struct State
   {
-    std::unique_ptr<io::Navigation> ros2;
+    io::Navigation * ros2;
     SentryProcess & owner;
-    io::USBCamera usbcam1, usbcam2, usbcam3, usbcam4;
     auto_aim::Solver solver;
     auto_aim::Tracker tracker;
     auto_aim::Aimer aimer;
@@ -79,18 +83,16 @@ struct SentryProcess : tact::Process<Parent>
     omniperception::Perceptron perceptron;
 
     explicit State(SentryProcess & process)
-    : ros2(io::make_navigation()),
+    : ros2(process.ros2),
       owner(process),
-      usbcam1("video0", process.sentry.camera),
-      usbcam2("video2", process.sentry.camera),
-      usbcam3("video4", process.sentry.camera),
-      usbcam4("video6", process.sentry.camera),
       solver(process.track),
       tracker(process.track, solver),
       aimer(process.aim),
       shooter(process.aim),
       decider(process.sentry, process.detect),
-      perceptron(&usbcam1, &usbcam2, &usbcam3, &usbcam4, process.sentry, process.detect)
+      perceptron(
+        process.usbcam1, process.usbcam2, process.usbcam3, process.usbcam4, process.sentry,
+        process.detect)
     {
     }
 

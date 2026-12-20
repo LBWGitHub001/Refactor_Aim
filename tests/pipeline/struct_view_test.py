@@ -37,6 +37,16 @@ assert [
     for n in detector["children"]
     if n["layer"] == "Process"
 ] == [kind + "YOLOProcess", kind + "PostProcess"]
+if app == "sentry_multithread":
+    usb = [
+        n
+        for n in nodes.values()
+        if n["name"].startswith("modules::UsbCameraDevice<")
+    ]
+    assert len(usb) == 4, usb
+    assert any(
+        n["name"].startswith("modules::NavigationDevice<") for n in nodes.values()
+    )
 if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
     processes = {
         node["name"].split("<")[0]

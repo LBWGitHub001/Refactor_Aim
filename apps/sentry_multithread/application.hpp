@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "devices/camera/camera_device.hpp"
+#include "devices/navigation/navigation_device.hpp"
+#include "devices/usb_camera/usb_camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/params/parameters.hpp"
 #include "modules/sentry/sentry.h"
@@ -23,7 +25,13 @@ struct Application : tact::Application<>
   modules::UartRxDevice<Application> uart_rx{*this};
   modules::UartTxModule<Application> uart_tx{*this, uart_rx};
   modules::ArmorDetector<Application> detector{*this};
-  modules::perception::SentryModule<Application> sentry{*this};
+  modules::UsbCameraDevice<Application> usbcam1{*this, "video0"};
+  modules::UsbCameraDevice<Application> usbcam2{*this, "video2"};
+  modules::UsbCameraDevice<Application> usbcam3{*this, "video4"};
+  modules::UsbCameraDevice<Application> usbcam4{*this, "video6"};
+  modules::NavigationDevice<Application> navigation{*this};
+  modules::perception::SentryModule<Application> sentry{*this,   usbcam1, usbcam2,
+                                                        usbcam3, usbcam4, navigation};
 
   /// @param path 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string path = "configs/sentry_src.yaml")
