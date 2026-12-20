@@ -8,6 +8,10 @@ target_link_libraries(standard_pipeline_test PRIVATE mpc_debug_app)
 target_compile_definitions(standard_pipeline_test PRIVATE AUTO_AIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME standard_pipeline COMMAND standard_pipeline_test)
 
+add_executable(param_table_test pipeline/param_table_test.cpp)
+target_link_libraries(param_table_test PRIVATE auto_aim::modules)
+add_test(NAME param_table COMMAND param_table_test)
+
 if(TARGET frame_support)
   add_executable(frame_pipeline_test pipeline/frame_pipeline_test.cpp)
   target_link_libraries(frame_pipeline_test PRIVATE frame_support)
