@@ -1,12 +1,12 @@
 #ifndef MODULES_AUTO_AIM_GIMBAL_MPC_HPP
 #define MODULES_AUTO_AIM_GIMBAL_MPC_HPP
 
-#include "Driver/serial_bus/protocol.hpp"
-#include "modules/frame_pipeline.hpp"
-#include "methods/tracker/tracker.hpp"
-#include "methods/planner/planner.hpp"
-#include "tools/math_tools.hpp"
 #include <omniscope/omniscope.hpp>
+
+#include "Driver/serial_bus/protocol.hpp"
+#include "methods/tracker/tracker.hpp"
+#include "modules/frame_pipeline.hpp"
+#include "modules/topics.hpp"
 
 namespace modules::gimbal_mpc
 {
@@ -23,8 +23,7 @@ struct TrackingPolicy
     return tracker.track(armors, t);
   }
 
-  static void append_debug(
-    const SerialSamples &, const TrackingSample & sample, nlohmann::json & data)
+  static void append_debug(const SerialSamples &, const TrackFrame & sample, nlohmann::json & data)
   {
     const auto & target = sample.target;
     const auto & armors = sample.armors;

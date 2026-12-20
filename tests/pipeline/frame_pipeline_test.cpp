@@ -1,8 +1,9 @@
+#include "modules/frame_pipeline.hpp"
+
 #include <chrono>
 #include <iostream>
 
 #include "apps/auto_aim_debug_mpc/application.hpp"
-#include "modules/frame_pipeline.hpp"
 
 namespace
 {
@@ -58,8 +59,8 @@ int main()
   yaml["ekf"]["m_ax"] = 12.5;
   auto_aim_debug_mpc::Application pipeline(YAML::Dump(yaml));
   pipeline.init();
-  const auto & tracking = pipeline.tracking.process;
-  const auto & planning = pipeline.planning.process;
+  const auto & tracking = pipeline.tracker.process;
+  const auto & planning = pipeline.planner.plan;
   if (
     !tracking.solver || !tracking.tracker || !planning.planner ||
     planning.planner->fire_thresh() != 0.03125 || !tracking.params.value().ekf.enable_ego_acc ||

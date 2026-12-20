@@ -5,14 +5,15 @@
 #include <memory>
 #include <optional>
 
-#ifdef AUTO_AIM_WITH_ALGO
 #include "methods/planner/planner.hpp"
-#endif
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
+
+#include "methods/tracker/kalman_markers.hpp"
 #endif
 #include "Driver/serial_bus/protocol.hpp"
+#include "modules/frame_pipeline.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
@@ -20,10 +21,9 @@
 namespace modules
 {
 
-template <typename App>
+template <typename App, typename Policy>
 struct PlannerModule;
 
-#ifdef AUTO_AIM_WITH_ALGO
 /// 源程序用 hypot(yaw0-gs.yaw, pitch0+gs.pitch) 和 fire_thresh 比，不用 Plan::fire。
 ///
 /// @param plan `Planner::plan` 的输出，用其中的 yaw0/pitch0
@@ -37,7 +37,6 @@ inline bool command_fire(
   const double pitch_err = plan.pitch0 + static_cast<double>(gs.pitch);
   return std::hypot(yaw_err, pitch_err) < fire_thresh;
 }
-#endif
 
 /// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送。
 struct PlanTick
@@ -47,81 +46,99 @@ struct PlanTick
 };
 
 /// 规划过程。挂在 PlannerModule 上。不写串口，命令交给父模块的 OutPort。
-template <typename App>
-struct PlanProcess : tact::Process<PlannerModule<App>>
+template <typename App, typename Policy>
+struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
 {
-  using Base = tact::Process<PlannerModule<App>>;
+  using Base = tact::Process<PlannerModule<App, Policy>>;
   using typename Base::GlobalAccess;
   using ParamsBus = tact::GlobalBus<auto_aim::PlannerParams, PlannerParamsTopic>;
-  using StateBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
 
-  ParamsBus::ReadOnly params_;
-  StateBus::ReadOnly gimbal_state_;
+  SerialSamples samples;
+  ParamsBus::ReadOnly params;
+  std::unique_ptr<auto_aim::Planner> planner;
+  std::chrono::steady_clock::time_point t0{};
+  uint16_t last_bullet_count = 0;
 
   /// @param parent 父规划 Module
-  explicit PlanProcess(PlannerModule<App> & parent) : Base(parent) {}
+  explicit PlanProcess(PlannerModule<App, Policy> & parent) : Base(parent) {}
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(params_);
-    CREATE_GLOBAL_BUS(gimbal_state_);
-#ifdef AUTO_AIM_WITH_ALGO
-    planner_ = std::make_unique<auto_aim::Planner>(params_.value());
-#endif
+    CREATE_GLOBAL_BUS(samples.gimbal);
+    if constexpr (Policy::kChassis) {
+      CREATE_GLOBAL_BUS(samples.chassis);
+    }
+    CREATE_GLOBAL_BUS(params);
+    planner = std::make_unique<auto_aim::Planner>(params.value());
+    t0 = std::chrono::steady_clock::now();
   }
 
   /// 读最新云台状态，规划一拍。空目标或 `!control` 不带命令。
   ///
-  /// @param target 跟踪槽里的目标，可为空
+  /// @param sample 跟踪槽里的目标和本帧装甲板，可为空
   /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
-  PlanTick apply(const std::optional<auto_aim::TrackState> & target)
+  PlanTick apply(const TrackFrame & sample)
   {
     PlanTick tick;
-#ifdef AUTO_AIM_WITH_ALGO
-    if (planner_ == nullptr) {
+    const auto * current = samples.gimbal.latest();
+    if (!current) {
       return tick;
     }
-    const io::GimbalState * gs = gimbal_state_.latest();
-    io::GimbalState state{};
-    if (gs != nullptr) {
-      state = *gs;
-    }
-    const auto_aim::Plan plan = planner_->plan(target, static_cast<double>(state.bullet_speed));
-    tick.debug.xyza = planner_->debug_xyza;
+    const auto gs = *current;
+    const auto plan = planner->plan(sample.target, gs.bullet_speed);
+    tick.debug.xyza = planner->debug_xyza;
     tick.debug.valid = plan.control;
-    if (!plan.control) {
-      return tick;
+    const bool fire = command_fire(plan, gs, planner->fire_thresh());
+    if (plan.control) {
+      io::GimbalCommand cmd;
+      cmd.control = plan.control;
+      cmd.fire = fire;
+      cmd.yaw = plan.yaw;
+      cmd.yaw_vel = plan.yaw_vel;
+      cmd.yaw_acc = plan.yaw_acc;
+      cmd.pitch = plan.pitch;
+      cmd.pitch_vel = plan.pitch_vel;
+      cmd.pitch_acc = plan.pitch_acc;
+      tick.command = cmd;
     }
-    const bool fire = command_fire(plan, state, planner_->fire_thresh());
-    io::GimbalCommand cmd;
-    cmd.control = plan.control;
-    cmd.fire = fire;
-    cmd.yaw = plan.yaw;
-    cmd.yaw_vel = plan.yaw_vel;
-    cmd.yaw_acc = plan.yaw_acc;
-    cmd.pitch = plan.pitch;
-    cmd.pitch_vel = plan.pitch_vel;
-    cmd.pitch_acc = plan.pitch_acc;
-    tick.command = cmd;
 #ifdef AUTO_AIM_WITH_OMNISCOPE
     nlohmann::json data;
+    data["t"] = tools::delta_time(std::chrono::steady_clock::now(), t0);
+    data["gimbal_yaw"] = gs.yaw;
+    data["gimbal_yaw_vel"] = gs.yaw_vel;
+    data["gimbal_pitch"] = gs.pitch;
+    data["gimbal_pitch_vel"] = gs.pitch_vel;
     data["plan_yaw"] = plan.yaw;
+    data["plan_yaw_vel"] = plan.yaw_vel;
+    data["plan_yaw_acc"] = plan.yaw_acc;
     data["plan_pitch"] = plan.pitch;
-    data["plan_yaw0"] = plan.yaw0;
+    data["plan_pitch_vel"] = plan.pitch_vel;
+    data["plan_pitch_acc"] = plan.pitch_acc;
     data["plan_pitch0"] = plan.pitch0;
+    data["plan_yaw0"] = plan.yaw0;
     data["fire"] = fire ? 1 : 0;
+    const bool fired = gs.bullet_count > last_bullet_count;
+    last_bullet_count = gs.bullet_count;
+    data["fired"] = fired ? 1 : 0;
+    if (sample.target.has_value()) {
+      data["target_x"] = sample.target->ekf_x()[0];
+      data["target_vx"] = sample.target->ekf_x()[1];
+      data["target_y"] = sample.target->ekf_x()[3];
+      data["target_vy"] = sample.target->ekf_x()[4];
+      data["target_z"] = sample.target->ekf_x()[6];
+      data["target_vz"] = sample.target->ekf_x()[7];
+      data["target_yaw"] = sample.target->ekf_x()[9];
+      data["target_yaw_vel"] = sample.target->ekf_x()[10];
+      data["w"] = sample.target->ekf_x()[10];
+      omniscope::plot_markers(tools::viz::kalman_markers(*sample.target));
+    } else {
+      data["w"] = 0.0;
+    }
+    Policy::append_debug(samples, sample, data);
     omniscope::plot(data);
-#endif
-#else
-    (void)target;
 #endif
     return tick;
   }
-
-private:
-#ifdef AUTO_AIM_WITH_ALGO
-  std::unique_ptr<auto_aim::Planner> planner_;
-#endif
 };
 
 }  // namespace modules

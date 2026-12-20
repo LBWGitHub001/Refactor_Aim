@@ -45,8 +45,9 @@ bool check_uart(int fd)
   mpc_debug::Application app(YAML::Dump(params));
   app.init();
   if (!publish(fd, 0x14, io::GimbalToVision{1, 0, 0, 90})) return false;
-  if (!wait_until([&] { return app.tracker.gimbal_state_.latest() != nullptr; })) return false;
-  const auto pose = *app.planner.plan.gimbal_state_.latest();
+  if (!wait_until([&] { return app.tracker.process.samples.gimbal.latest() != nullptr; }))
+    return false;
+  const auto pose = *app.planner.plan.samples.gimbal.latest();
   if (
     std::abs(pose.yaw - M_PI / 2) > 1e-5 || pose.mode != io::GimbalMode::AUTO_AIM ||
     app.uart.chassis_bus->latest() || app.uart.reference_bus->latest())

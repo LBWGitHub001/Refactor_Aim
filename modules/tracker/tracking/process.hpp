@@ -1,32 +1,35 @@
 #pragma once
 
+#include <memory>
 #include <optional>
-#include <omniscope/omniscope.hpp>
-#include "methods/tracker/kalman_markers.hpp"
-#include "tools/math_tools.hpp"
 
-#include "methods/planner/planner.hpp"
 #include "methods/tracker/tracker.hpp"
-#include "modules/frame_pipeline.hpp"
 #include "modules/detector/frame.hpp"
+#include "modules/frame_pipeline.hpp"
+#include "modules/topics.hpp"
 #include "tools/img_tools.hpp"
-
-#include "modules/mpc_sample.hpp"
 
 namespace modules
 {
+
+template <typename App, typename Policy>
+struct TrackerModule;
+
 /// 跟踪器引用求解器，两者由同一过程持有并按相反顺序释放。
-template <typename Parent, typename Policy>
-struct TrackingProcess : tact::Process<Parent>
+template <typename App, typename Policy>
+struct TrackingProcess : tact::Process<TrackerModule<App, Policy>>
 {
-  using tact::Process<Parent>::Process;
+  using Base = tact::Process<TrackerModule<App, Policy>>;
+  using typename Base::GlobalAccess;
+
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
-
-  using typename tact::Process<Parent>::GlobalAccess;
   SerialSamples samples;
-
   tact::GlobalBus<auto_aim::TrackParams, TrackParamsTopic>::ReadOnly params;
+
+  /// @param parent 父跟踪 Module
+  explicit TrackingProcess(TrackerModule<App, Policy> & parent) : Base(parent) {}
+
   void init() override
   {
     CREATE_GLOBAL_BUS(samples.gimbal);
@@ -39,20 +42,24 @@ struct TrackingProcess : tact::Process<Parent>
     tracker = std::make_unique<auto_aim::Tracker>(params.value(), *solver);
   }
 
-  TrackingSample apply(const ArmorFrame & frame)
+  /// 用图像时刻的云台姿态解算并跟踪。没有姿态时只回传本帧装甲板。
+  TrackFrame apply(const ArmorFrame & frame)
   {
-    TrackingSample sample;
-    sample.armors = frame.armors;
+    TrackFrame out;
+    out.armors = frame.armors;
     const auto pose = samples.at(frame.image.timestamp);
-    if (!pose) return sample;
-    solver->set_R_gimbal2world(pose->q);
-    auto targets = Policy::track(samples, *tracker, sample.armors, frame.image.timestamp);
-    if (!targets.empty()) {
-      sample.target = targets.front();
+    if (!pose) {
+      return out;
     }
-    return sample;
+    solver->set_R_gimbal2world(pose->q);
+    auto targets = Policy::track(samples, *tracker, out.armors, frame.image.timestamp);
+    if (!targets.empty()) {
+      out.target = targets.front();
+    }
+    return out;
   }
 
+  /// 把当前目标和规划瞄准点画回原图。
   void draw(cv::Mat img, const auto_aim::TrackState & target, const Eigen::Vector4d * projection)
   {
     for (const auto & xyza : target.armor_xyza_list()) {
@@ -67,4 +74,5 @@ struct TrackingProcess : tact::Process<Parent>
     }
   }
 };
+
 }  // namespace modules

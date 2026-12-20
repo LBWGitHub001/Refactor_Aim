@@ -32,6 +32,7 @@ if(AUTO_AIM_WITH_ALGO)
   target_link_libraries(tracking_core PUBLIC aim_math vision_detector tools)
   add_library(auto_aim_algo STATIC
     ../methods/tracker/solver/solver.cpp
+    ../methods/tracker/tracker.cpp
     ../methods/planner/planner.cpp
     ../methods/planner/trajectory.cpp
   )
@@ -100,7 +101,7 @@ endif()
 if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   find_package(Ceres REQUIRED)
   add_library(armor_runtime OBJECT
-    ../methods/planner/aimer.cpp ../methods/tracker/tracker.cpp ../methods/target/voter.cpp
+    ../methods/planner/aimer.cpp ../methods/target/voter.cpp
     ../methods/shooter/shooter.cpp ../methods/shooter/commandgener.cpp ../methods/detector/mt_detector.cpp)
   target_link_libraries(armor_runtime PUBLIC auto_aim_algo board_io)
 

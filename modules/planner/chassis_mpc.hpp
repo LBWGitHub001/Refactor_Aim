@@ -1,11 +1,11 @@
 #ifndef MODULES_AUTO_AIM_CHASSIS_MPC_HPP
 #define MODULES_AUTO_AIM_CHASSIS_MPC_HPP
 
-#include "modules/frame_pipeline.hpp"
-#include "methods/tracker/tracker.hpp"
-#include "methods/planner/planner.hpp"
-#include "tools/math_tools.hpp"
 #include <omniscope/omniscope.hpp>
+
+#include "methods/tracker/tracker.hpp"
+#include "modules/frame_pipeline.hpp"
+#include "modules/topics.hpp"
 
 namespace modules::chassis_mpc
 {
@@ -45,8 +45,7 @@ struct TrackingPolicy
     return targets;
   }
 
-  static void append_debug(
-    const SerialSamples & samples, const TrackingSample &, nlohmann::json & data)
+  static void append_debug(const SerialSamples & samples, const TrackFrame &, nlohmann::json & data)
   {
     const auto * current = samples.chassis.latest();
     if (!current) return;

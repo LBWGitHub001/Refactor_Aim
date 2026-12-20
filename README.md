@@ -13,11 +13,11 @@ Application
   UartModule             Module；serialPro 自持线程收，框架线程发
   ArmorDetector         InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
   TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
-  TrackerModule          InputTrigger，同线程调 PnP / Kalman
+  TrackerModule          InputTrigger，同线程调 TrackingProcess
   PlannerModule          Timer 10ms，同线程调 PlanProcess
 ```
 
-- 检测 / 选板 / PnP / Kalman / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
+- 检测 / 选板 / 跟踪 / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
 - 相机是 **Device**。运行目标由设备在 `init()` 中启动采集线程，框架只调度 Module。
 - UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<PlanToUart>`。
 - 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
@@ -31,7 +31,7 @@ Application
 
 应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
 
-两套 MPC 装配使用同一个 `MpcTracking` 和 `MpcPlanning`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
+`mpc_debug`、`auto_aim_debug_mpc` 和 `waggle` 共用 `TrackerModule` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
 
 ## 应用退出
 

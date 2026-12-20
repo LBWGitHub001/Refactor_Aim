@@ -1,13 +1,12 @@
+#include <Eigen/Geometry>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <string>
 
-#include <Eigen/Geometry>
-
 #include "apps/mpc_debug/application.hpp"
-#include "modules/planner/plan/process.hpp"
 #include "methods/tracker/track_state.hpp"
+#include "modules/planner/plan/process.hpp"
 
 namespace
 {
@@ -105,8 +104,8 @@ struct IndependentAssembly : tact::Application<>
   modules::UartModule<IndependentAssembly> transport{*this};
   modules::ArmorDetector<IndependentAssembly> inference{*this};
   modules::TargetModule<IndependentAssembly> selector{*this};
-  modules::TrackerModule<IndependentAssembly> tracking{*this};
-  modules::PlannerModule<IndependentAssembly> planning{*this};
+  modules::TrackerModule<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> tracking{*this};
+  modules::PlannerModule<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> planning{*this};
 };
 
 }  // namespace
@@ -121,10 +120,13 @@ int main()
     const auto now = std::chrono::steady_clock::now();
     const auto stamp = modules::to_ts(now);
     first.transport.inject_state(make_gs(0.1f, 0.2f, Eigen::Quaterniond::Identity()), now);
-    expect(first.tracking.gimbal_state_.at(stamp).has_value(), "tracker reads injected state");
-    expect(first.planning.plan.gimbal_state_.at(stamp).has_value(), "planner reads injected state");
-    expect(!second.tracking.gimbal_state_.at(stamp).has_value(), "tracker state is isolated");
-    expect(!second.planning.plan.gimbal_state_.at(stamp).has_value(), "planner state is isolated");
+    expect(
+      first.tracking.process.samples.gimbal.at(stamp).has_value(), "tracker reads injected state");
+    expect(
+      first.planning.plan.samples.gimbal.at(stamp).has_value(), "planner reads injected state");
+    expect(
+      !second.tracking.process.samples.gimbal.at(stamp).has_value(), "tracker state is isolated");
+    expect(!second.planning.plan.samples.gimbal.at(stamp).has_value(), "planner state is isolated");
   }
 #ifdef AUTO_AIM_WITH_ALGO
   {
@@ -208,7 +210,8 @@ int main()
     app.spin_once();
     expect(app.tracker.last_q_time == t_mid, "q(t) uses image timestamp");
     if (mid.has_value() && mid->get() != nullptr) {
-      expect(app.tracker.last_q.angularDistance(mid->get()->q) < 1e-6, "tracker uses interpolated q");
+      expect(
+        app.tracker.last_q.angularDistance(mid->get()->q) < 1e-6, "tracker uses interpolated q");
     }
     expect(app.uart.sent_log().empty(), "empty target does not send");
   }

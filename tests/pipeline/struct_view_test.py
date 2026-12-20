@@ -35,7 +35,7 @@ assert [
     for n in detector["children"]
     if n["layer"] == "Process"
 ] == [kind + "YOLOProcess", kind + "PostProcess"]
-if app in {"auto_aim_debug_mpc", "waggle"}:
+if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
     processes = {
         node["name"].split("<")[0]
         for node in nodes.values()
@@ -46,7 +46,7 @@ if app in {"auto_aim_debug_mpc", "waggle"}:
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
         "modules::TrackingProcess",
-        "modules::MpcPlanProcess",
+        "modules::PlanProcess",
         "modules::SendProcess",
     }, processes
 
@@ -100,16 +100,11 @@ else:
         expected.append("modules::TargetToTrack")
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
         target = siblings["modules::TargetModule"]
-        tracker = siblings[
-            "modules::TrackerModule" if app == "mpc_debug" else "modules::MpcTracking"
-        ]
+        tracker = siblings["modules::TrackerModule"]
         selectors = [
             n for n in nodes.values() if n["name"].startswith("modules::SelectProcess<")
         ]
         assert len(selectors) == 1 and selectors[0] in target["children"]
         assert selectors[0] not in list(descendants(tracker))
-    if app == "mpc_debug":
         expected.extend(["modules::TrackToPlan", "modules::PlanToDraw"])
-    elif app in ("waggle", "auto_aim_debug_mpc"):
-        expected.extend(["modules::TrackingOutput", "modules::ProjectionOutput"])
 assert sorted(topics) == sorted(expected), topics
