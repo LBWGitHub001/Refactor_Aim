@@ -2,7 +2,6 @@
 #define MODULES_TACT_HPP
 
 /// 本线用到的 TacT 头。不带 Server / DataFanout / DataSelector。
-/// `Parameter` 必须先见到 `timer.hpp`。
 #include "tact/core/check/check_application.hpp"
 #include "tact/core/data/timestamp.hpp"
 #include "tact/core/data/topic.hpp"

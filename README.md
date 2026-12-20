@@ -74,7 +74,7 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `Parameters`（包装 TacT `Parameter`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并写入 `ParamTopic`。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。端口 Topic 用 `tact::Topic<"Name">`。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `Parameters`（包装 TacT `Parameter`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并写入 `ParamTopic`。运行期不监视、不重载文件；`Parameters::run` 消费 OmniScope `poll_json`（`{"param":"...","value":...}`）并调用 `Parameter::set`，且不能增删键。端口 Topic 用 `tact::Topic<"Name">`。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |
