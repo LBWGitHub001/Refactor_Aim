@@ -1,8 +1,6 @@
 #ifndef AUTO_AIM__TRACKER_HPP
 #define AUTO_AIM__TRACKER_HPP
 
-#include "methods/params/track_params.hpp"
-
 #include <Eigen/Dense>
 #include <chrono>
 #include <list>
@@ -10,9 +8,10 @@
 
 #include "Driver/serial_bus/protocol.hpp"
 #include "methods/armor.hpp"
+#include "methods/omniperception/detection.hpp"
+#include "methods/params/track_params.hpp"
 #include "methods/tracker/solver/solver.hpp"
 #include "methods/tracker/track_state.hpp"
-#include "methods/omniperception/detection.hpp"
 
 namespace auto_aim
 {
@@ -20,6 +19,11 @@ class Tracker
 {
 public:
   Tracker(const TrackParams & params, Solver & solver);
+
+  /// 写回丢失计数和 EKF 噪声。正在跟踪的目标只更新前哨站定锚门限。
+  ///
+  /// @param params 按名组装后的跟踪参数
+  void apply_params(const TrackParams & params);
 
   std::string state() const;
 
@@ -77,7 +81,8 @@ private:
   bool set_target(std::list<Armor> & armors, std::chrono::steady_clock::time_point t);
 
   bool update_target(
-    std::list<Armor> & armors, std::optional<io::ChassisState> cs, std::chrono::steady_clock::time_point t);
+    std::list<Armor> & armors, std::optional<io::ChassisState> cs,
+    std::chrono::steady_clock::time_point t);
 };
 
 }  // namespace auto_aim

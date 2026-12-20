@@ -26,8 +26,12 @@ const std::vector<cv::Point3f> SMALL_ARMOR_POINTS{
 
 Solver::Solver(const TrackParams & params) : R_gimbal2world_(Eigen::Matrix3d::Identity())
 {
-  R_gimbal2imubody_ =
-    Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(params.R_gimbal2imubody.data());
+  apply_params(params);
+}
+
+void Solver::apply_params(const Calibration & params)
+{
+  R_gimbal2imubody_ = Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(params.R_gimbal2imubody.data());
   R_camera2gimbal_ = Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(params.R_camera2gimbal.data());
   t_camera2gimbal_ = Eigen::Matrix<double, 3, 1>(params.t_camera2gimbal.data());
 
@@ -116,9 +120,8 @@ bool Solver::select_pnp_solution(
   }
 
   // 2. 重投影误差差异显著时直接取小者（差异小于 0.5 px 视为无法区分）
-  std::sort(valid.begin(), valid.end(), [](const Cand & a, const Cand & b) {
-    return a.reproj < b.reproj;
-  });
+  std::sort(
+    valid.begin(), valid.end(), [](const Cand & a, const Cand & b) { return a.reproj < b.reproj; });
   if (valid[0].reproj + 0.5 < valid[1].reproj) {
     std::swap(rvecs[0], rvecs[valid[0].idx]);
     std::swap(tvecs[0], tvecs[valid[0].idx]);
@@ -168,8 +171,7 @@ void Solver::solve(Armor & armor) const
 
   {
     std::vector<cv::Point2f> projected;
-    cv::projectPoints(
-      object_points, rvec, tvec, camera_matrix_, distort_coeffs_, projected);
+    cv::projectPoints(object_points, rvec, tvec, camera_matrix_, distort_coeffs_, projected);
     double sum = 0.0;
     double worst = 0.0;
     for (std::size_t i = 0; i < projected.size(); ++i) {
@@ -341,12 +343,12 @@ void Solver::optimize_pose_ba(
     q[i] = Eigen::Vector3d(cp * ox + sp * oz, oy, -sp * ox + cp * oz);
   }
 
-  const Eigen::Matrix3d R_world2camera =
-    R_camera2gimbal_.transpose() * R_gimbal2world_.transpose();
+  const Eigen::Matrix3d R_world2camera = R_camera2gimbal_.transpose() * R_gimbal2world_.transpose();
 
   // 4-DOF 残差与解析雅可比求值（Huber δ = 3.0 px，避免 4 点对 4 变量时过小阈值触发退化）
-  auto eval = [&](const Eigen::Vector3d & t, double yaw, double & cost, Eigen::Matrix4d * H_out,
-                  Eigen::Vector4d * g_out) -> bool {
+  auto eval = [&](
+                const Eigen::Vector3d & t, double yaw, double & cost, Eigen::Matrix4d * H_out,
+                Eigen::Vector4d * g_out) -> bool {
     constexpr double kHuberDelta = 3.0;
     constexpr double kMinDepth = 1e-3;
 
@@ -395,8 +397,9 @@ void Solver::optimize_pose_ba(
   };
 
   // 单起点 Levenberg-Marquardt（Marquardt 对角缩放阻尼，平衡平移与角度尺度差）
-  auto run_lm = [&](Eigen::Vector3d t, double yaw, Eigen::Vector3d & t_out, double & yaw_out,
-                    double & cost_out) -> bool {
+  auto run_lm = [&](
+                  Eigen::Vector3d t, double yaw, Eigen::Vector3d & t_out, double & yaw_out,
+                  double & cost_out) -> bool {
     constexpr int kMaxIter = 20;
     double lambda = 1e-2;
     double cost = 0.0;
@@ -552,8 +555,7 @@ void Solver::optimize_pose_ba(
   const cv::Vec3d tvec_opt(best_t.x(), best_t.y(), best_t.z());
 
   std::vector<cv::Point2f> projected;
-  cv::projectPoints(
-    object_points, rvec_opt, tvec_opt, camera_matrix_, distort_coeffs_, projected);
+  cv::projectPoints(object_points, rvec_opt, tvec_opt, camera_matrix_, distort_coeffs_, projected);
   double sum = 0.0;
   double worst = 0.0;
   for (std::size_t i = 0; i < projected.size(); ++i) {

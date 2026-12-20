@@ -1,8 +1,6 @@
 #ifndef AUTO_BUFF__SOLVER_HPP
 #define AUTO_BUFF__SOLVER_HPP
 
-#include "methods/params/track_params.hpp"
-
 #include <yaml-cpp/yaml.h>
 
 #include <Eigen/Dense>  // 必须在opencv2/core/eigen.hpp上面
@@ -10,6 +8,7 @@
 #include <optional>
 
 #include "methods/detector/buff/buff_type.hpp"
+#include "methods/params/track_params.hpp"
 #include "tools/math_tools.hpp"
 namespace auto_buff
 {
@@ -20,6 +19,11 @@ class Solver
 {
 public:
   explicit Solver(const auto_aim::Calibration & params);
+
+  /// 写回标定矩阵。不改当前云台姿态。
+  ///
+  /// @param params 内参、畸变与外参
+  void apply_params(const auto_aim::Calibration & params);
 
   Eigen::Matrix3d R_gimbal2world() const;
 

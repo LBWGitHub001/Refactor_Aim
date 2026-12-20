@@ -3,11 +3,17 @@
 #include <yaml-cpp/yaml.h>
 
 #include <omniscope/omniscope.hpp>
+
 #include "tools/math_tools.hpp"
 
 namespace auto_aim
 {
 Shooter::Shooter(const modules::AimParams & params) : last_command_{false, false, 0, 0}
+{
+  apply_params(params);
+}
+
+void Shooter::apply_params(const modules::AimParams & params)
 {
   first_tolerance_ = params.first_tolerance;
   second_tolerance_ = params.second_tolerance;

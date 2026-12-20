@@ -1,11 +1,11 @@
 #include "methods/tracker/tracker.hpp"
-#include "methods/target/target.hpp"
 
 #include <yaml-cpp/yaml.h>
 
 #include <omniscope/omniscope.hpp>
 #include <tuple>
 
+#include "methods/target/target.hpp"
 #include "tools/math_tools.hpp"
 
 namespace auto_aim
@@ -33,10 +33,30 @@ Tracker::Tracker(const TrackParams & params, Solver & solver)
   normal_cfg_ = robot(params.normal);
 }
 
+void Tracker::apply_params(const TrackParams & params)
+{
+  min_detect_count_ = params.min_detect_count;
+  max_temp_lost_count_ = params.max_temp_lost_count;
+  outpost_max_temp_lost_count_ = params.outpost_max_temp_lost_count;
+  normal_temp_lost_count_ = max_temp_lost_count_;
+  ekf_params_ = params.ekf;
+  const auto robot = [](const RobotParams & cfg) -> RobotConfig {
+    return {
+      cfg.radius, cfg.armor_num, Eigen::Map<const Eigen::VectorXd>(cfg.p0.data(), cfg.p0.size())};
+  };
+  outpost_cfg_ = robot(params.outpost);
+  base_cfg_ = robot(params.base);
+  normal_cfg_ = robot(params.normal);
+  target_.set_outpost_anchor_params(
+    ekf_params_.outpost_anchor_enabled, ekf_params_.outpost_anchor_min_count,
+    ekf_params_.outpost_anchor_sigma_gate);
+}
+
 std::string Tracker::state() const { return state_; }
 
 std::list<TrackState> Tracker::track(
-  std::list<Armor> & armors, std::chrono::steady_clock::time_point t, std::optional<io::ChassisState> cs )
+  std::list<Armor> & armors, std::chrono::steady_clock::time_point t,
+  std::optional<io::ChassisState> cs)
 {
   ego_acc_.reset();
   auto dt = tools::delta_time(t, last_timestamp_);
@@ -51,7 +71,7 @@ std::list<TrackState> Tracker::track(
   if (state_ == "lost") {
     found = set_target(armors, t);
   } else {
-    found = update_target(armors, cs,t);
+    found = update_target(armors, cs, t);
   }
 
   state_machine(found);
@@ -245,7 +265,9 @@ std::optional<Eigen::Vector2d> Tracker::world_acc(
   return world.head<2>();
 }
 
-bool Tracker::update_target(std::list<Armor> & armors, std::optional<io::ChassisState> cs,std::chrono::steady_clock::time_point t)
+bool Tracker::update_target(
+  std::list<Armor> & armors, std::optional<io::ChassisState> cs,
+  std::chrono::steady_clock::time_point t)
 {
   if (cs && ekf_params_.enable_ego_acc) ego_acc_ = world_acc(*cs, solver_.R_gimbal2world());
   target_.predict(t, ego_acc_);

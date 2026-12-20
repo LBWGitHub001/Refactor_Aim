@@ -29,8 +29,8 @@ struct Plan
   float pitch;
   float pitch_vel;
   float pitch_acc;
-  double yaw0;        // 新增：MPC 解算前的理想瞄准 yaw
-  double pitch0;      // 新增：MPC 解算前的理想发射 pitch
+  double yaw0;    // 新增：MPC 解算前的理想瞄准 yaw
+  double pitch0;  // 新增：MPC 解算前的理想发射 pitch
 };
 
 class Planner
@@ -38,6 +38,11 @@ class Planner
 public:
   Eigen::Vector4d debug_xyza;
   explicit Planner(const PlannerParams & params);
+
+  /// 把新的标量写回已有求解器。Q/R/加速度约束在构造时已经装进 TinyMPC，这里不重建。
+  ///
+  /// @param params 按名组装后的规划参数
+  void apply_params(const PlannerParams & params);
 
   Plan plan(TrackState target, double bullet_speed);
   Plan plan(std::optional<TrackState> target, double bullet_speed);

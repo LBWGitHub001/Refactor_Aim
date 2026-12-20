@@ -28,6 +28,12 @@ void Solver::compute_rotated_points(std::vector<std::vector<cv::Point3f>> & obje
 
 Solver::Solver(const auto_aim::Calibration & params) : R_gimbal2world_(Eigen::Matrix3d::Identity())
 {
+  apply_params(params);
+  // compute_rotated_points(OBJECT_POINTS);
+}
+
+void Solver::apply_params(const auto_aim::Calibration & params)
+{
   R_gimbal2imubody_ = Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(params.R_gimbal2imubody.data());
   R_camera2gimbal_ = Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(params.R_camera2gimbal.data());
   t_camera2gimbal_ = Eigen::Matrix<double, 3, 1>(params.t_camera2gimbal.data());
@@ -36,8 +42,6 @@ Solver::Solver(const auto_aim::Calibration & params) : R_gimbal2world_(Eigen::Ma
   Eigen::Matrix<double, 1, 5> distort_coeffs(params.distort_coeffs.data());
   cv::eigen2cv(camera_matrix, camera_matrix_);
   cv::eigen2cv(distort_coeffs, distort_coeffs_);
-
-  // compute_rotated_points(OBJECT_POINTS);
 }
 
 Eigen::Matrix3d Solver::R_gimbal2world() const { return R_gimbal2world_; }

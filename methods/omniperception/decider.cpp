@@ -3,9 +3,9 @@
 #include <yaml-cpp/yaml.h>
 
 #include <filesystem>
+#include <omniscope/omniscope.hpp>
 #include <opencv2/opencv.hpp>
 
-#include <omniscope/omniscope.hpp>
 #include "tools/math_tools.hpp"
 #include "tools/yaml.hpp"
 
@@ -13,6 +13,11 @@ namespace omniperception
 {
 Decider::Decider(const modules::SentryParams & params, const auto_aim::DetectParams & detect)
 : detector_(detect), count_(0)
+{
+  apply_params(params);
+}
+
+void Decider::apply_params(const modules::SentryParams & params)
 {
   img_width_ = params.camera.image_width;
   img_height_ = params.camera.image_height;

@@ -6,14 +6,14 @@
 #include <list>
 #include <unordered_map>
 
-#include "methods/omniperception/detection.hpp"
-#include "methods/params/sentry_params.hpp"
-#include "Driver/hikCamera/camera.hpp"
 #include "Driver/command.hpp"
+#include "Driver/hikCamera/camera.hpp"
 #include "Driver/usbcamera/usbcamera.hpp"
 #include "methods/armor.hpp"
-#include "methods/tracker/track_state.hpp"
 #include "methods/detector/yolo.hpp"
+#include "methods/omniperception/detection.hpp"
+#include "methods/params/sentry_params.hpp"
+#include "methods/tracker/track_state.hpp"
 
 namespace omniperception
 {
@@ -21,6 +21,11 @@ class Decider
 {
 public:
   Decider(const modules::SentryParams & params, const auto_aim::DetectParams & detect);
+
+  /// 写回视场角、模式和敌方颜色。检测模型不重建。
+  ///
+  /// @param params 按名组装后的哨兵参数
+  void apply_params(const modules::SentryParams & params);
 
   io::Command decide(
     auto_aim::YOLO & yolo, const Eigen::Vector3d & gimbal_pos, io::USBCamera & usbcam1,

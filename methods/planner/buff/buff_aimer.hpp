@@ -1,8 +1,6 @@
 #ifndef AUTO_BUFF__AIMER_HPP
 #define AUTO_BUFF__AIMER_HPP
 
-#include "methods/params/buff_params.hpp"
-
 #include <yaml-cpp/yaml.h>
 
 #include <Eigen/Dense>
@@ -10,11 +8,12 @@
 #include <cmath>
 #include <vector>
 
-#include "methods/planner/planner.hpp"
-#include "methods/tracker/buff/buff_target.hpp"
-#include "methods/detector/buff/buff_type.hpp"
 #include "Driver/command.hpp"
 #include "Driver/serial_bus/protocol.hpp"
+#include "methods/detector/buff/buff_type.hpp"
+#include "methods/params/buff_params.hpp"
+#include "methods/planner/planner.hpp"
+#include "methods/tracker/buff/buff_target.hpp"
 
 namespace auto_buff
 {
@@ -22,6 +21,11 @@ class Aimer
 {
 public:
   Aimer(const modules::BuffParams & params);
+
+  /// 写回偏置、开火间隔和预测时间。
+  ///
+  /// @param params 按名组装后的能量机关瞄准参数
+  void apply_params(const modules::BuffParams & params);
 
   io::Command aim(
     Target & target, std::chrono::steady_clock::time_point & timestamp, double bullet_speed,

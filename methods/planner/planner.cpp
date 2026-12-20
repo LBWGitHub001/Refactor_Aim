@@ -1,13 +1,12 @@
 #include "methods/planner/planner.hpp"
 
 #include <chrono>
+#include <omniscope/omniscope.hpp>
 #include <stdexcept>
 #include <vector>
 
-#include <omniscope/omniscope.hpp>
-
-#include "tools/math_tools.hpp"
 #include "methods/planner/trajectory.hpp"
+#include "tools/math_tools.hpp"
 
 using namespace std::chrono_literals;
 
@@ -23,6 +22,16 @@ Planner::Planner(const PlannerParams & params)
 {
   setup_yaw_solver(params);
   setup_pitch_solver(params);
+}
+
+void Planner::apply_params(const PlannerParams & params)
+{
+  yaw_offset_ = params.yaw_offset;
+  pitch_offset_ = params.pitch_offset;
+  fire_thresh_ = params.fire_thresh;
+  low_speed_delay_time_ = params.low_speed_delay_time;
+  high_speed_delay_time_ = params.high_speed_delay_time;
+  decision_speed_ = params.decision_speed;
 }
 
 Plan Planner::plan(TrackState target, double bullet_speed)
@@ -46,7 +55,7 @@ Plan Planner::plan(TrackState target, double bullet_speed)
   target.predict(bullet_traj.fly_time);
 
   // 2. Get trajectory
-  double yaw0,pitch0;
+  double yaw0, pitch0;
   Trajectory traj;
   try {
     auto aim_ref = aim(target, bullet_speed);
@@ -107,8 +116,8 @@ Plan Planner::plan(std::optional<TrackState> target, double bullet_speed)
 {
   if (!target.has_value()) return {false};
 
-  double delay_time =
-    std::abs(target->ekf_x()[10]) > decision_speed_ ? high_speed_delay_time_ : low_speed_delay_time_;
+  double delay_time = std::abs(target->ekf_x()[10]) > decision_speed_ ? high_speed_delay_time_
+                                                                      : low_speed_delay_time_;
 
   auto future = std::chrono::steady_clock::now() + std::chrono::microseconds(int(delay_time * 1e6));
 

@@ -17,6 +17,11 @@ public:
   /// @param params 相机内参、畸变与云台/相机外参
   explicit Solver(const TrackParams & params);
 
+  /// 写回标定矩阵。不改当前云台姿态。
+  ///
+  /// @param params 内参、畸变与外参
+  void apply_params(const Calibration & params);
+
   /// @return 当前云台到世界系的旋转
   Eigen::Matrix3d R_gimbal2world() const;
 

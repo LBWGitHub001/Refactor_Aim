@@ -3,16 +3,21 @@
 #include <yaml-cpp/yaml.h>
 
 #include <cmath>
+#include <omniscope/omniscope.hpp>
 #include <vector>
 
-#include <omniscope/omniscope.hpp>
-#include "tools/math_tools.hpp"
 #include "methods/planner/trajectory.hpp"
+#include "tools/math_tools.hpp"
 
 namespace auto_aim
 {
 Aimer::Aimer(const modules::AimParams & params)
 : left_yaw_offset_(std::nullopt), right_yaw_offset_(std::nullopt)
+{
+  apply_params(params);
+}
+
+void Aimer::apply_params(const modules::AimParams & params)
 {
   yaw_offset_ = params.yaw_offset;
   pitch_offset_ = params.pitch_offset;
@@ -21,6 +26,8 @@ Aimer::Aimer(const modules::AimParams & params)
   high_speed_delay_time_ = params.high_speed_delay_time;
   low_speed_delay_time_ = params.low_speed_delay_time;
   decision_speed_ = params.decision_speed;
+  left_yaw_offset_ = std::nullopt;
+  right_yaw_offset_ = std::nullopt;
   if (params.left_yaw_offset && params.right_yaw_offset) {
     left_yaw_offset_ = params.left_yaw_offset;
     right_yaw_offset_ = params.right_yaw_offset;
@@ -29,8 +36,8 @@ Aimer::Aimer(const modules::AimParams & params)
 }
 
 io::Command Aimer::aim(
-  std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
-  bool to_now)
+  std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp,
+  double bullet_speed, bool to_now)
 {
   if (targets.empty()) return {false, false, 0, 0};
   auto target = targets.front();
@@ -68,8 +75,8 @@ io::Command Aimer::aim(
   auto d0 = std::sqrt(xyz0[0] * xyz0[0] + xyz0[1] * xyz0[1]);
   tools::Trajectory trajectory0(bullet_speed, d0, xyz0[2]);
   if (trajectory0.unsolvable) {
-    omniscope::log("DEBUG", 
-      "[Aimer] Unsolvable trajectory0: {:.2f} {:.2f} {:.2f}", bullet_speed, d0, xyz0[2]);
+    omniscope::log(
+      "DEBUG", "[Aimer] Unsolvable trajectory0: {:.2f} {:.2f} {:.2f}", bullet_speed, d0, xyz0[2]);
     debug_aim_point.valid = false;
     return {false, false, 0, 0};
   }
@@ -99,9 +106,9 @@ io::Command Aimer::aim(
 
     // 检查弹道是否可解
     if (current_traj.unsolvable) {
-      omniscope::log("DEBUG", 
-        "[Aimer] Unsolvable trajectory in iter {}: speed={:.2f}, d={:.2f}, z={:.2f}", iter + 1,
-        bullet_speed, d, xyz.z());
+      omniscope::log(
+        "DEBUG", "[Aimer] Unsolvable trajectory in iter {}: speed={:.2f}, d={:.2f}, z={:.2f}",
+        iter + 1, bullet_speed, d, xyz.z());
       debug_aim_point.valid = false;
       return {false, false, 0, 0};
     }
@@ -122,8 +129,8 @@ io::Command Aimer::aim(
 }
 
 io::Command Aimer::aim(
-  std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
-  io::ShootMode shoot_mode, bool to_now)
+  std::list<TrackState> targets, std::chrono::steady_clock::time_point timestamp,
+  double bullet_speed, io::ShootMode shoot_mode, bool to_now)
 {
   double yaw_offset;
   if (shoot_mode == io::left_shoot && left_yaw_offset_.has_value()) {
