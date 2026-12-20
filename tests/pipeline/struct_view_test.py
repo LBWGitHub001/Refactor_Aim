@@ -21,7 +21,9 @@ assert any(node["name"].startswith("modules::CameraDevice<") for node in nodes.v
 assert all("Exiter" not in node["name"] for node in nodes.values())
 for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
-        assert node["name"].startswith("modules::"), node["name"]
+        assert node["name"].startswith("modules::") or node["name"].startswith(
+            "tact::ParamTable"
+        ), node["name"]
 # 检测的两个过程必须同属检测模块，跟踪模块不接收模型张量。
 kind = "Buff" if app == "auto_buff_debug_mpc" else "Armor"
 (detector,) = [
@@ -42,7 +44,7 @@ if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
         if node["layer"] == "Process"
     }
     assert processes == {
-        "modules::TuneProcess",
+        "tact::ParamTableTune",
         "modules::ArmorYOLOProcess",
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
@@ -70,9 +72,9 @@ buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
     n for n in root["children"] if n["name"].startswith("modules::ParamsInitial<")
 ]
 (tuner,) = [
-    n for n in root["children"] if n["name"].startswith("modules::ParamModule<")
+    n for n in root["children"] if n["name"].startswith("tact::ParamTableModule<")
 ]
-bus = buses["modules::ParamTableTopic"]
+bus = buses["tact::ParamTableTopic"]
 assert server["id"] in bus["clients"], app
 assert tuner["id"] in bus["clients"], app
 assert len(bus["clients"]) >= 3, (app, bus["clients"])

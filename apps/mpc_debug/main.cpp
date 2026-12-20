@@ -2,6 +2,7 @@
 #include <string>
 
 #include "application.hpp"
+#include "tact/component/config_path.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
@@ -9,21 +10,16 @@
 
 int main(int argc, char * argv[])
 {
-  std::string config_path = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml";
   bool info = false;
   for (int i = 1; i < argc; ++i) {
-    const std::string arg = argv[i];
-    if (arg == "-h" || arg == "--help") {
-      std::printf("usage: mpc_debug [config.yaml] [--info]\n");
-      return 0;
-    }
-    if (arg == "--info") {
+    if (std::string(argv[i]) == "--info") {
       info = true;
-      continue;
     }
-    if (!arg.empty() && arg[0] != '-') {
-      config_path = arg;
-    }
+  }
+  const auto config_path =
+    tact::config_path(argc, argv, std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml");
+  if (config_path.empty()) {
+    return 0;
   }
 
   {

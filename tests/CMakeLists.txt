@@ -51,14 +51,5 @@ if(TARGET auto_buff_debug_mpc_app AND NOT NX)
   add_test(NAME detector_process COMMAND detector_process_test)
 endif()
 
-if(UNIX)
-  add_executable(exiter_test pipeline/exiter_test.cpp)
-  target_include_directories(exiter_test PRIVATE ${PROJECT_SOURCE_DIR})
-  target_link_libraries(exiter_test PRIVATE tact::tact)
-  target_compile_definitions(exiter_test PRIVATE AUTO_AIM_RUNTIME=1)
-  add_test(NAME app_exiter COMMAND exiter_test)
-  set_tests_properties(app_exiter PROPERTIES TIMEOUT 10)
-endif()
-
 add_test(NAME component_boundary
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/pipeline/component_boundary_test.py")

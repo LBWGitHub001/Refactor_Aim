@@ -8,8 +8,8 @@ RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织
 
 ```
 Application
-  ParamsInitial          Initial / ParaServer，启动时把 YAML 展平为 ParamTable
-  ParamModule            Timer，轮询 OmniScope poll_json，只改已有键的值
+  ParamsInitial          Initial，启动时把 YAML 展平为 TacT ParamTable
+  ParamTableModule       Timer，轮询 OmniScope poll_json，只改已有键的值
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
   ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
@@ -37,7 +37,7 @@ Application
 
 ## 应用退出
 
-五个应用继承 `apps::Application`。运行目标由基类持有 `Exiter`，构造时屏蔽 SIGINT 和 SIGTERM。进入 `spin()` 后，独立线程通过 `sigwait` 接收信号并调用 `request_stop()`。离开 `spin()` 前基类回收监听线程，主线程析构基类时恢复信号掩码。结构导出不启动监听。
+五个应用继承 `tact::Application<>`。运行目标定义 `TACT_RUNTIME`，由 TacT 在 `spin()` 里挂 `Exiter`：构造时屏蔽 SIGINT 和 SIGTERM，独立线程 `sigwait` 后调用 `request_stop()`，离开 `spin()` 再回收监听线程并恢复掩码。结构导出不要定义该宏。
 
 只有运行目标启用信号监听。结构图导出和普通离线测试保留组件注册，不改变进程的信号处理。哨兵关闭 ROS 2 内置信号处理，统一通过应用退出。
 
@@ -75,7 +75,7 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。配置源只交给 `ParamsInitial`。它启动时读一次 YAML，展平成字符串键值表 `ParamTable` 并 publish。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `ParamsInitial`（包装 TacT `ParamTableServer`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并 publish。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |

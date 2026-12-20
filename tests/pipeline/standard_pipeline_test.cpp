@@ -6,7 +6,7 @@
 
 #include "apps/mpc_debug/application.hpp"
 #include "methods/tracker/track_state.hpp"
-#include "modules/param/param.h"
+#include "modules/params/param_module.hpp"
 #include "modules/planner/plan/process.hpp"
 
 namespace

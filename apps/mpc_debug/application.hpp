@@ -4,23 +4,23 @@
 #include <string>
 #include <utility>
 
-#include "apps/application.hpp"
-#include "apps/params_initial.hpp"
 #include "devices/camera/camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/armor_tracker/armor_tracker.h"
-#include "modules/param/param.h"
+#include "modules/params/initial.hpp"
+#include "modules/params/param_module.hpp"
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
 #include "modules/target/target.h"
 #include "modules/uart/uart.h"
+#include "tact/component/application.hpp"
 
 namespace mpc_debug
 {
 
 /// MPC 调试线装配根。状态由 TacT 应用级 GSM 按 Topic 持有。
-struct Application : apps::Application
+struct Application : tact::Application<>
 {
   modules::ParamsInitial<Application> params;
   modules::ParamModule<Application> tuner;
