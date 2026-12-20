@@ -23,7 +23,8 @@ struct Application : tact::Application<>
 {
   modules::Parameters<Application> params;
   modules::CameraDevice<Application> camera{*this};
-  modules::UartModule<Application> uart{*this};
+  modules::UartRxDevice<Application> uart_rx{*this};
+  modules::UartTxModule<Application> uart_tx{*this, uart_rx};
   modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};
   modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
@@ -43,7 +44,7 @@ static_assert(
     modules::TargetModule<Application>,
     modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,
     modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy>,
-    modules::UartModule<Application>>(),
+    modules::UartTxModule<Application>>(),
   "mpc_debug 端口必须 1-1");
 
 }  // namespace mpc_debug

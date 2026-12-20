@@ -20,7 +20,8 @@ struct Application : tact::Application<>
 {
   modules::Parameters<Application> params;
   modules::CameraDevice<Application> camera{*this};
-  modules::UartModule<Application> uart{*this};
+  modules::UartRxDevice<Application> uart_rx{*this};
+  modules::UartTxModule<Application> uart_tx{*this, uart_rx};
   modules::BuffDetector<Application> detector{*this};
   modules::BuffTracker<Application> tracker{*this};
 
@@ -33,7 +34,7 @@ struct Application : tact::Application<>
 
 static_assert(
   tact::check_application<
-    modules::CameraDevice<Application>, modules::UartModule<Application>,
+    modules::CameraDevice<Application>, modules::UartTxModule<Application>,
     modules::BuffDetector<Application>, modules::BuffTracker<Application>>(),
   "auto_buff_debug_mpc 端口必须 1-1");
 

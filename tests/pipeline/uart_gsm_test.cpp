@@ -50,18 +50,18 @@ bool check_uart(int fd)
   const auto pose = *app.planner.plan.samples.gimbal.latest();
   if (
     std::abs(pose.yaw - M_PI / 2) > 1e-5 || pose.mode != io::GimbalMode::AUTO_AIM ||
-    app.uart.chassis_bus->latest() || app.uart.reference_bus->latest())
+    app.uart_rx.chassis_bus->latest() || app.uart_rx.reference_bus->latest())
     return false;
 
   if (!publish(fd, 0x86, io::ChassisToVision{1, 2, 3})) return false;
-  if (!wait_until([&] { return app.uart.chassis_bus->latest() != nullptr; })) return false;
-  if (app.uart.chassis_bus->value().acc_x != 1) return false;
+  if (!wait_until([&] { return app.uart_rx.chassis_bus->latest() != nullptr; })) return false;
+  if (app.uart_rx.chassis_bus->value().acc_x != 1) return false;
   if (
     !publish(fd, 0x87, io::ChassisToVision{4, 5, 6}) ||
     !publish(fd, 0x2f, io::ReferenceToVision{1}))
     return false;
-  if (!wait_until([&] { return app.uart.reference_bus->latest() != nullptr; })) return false;
-  if (!app.uart.reference_bus->value().right_down || app.uart.chassis_bus->value().acc_z != 6)
+  if (!wait_until([&] { return app.uart_rx.reference_bus->latest() != nullptr; })) return false;
+  if (!app.uart_rx.reference_bus->value().right_down || app.uart_rx.chassis_bus->value().acc_z != 6)
     return false;
 
   // 停机命令必须在串口关闭前写出。

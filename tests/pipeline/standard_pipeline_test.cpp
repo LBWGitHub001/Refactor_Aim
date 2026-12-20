@@ -102,7 +102,8 @@ struct IndependentAssembly : tact::Application<>
 {
   modules::Parameters<IndependentAssembly> settings{*this, kTestYaml};
   modules::CameraDevice<IndependentAssembly> source{*this};
-  modules::UartModule<IndependentAssembly> transport{*this};
+  modules::UartRxDevice<IndependentAssembly> uart_rx{*this};
+  modules::UartTxModule<IndependentAssembly> transport{*this, uart_rx};
   modules::ArmorDetector<IndependentAssembly> inference{*this};
   modules::TargetModule<IndependentAssembly> selector{*this};
   modules::ArmorTracker<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> tracking{*this};
@@ -120,7 +121,7 @@ int main()
     second.init();
     const auto now = std::chrono::steady_clock::now();
     const auto stamp = modules::to_ts(now);
-    first.transport.inject_state(make_gs(0.1f, 0.2f, Eigen::Quaterniond::Identity()), now);
+    first.uart_rx.inject_state(make_gs(0.1f, 0.2f, Eigen::Quaterniond::Identity()), now);
     expect(
       first.tracking.process.samples.gimbal.at(stamp).has_value(), "tracker reads injected state");
     expect(
@@ -148,7 +149,8 @@ int main()
     app.init();
     const std::string info = app.struct_info();
     expect(info.find("CameraDevice") != std::string::npos, "struct_info CameraDevice");
-    expect(info.find("UartModule") != std::string::npos, "struct_info UartModule");
+    expect(info.find("UartTxModule") != std::string::npos, "struct_info UartTxModule");
+    expect(info.find("UartRxDevice") != std::string::npos, "struct_info UartRxDevice");
     expect(info.find("ArmorDetector") != std::string::npos, "struct_info ArmorDetector");
     expect(info.find("ArmorTracker") != std::string::npos, "struct_info ArmorTracker");
     expect(info.find("PlannerModule") != std::string::npos, "struct_info PlannerModule");
@@ -163,10 +165,10 @@ int main()
     const Eigen::Quaterniond q0 = Eigen::Quaterniond::Identity();
     const Eigen::Quaterniond q1 =
       Eigen::AngleAxisd(0.2, Eigen::Vector3d::UnitZ()) * Eigen::Quaterniond::Identity();
-    app.uart.gimbal_bus->put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
-    app.uart.gimbal_bus->put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
+    app.uart_rx.gimbal_bus->put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
+    app.uart_rx.gimbal_bus->put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
 
-    const auto mid = app.uart.gimbal_bus->at(modules::to_ts(t_mid));
+    const auto mid = app.uart_rx.gimbal_bus->at(modules::to_ts(t_mid));
     expect(mid.has_value() && mid->get() != nullptr, "gimbal mid interpolate");
     if (mid.has_value() && mid->get() != nullptr) {
       expect(std::abs(mid->get()->yaw - 0.1f) < 1e-5f, "gimbal yaw lerp");
@@ -175,12 +177,13 @@ int main()
       expect(mid->get()->q.angularDistance(q_exp) < 1e-6, "gimbal q slerp");
     }
 
-    const auto early = app.uart.gimbal_bus->at(modules::to_ts(t0 - std::chrono::milliseconds(5)));
+    const auto early =
+      app.uart_rx.gimbal_bus->at(modules::to_ts(t0 - std::chrono::milliseconds(5)));
     expect(early.has_value() && early->get() != nullptr, "gimbal clamp early");
     if (early.has_value() && early->get() != nullptr) {
       expect(early->get()->yaw == 0.0f, "gimbal clamp early yaw");
     }
-    const auto late = app.uart.gimbal_bus->at(modules::to_ts(t1 + std::chrono::milliseconds(5)));
+    const auto late = app.uart_rx.gimbal_bus->at(modules::to_ts(t1 + std::chrono::milliseconds(5)));
     expect(late.has_value() && late->get() != nullptr, "gimbal clamp late");
     if (late.has_value() && late->get() != nullptr) {
       expect(late->get()->yaw == 0.2f, "gimbal clamp late yaw");
@@ -194,9 +197,9 @@ int main()
     c1.acc_x = 2.0f;
     c1.acc_y = 3.0f;
     c1.acc_z = 4.0f;
-    app.uart.chassis_bus->put(modules::to_ts(t0), c0);
-    app.uart.chassis_bus->put(modules::to_ts(t1), c1);
-    const auto cmid = app.uart.chassis_bus->at(modules::to_ts(t_mid));
+    app.uart_rx.chassis_bus->put(modules::to_ts(t0), c0);
+    app.uart_rx.chassis_bus->put(modules::to_ts(t1), c1);
+    const auto cmid = app.uart_rx.chassis_bus->at(modules::to_ts(t_mid));
     expect(cmid.has_value() && cmid->get() != nullptr, "chassis mid interpolate");
     if (cmid.has_value() && cmid->get() != nullptr) {
       expect(std::abs(cmid->get()->acc_x - 1.0f) < 1e-5f, "chassis acc_x lerp");
@@ -214,7 +217,7 @@ int main()
       expect(
         app.tracker.last_q.angularDistance(mid->get()->q) < 1e-6, "tracker uses interpolated q");
     }
-    expect(app.uart.sent_log().empty(), "empty target does not send");
+    expect(app.uart_tx.sent_log().empty(), "empty target does not send");
   }
 
 #ifdef AUTO_AIM_WITH_ALGO
@@ -225,14 +228,14 @@ int main()
     gs.bullet_speed = 22.0f;
     gs.yaw = 0.0f;
     gs.pitch = 0.0f;
-    app.uart.inject_state(gs);
+    app.uart_rx.inject_state(gs);
 
     modules::TrackFrame slot;
     slot.target = auto_aim::TrackState(3.0, 0.0, 0.2, 0.0);
     app.tracker.inject(std::move(slot));
     app.spin_once();
     app.spin_once();
-    const auto sent = app.uart.sent_log();
+    const auto sent = app.uart_tx.sent_log();
     expect(!sent.empty(), "control true sends");
     if (!sent.empty()) {
       expect(sent.back().control, "sent control");

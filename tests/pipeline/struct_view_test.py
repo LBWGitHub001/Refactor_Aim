@@ -62,9 +62,10 @@ for link in root["links"]:
                 p["topic"] == link["topic"] and p["dir"] == direction for p in ports
             )
 
-# 所有应用都必须通过同一 UART 模块写应用级状态，跟踪和规划只读 GSM。
-(uart,) = [n for n in nodes.values() if n["name"].startswith("modules::UartModule<")]
-assert any(n["name"].startswith("modules::SendProcess<") for n in uart["children"])
+# 串口收写应用级状态，串口发只等 AimCommand。跟踪和规划只读 GSM。
+(uart_rx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartRxDevice<")]
+(uart_tx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartTxModule<")]
+assert any(n["name"].startswith("modules::SendProcess<") for n in uart_tx["children"])
 buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
 # YAML 只在启动时建一张键值表。Parameter 发布并在运行期改值。
 (server,) = [
@@ -78,7 +79,7 @@ assert len(bus["clients"]) >= 3, (app, bus["clients"])
 
 for name in ("GimbalPose", "ChassisState", "RefereeState"):
     bus = buses[f'tact::Topic<"{name}">']
-    assert bus["host"] == root["id"] and uart["id"] in bus["clients"]
+    assert bus["host"] == root["id"] and uart_rx["id"] in bus["clients"]
     if name == "GimbalPose" or app == "waggle":
         assert len(bus["clients"]) > 1, (app, name)
 

@@ -23,9 +23,10 @@ struct Application : tact::Application<>
 {
   modules::Parameters<Application> params;
   modules::CameraDevice<Application> camera{*this};
+  modules::UartRxDevice<Application> uart_rx{*this};
+  modules::UartTxModule<Application> uart_tx{*this, uart_rx};
   modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};
-  modules::UartModule<Application> uart{*this};
   modules::ArmorTracker<Application, modules::chassis_mpc::TrackingPolicy> tracker{*this};
   modules::PlannerModule<Application, modules::chassis_mpc::TrackingPolicy> planner{*this};
 
@@ -38,7 +39,7 @@ struct Application : tact::Application<>
 
 static_assert(
   tact::check_application<
-    modules::CameraDevice<Application>, modules::UartModule<Application>,
+    modules::CameraDevice<Application>, modules::UartTxModule<Application>,
     modules::ArmorDetector<Application>, modules::TargetModule<Application>,
     modules::ArmorTracker<Application, modules::chassis_mpc::TrackingPolicy>,
     modules::PlannerModule<Application, modules::chassis_mpc::TrackingPolicy>>(),
