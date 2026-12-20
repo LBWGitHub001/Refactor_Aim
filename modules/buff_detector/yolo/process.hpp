@@ -5,8 +5,8 @@
 
 #include "methods/detector/buff/buff_detector.hpp"
 #include "methods/params/model_params.hpp"
+#include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
-#include "modules/topics.hpp"
 
 namespace modules
 {
@@ -17,19 +17,26 @@ struct BuffDetector;
 /// 预处理和推理。挂在 BuffDetector 上，没有端口和框架线程。
 ///
 /// 首次收到有效图像时加载模型，导出组件树不依赖推理设备。
+/// 模型路径只读一次，运行期不热切换。
 template <typename App>
 struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 {
   using Base = tact::Process<BuffDetector<App>>;
   using typename Base::GlobalAccess;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
 
-  tact::GlobalBus<BuffModelParams, BuffModelTopic>::ReadOnly params;
+  TableBus::ReadOnly table;
+  BuffModelParams model_params;
   std::unique_ptr<auto_buff::YOLO11_BUFF> model;
 
   /// @param parent 父检测 Module
   explicit BuffYOLOProcess(BuffDetector<App> & parent) : Base(parent) {}
 
-  void init() override { CREATE_GLOBAL_BUS(params); }
+  void init() override
+  {
+    CREATE_GLOBAL_BUS(table);
+    model_params = assemble_buff_model(table.value());
+  }
 
   /// 对一帧图像做推理。空图返回空张量，仍向下游发当前帧。
   ///
@@ -41,7 +48,7 @@ struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
       return {};
     }
     if (!model) {
-      model = std::make_unique<auto_buff::YOLO11_BUFF>(params.value().path);
+      model = std::make_unique<auto_buff::YOLO11_BUFF>(model_params.path);
     }
     return model->infer(img);
   }

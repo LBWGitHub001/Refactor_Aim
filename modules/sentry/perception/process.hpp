@@ -3,31 +3,32 @@
 #include <fmt/core.h>
 
 #include <chrono>
+#include <cstdint>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <omniscope/omniscope.hpp>
 #include <opencv2/opencv.hpp>
 #include <thread>
 
-#include "modules/frame_pipeline.hpp"
-#include "methods/target/target.hpp"
 #include "Driver/command.hpp"
+#include "Driver/navigation.hpp"
 #include "Driver/usbcamera/usbcamera.hpp"
-#include "methods/planner/aimer.hpp"
-#include "methods/tracker/kalman_markers.hpp"
-#include "methods/shooter/shooter.hpp"
-#include "methods/tracker/solver/solver.hpp"
-#include "methods/tracker/tracker.hpp"
 #include "methods/detector/yolo.hpp"
 #include "methods/omniperception/decider.hpp"
 #include "methods/omniperception/perceptron.hpp"
+#include "methods/planner/aimer.hpp"
+#include "methods/shooter/shooter.hpp"
+#include "methods/target/target.hpp"
+#include "methods/tracker/kalman_markers.hpp"
+#include "methods/tracker/solver/solver.hpp"
+#include "methods/tracker/tracker.hpp"
+#include "modules/frame_pipeline.hpp"
+#include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"
-#include <omniscope/omniscope.hpp>
-#include "tools/yaml.hpp"
 #include "tools/math_tools.hpp"
-
-#include "Driver/navigation.hpp"
+#include "tools/yaml.hpp"
 
 namespace modules::perception
 {
@@ -40,18 +41,24 @@ struct SentryProcess : tact::Process<Parent>
   using tact::Process<Parent>::Process;
   using typename tact::Process<Parent>::GlobalAccess;
   SerialSamples samples;
-  tact::GlobalBus<auto_aim::TrackParams, TrackParamsTopic>::ReadOnly track;
-  tact::GlobalBus<AimParams, AimParamsTopic>::ReadOnly aim;
-  tact::GlobalBus<SentryParams, SentryParamsTopic>::ReadOnly sentry;
-  tact::GlobalBus<auto_aim::DetectParams, DetectParamsTopic>::ReadOnly detect;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  TableBus::ReadOnly table;
+  auto_aim::TrackParams track;
+  AimParams aim;
+  SentryParams sentry;
+  auto_aim::DetectParams detect;
+  std::uint64_t generation = ~std::uint64_t{0};
   void init() override
   {
     CREATE_GLOBAL_BUS(samples.gimbal);
-    CREATE_GLOBAL_BUS(track);
-    CREATE_GLOBAL_BUS(aim);
-    CREATE_GLOBAL_BUS(sentry);
-    CREATE_GLOBAL_BUS(detect);
+    CREATE_GLOBAL_BUS(table);
 #ifndef TACT_DUMP_NS
+    const auto & params = table.value();
+    track = assemble_track(params);
+    aim = assemble_aim(params);
+    sentry = assemble_sentry(params);
+    detect = assemble_detect(params);
+    generation = params.generation();
     state = std::make_unique<State>(*this);
 #endif
   }
@@ -71,22 +78,33 @@ struct SentryProcess : tact::Process<Parent>
     explicit State(SentryProcess & process)
     : ros2(io::make_navigation()),
       owner(process),
-      usbcam1("video0", process.sentry.value().camera),
-      usbcam2("video2", process.sentry.value().camera),
-      usbcam3("video4", process.sentry.value().camera),
-      usbcam4("video6", process.sentry.value().camera),
-      solver(process.track.value()),
-      tracker(process.track.value(), solver),
-      aimer(process.aim.value()),
-      shooter(process.aim.value()),
-      decider(process.sentry.value(), process.detect.value()),
-      perceptron(
-        &usbcam1, &usbcam2, &usbcam3, &usbcam4, process.sentry.value(), process.detect.value())
+      usbcam1("video0", process.sentry.camera),
+      usbcam2("video2", process.sentry.camera),
+      usbcam3("video4", process.sentry.camera),
+      usbcam4("video6", process.sentry.camera),
+      solver(process.track),
+      tracker(process.track, solver),
+      aimer(process.aim),
+      shooter(process.aim),
+      decider(process.sentry, process.detect),
+      perceptron(&usbcam1, &usbcam2, &usbcam3, &usbcam4, process.sentry, process.detect)
     {
     }
 
     void apply(const modules::ArmorFrame & frame)
     {
+      if (owner.table.value().advanced(owner.generation)) {
+        const auto & params = owner.table.value();
+        owner.track = assemble_track(params);
+        owner.aim = assemble_aim(params);
+        owner.sentry = assemble_sentry(params);
+        owner.detect = assemble_detect(params);
+        solver.apply_params(owner.track);
+        tracker.apply_params(owner.track);
+        aimer.apply_params(owner.aim);
+        shooter.apply_params(owner.aim);
+        decider.apply_params(owner.sentry);
+      }
       const auto timestamp = frame.image.timestamp;
       const auto gs = owner.samples.at(timestamp - 1ms);
       if (!gs) return;

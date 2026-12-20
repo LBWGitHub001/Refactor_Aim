@@ -4,16 +4,10 @@
 #include <chrono>
 #include <opencv2/core.hpp>
 
-#include "Driver/hikCamera/camera_params.hpp"
-
 namespace modules
 {
 
-/// 相机的图像流和初始化参数分别使用不同的 Topic。
 struct CamToDet
-{
-};
-struct CameraParamsTopic
 {
 };
 

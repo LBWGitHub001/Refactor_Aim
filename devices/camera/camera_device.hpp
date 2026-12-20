@@ -9,6 +9,7 @@
 #include "Driver/hikCamera/camera.hpp"
 #endif
 #include "modules/camera/frame.hpp"
+#include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
 
 namespace modules
@@ -19,11 +20,11 @@ template <typename App>
 struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
 {
   using Base = tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>;
-  using typename Base::Port;
   using typename Base::GlobalAccess;
-  using ParamsBus = tact::GlobalBus<io::CameraParams, CameraParamsTopic>;
+  using typename Base::Port;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
 
-  ParamsBus::ReadOnly params_;
+  TableBus::ReadOnly table_;
   int next_id = 0;
 
   /// @param parent 装配根
@@ -34,10 +35,10 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(params_);
+    CREATE_GLOBAL_BUS(table_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
     // 只在运行目标打开外设，结构导出和离线测试仍完成参数绑定。
-    impl_ = std::make_unique<io::Camera>(params_.value());
+    impl_ = std::make_unique<io::Camera>(assemble_camera(table_.value()));
     worker_ = std::thread([this] {
       while (!this->stopping()) run();
     });
@@ -60,10 +61,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
   }
 
   /// 测试用：直接往端口塞一帧，不经过硬件。
-  void inject(ImageFrame frame)
-  {
-    this->Port::template send<CamToDet>(std::move(frame));
-  }
+  void inject(ImageFrame frame) { this->Port::template send<CamToDet>(std::move(frame)); }
 
   void request_stop() override
   {
@@ -77,7 +75,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, CamToDet>>
     }
   }
 
- private:
+private:
 #ifdef AUTO_AIM_WITH_IO
   std::unique_ptr<io::Camera> impl_;
 #endif

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 
 #include "methods/tracker/tracker.hpp"
 #include "modules/detector/frame.hpp"
 #include "modules/frame_pipeline.hpp"
+#include "modules/params/assemble.hpp"
 #include "modules/topics.hpp"
 #include "tools/img_tools.hpp"
 
@@ -21,11 +23,14 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
 {
   using Base = tact::Process<ArmorTracker<App, Policy>>;
   using typename Base::GlobalAccess;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
 
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
   SerialSamples samples;
-  tact::GlobalBus<auto_aim::TrackParams, TrackParamsTopic>::ReadOnly params;
+  TableBus::ReadOnly table;
+  auto_aim::TrackParams track_params;
+  std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
   explicit ArmorTrackingProcess(ArmorTracker<App, Policy> & parent) : Base(parent) {}
@@ -37,9 +42,11 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
       CREATE_GLOBAL_BUS(samples.chassis);
       CREATE_GLOBAL_BUS(samples.reference);
     }
-    CREATE_GLOBAL_BUS(params);
-    solver = std::make_unique<auto_aim::Solver>(params.value());
-    tracker = std::make_unique<auto_aim::Tracker>(params.value(), *solver);
+    CREATE_GLOBAL_BUS(table);
+    track_params = assemble_track(table.value());
+    generation = table.value().generation();
+    solver = std::make_unique<auto_aim::Solver>(track_params);
+    tracker = std::make_unique<auto_aim::Tracker>(track_params, *solver);
   }
 
   /// 用图像时刻的云台姿态解算并跟踪。没有姿态时只回传本帧装甲板。
@@ -48,6 +55,11 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   /// @return 最新目标可为空；规划空目标时不下发
   TrackFrame apply(const ArmorFrame & frame)
   {
+    if (table.value().advanced(generation)) {
+      track_params = assemble_track(table.value());
+      solver->apply_params(track_params);
+      tracker->apply_params(track_params);
+    }
     TrackFrame out;
     out.armors = frame.armors;
     const auto pose = samples.at(frame.image.timestamp);

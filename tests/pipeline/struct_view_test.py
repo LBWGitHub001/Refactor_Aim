@@ -42,6 +42,7 @@ if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
         if node["layer"] == "Process"
     }
     assert processes == {
+        "modules::TuneProcess",
         "modules::ArmorYOLOProcess",
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
@@ -64,26 +65,17 @@ for link in root["links"]:
 (uart,) = [n for n in nodes.values() if n["name"].startswith("modules::UartModule<")]
 assert any(n["name"].startswith("modules::SendProcess<") for n in uart["children"])
 buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
-# 运行入口无需逐个传配置。所有参数消费者都与同一个参数服务器连接。
+# YAML 只在启动时建一张键值表。ParamsInitial 发布，ParamModule 运行期改值。
 (server,) = [
     n for n in root["children"] if n["name"].startswith("modules::ParamsInitial<")
 ]
-params = ["CameraParams", "UartParams"]
-if kind == "Buff":
-    params.extend(["BuffParams", "Calibration", "BuffModel"])
-else:
-    params.extend(["DetectParams", "TrackParams"])
-    if app != "sentry_multithread":
-        params.append("TargetParams")
-    if app == "sentry_multithread":
-        params.append("AimParams")
-    else:
-        params.append("PlannerParams")
-    if app == "sentry_multithread":
-        params.append("SentryParams")
-for name in params:
-    bus = buses[f"modules::{name}Topic"]
-    assert server["id"] in bus["clients"] and len(bus["clients"]) >= 2, (app, name)
+(tuner,) = [
+    n for n in root["children"] if n["name"].startswith("modules::ParamModule<")
+]
+bus = buses["modules::ParamTableTopic"]
+assert server["id"] in bus["clients"], app
+assert tuner["id"] in bus["clients"], app
+assert len(bus["clients"]) >= 3, (app, bus["clients"])
 
 for state in ("GimbalState", "ChassisState", "ReferenceState"):
     bus = buses[f"modules::{state}Topic"]

@@ -9,6 +9,7 @@
 #include "devices/camera/camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/armor_tracker/armor_tracker.h"
+#include "modules/param/param.h"
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
@@ -22,6 +23,7 @@ namespace mpc_debug
 struct Application : apps::Application
 {
   modules::ParamsInitial<Application> params;
+  modules::ParamModule<Application> tuner;
   modules::CameraDevice<Application> camera;
   modules::UartModule<Application> uart;
   modules::ArmorDetector<Application> detector;
@@ -34,6 +36,7 @@ struct Application : apps::Application
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string source)
   : params(*this, std::move(source)),
+    tuner(*this),
     camera(*this),
     uart(*this),
     detector(*this),

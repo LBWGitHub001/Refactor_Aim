@@ -63,8 +63,8 @@ int main()
   const auto & planning = pipeline.planner.plan;
   if (
     !tracking.solver || !tracking.tracker || !planning.planner ||
-    planning.planner->fire_thresh() != 0.03125 || !tracking.params.value().ekf.enable_ego_acc ||
-    tracking.params.value().ekf.m_ax != 12.5) {
+    planning.planner->fire_thresh() != 0.03125 || !tracking.track_params.ekf.enable_ego_acc ||
+    tracking.track_params.ekf.m_ax != 12.5) {
     std::cerr << "参数服务器未在 init 阶段完成跟踪和规划初始化\n";
     return 1;
   }

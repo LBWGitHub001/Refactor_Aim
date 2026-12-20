@@ -13,12 +13,12 @@
 #ifdef AUTO_AIM_WITH_IO
 #include "Driver/serial_bus/uart_port.hpp"
 #endif
-#include "modules/tact.hpp"
-#include "modules/uart/topics.hpp"
-#include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/memory/chassis_state_memory.hpp"
-
+#include "modules/memory/gimbal_state_memory.hpp"
+#include "modules/params/assemble.hpp"
+#include "modules/tact.hpp"
 #include "modules/uart/send/process.hpp"
+#include "modules/uart/topics.hpp"
 
 namespace modules
 {
@@ -34,11 +34,11 @@ struct UartModule
     tact::Module<App, tact::InputTrigger<PlanToUart>, tact::InPort<io::GimbalCommand, PlanToUart>>;
   using typename Base::GlobalAccess;
   using typename Base::Port;
-  using ParamsBus = tact::GlobalBus<io::UartParams, UartParamsTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
   using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
   using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisStateTopic>;
 
-  ParamsBus::ReadOnly params_;
+  TableBus::ReadOnly table_;
   GimbalBus * gimbal_bus = nullptr;
   ChassisBus * chassis_bus = nullptr;
 
@@ -54,7 +54,7 @@ struct UartModule
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(params_);
+    CREATE_GLOBAL_BUS(table_);
     CREATE_GLOBAL_BUS(gimbal_bus);
     CREATE_GLOBAL_BUS(chassis_bus);
     CREATE_GLOBAL_BUS(reference_bus);
@@ -94,7 +94,8 @@ private:
     port_ = std::make_unique<io::UartPort>();
     bind_receivers(*port_);
     try {
-      port_->open_and_spin(params_.value().com_port, params_.value().baud_rate);
+      const auto uart = assemble_uart(table_.value());
+      port_->open_and_spin(uart.com_port, uart.baud_rate);
     } catch (const std::exception & e) {
 #ifdef AUTO_AIM_WITH_OMNISCOPE
       omniscope::log("ERROR", "[Uart] Failed to open serial: {}", e.what());

@@ -9,6 +9,7 @@
 #include "devices/camera/camera_device.hpp"
 #include "modules/buff_detector/buff_detector.h"
 #include "modules/buff_tracker/buff_tracker.h"
+#include "modules/param/param.h"
 #include "modules/uart/uart.h"
 
 namespace auto_buff_debug_mpc
@@ -17,6 +18,7 @@ namespace auto_buff_debug_mpc
 struct Application : apps::Application
 {
   modules::ParamsInitial<Application, modules::Pipeline::Buff> params;
+  modules::ParamModule<Application> tuner{*this};
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
   modules::BuffDetector<Application> detector{*this};

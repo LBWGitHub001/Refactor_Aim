@@ -2,6 +2,7 @@
 #define MODULES_PLANNER_PLAN_PROCESS_HPP
 
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -14,6 +15,7 @@
 #endif
 #include "Driver/serial_bus/protocol.hpp"
 #include "modules/frame_pipeline.hpp"
+#include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
@@ -51,10 +53,12 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
 {
   using Base = tact::Process<PlannerModule<App, Policy>>;
   using typename Base::GlobalAccess;
-  using ParamsBus = tact::GlobalBus<auto_aim::PlannerParams, PlannerParamsTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
 
   SerialSamples samples;
-  ParamsBus::ReadOnly params;
+  TableBus::ReadOnly table;
+  auto_aim::PlannerParams planner_params;
+  std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::Planner> planner;
   std::chrono::steady_clock::time_point t0{};
   uint16_t last_bullet_count = 0;
@@ -68,8 +72,10 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
     if constexpr (Policy::kChassis) {
       CREATE_GLOBAL_BUS(samples.chassis);
     }
-    CREATE_GLOBAL_BUS(params);
-    planner = std::make_unique<auto_aim::Planner>(params.value());
+    CREATE_GLOBAL_BUS(table);
+    planner_params = assemble_planner(table.value());
+    generation = table.value().generation();
+    planner = std::make_unique<auto_aim::Planner>(planner_params);
     t0 = std::chrono::steady_clock::now();
   }
 
@@ -79,6 +85,10 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
   /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
   PlanTick apply(const TrackFrame & sample)
   {
+    if (table.value().advanced(generation)) {
+      planner_params = assemble_planner(table.value());
+      planner->apply_params(planner_params);
+    }
     PlanTick tick;
     const auto * current = samples.gimbal.latest();
     if (!current) {

@@ -6,6 +6,7 @@
 
 #include "apps/mpc_debug/application.hpp"
 #include "methods/tracker/track_state.hpp"
+#include "modules/param/param.h"
 #include "modules/planner/plan/process.hpp"
 
 namespace
@@ -100,6 +101,7 @@ io::GimbalState make_gs(float yaw, float pitch, const Eigen::Quaterniond & q)
 struct IndependentAssembly : tact::Application<>
 {
   modules::ParamsInitial<IndependentAssembly> settings{*this, kTestYaml};
+  modules::ParamModule<IndependentAssembly> tuner{*this};
   modules::CameraDevice<IndependentAssembly> source{*this};
   modules::UartModule<IndependentAssembly> transport{*this};
   modules::ArmorDetector<IndependentAssembly> inference{*this};

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
@@ -14,6 +15,7 @@
 #include "methods/tracker/buff/buff_target.hpp"
 #include "modules/detector/buff_frame.hpp"
 #include "modules/frame_pipeline.hpp"
+#include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"
 #include "tools/math_tools.hpp"
 #include "tools/yaml.hpp"
@@ -32,8 +34,11 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   using typename Base::GlobalAccess;
 
   SerialSamples samples;
-  tact::GlobalBus<auto_aim::Calibration, CalibrationTopic>::ReadOnly calibration;
-  tact::GlobalBus<BuffParams, BuffParamsTopic>::ReadOnly aim;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  TableBus::ReadOnly table;
+  auto_aim::Calibration calibration;
+  BuffParams aim;
+  std::uint64_t generation = ~std::uint64_t{0};
 
   struct State
   {
@@ -43,7 +48,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
     auto_buff::Aimer aimer;
 
     explicit State(BuffTrackingProcess & process)
-    : owner(process), solver(process.calibration.value()), aimer(process.aim.value())
+    : owner(process), solver(process.calibration), aimer(process.aim)
     {
     }
 
@@ -53,6 +58,12 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
     /// @return 有姿态时带控制量的云台命令
     std::optional<io::GimbalCommand> apply(const BuffFrame & frame)
     {
+      if (owner.table.value().advanced(owner.generation)) {
+        owner.calibration = assemble_calibration(owner.table.value());
+        owner.aim = assemble_buff(owner.table.value());
+        solver.apply_params(owner.calibration);
+        aimer.apply_params(owner.aim);
+      }
       auto img = frame.image.img;
       auto t = frame.image.timestamp;
       const auto pose = owner.samples.at(t);
@@ -177,8 +188,10 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   void init() override
   {
     CREATE_GLOBAL_BUS(samples.gimbal);
-    CREATE_GLOBAL_BUS(calibration);
-    CREATE_GLOBAL_BUS(aim);
+    CREATE_GLOBAL_BUS(table);
+    calibration = assemble_calibration(table.value());
+    aim = assemble_buff(table.value());
+    generation = table.value().generation();
     state = std::make_unique<State>(*this);
   }
 

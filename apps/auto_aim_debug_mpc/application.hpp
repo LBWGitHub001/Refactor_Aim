@@ -9,6 +9,7 @@
 #include "devices/camera/camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/armor_tracker/armor_tracker.h"
+#include "modules/param/param.h"
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/target/target.h"
@@ -20,6 +21,7 @@ namespace auto_aim_debug_mpc
 struct Application : apps::Application
 {
   modules::ParamsInitial<Application, modules::Pipeline::Mpc> params;
+  modules::ParamModule<Application> tuner{*this};
   modules::CameraDevice<Application> camera{*this};
   modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};

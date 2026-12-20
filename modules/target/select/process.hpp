@@ -1,10 +1,13 @@
 #pragma once
 
+#include <cstdint>
+
+#include "methods/params/target_params.hpp"
+#include "methods/target/target.hpp"
 #include "modules/detector/frame.hpp"
+#include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
-#include "methods/target/target.hpp"
-#include "methods/params/target_params.hpp"
 
 namespace modules
 {
@@ -19,13 +22,25 @@ struct SelectProcess : tact::Process<TargetModule<App>>
   using Base = tact::Process<TargetModule<App>>;
   using Base::Base;
   using typename Base::GlobalAccess;
-  tact::GlobalBus<TargetParams, TargetParamsTopic>::ReadOnly params;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
 
-  void init() override { CREATE_GLOBAL_BUS(params); }
+  TableBus::ReadOnly table;
+  TargetParams target;
+  std::uint64_t generation = ~std::uint64_t{0};
 
-  ArmorFrame apply(ArmorFrame frame) const
+  void init() override
   {
-    auto_aim::Target::rank(frame.armors, params.value().enemy);
+    CREATE_GLOBAL_BUS(table);
+    target = assemble_target(table.value());
+    generation = table.value().generation();
+  }
+
+  ArmorFrame apply(ArmorFrame frame)
+  {
+    if (table.value().advanced(generation)) {
+      target = assemble_target(table.value());
+    }
+    auto_aim::Target::rank(frame.armors, target.enemy);
     return frame;
   }
 };

@@ -5,17 +5,15 @@
 
 #include "methods/armor.hpp"
 #include "modules/camera/frame.hpp"
-#include "methods/params/detect_params.hpp"
 
 namespace modules
 {
 
-struct TargetToTrack {};
-
-struct DetToTarget
+struct TargetToTrack
 {
 };
-struct DetectParamsTopic
+
+struct DetToTarget
 {
 };
 

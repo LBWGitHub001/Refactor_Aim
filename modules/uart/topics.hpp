@@ -1,16 +1,13 @@
 #pragma once
 
 #include <chrono>
+
 #include "Driver/serial_bus/protocol.hpp"
-#include "Driver/serial_bus/uart_params.hpp"
 #include "tact/core/data/timestamp.hpp"
 
 namespace modules
 {
 struct PlanToUart
-{
-};
-struct UartParamsTopic
 {
 };
 struct GimbalStateTopic

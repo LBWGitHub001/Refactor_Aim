@@ -8,7 +8,8 @@ RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织
 
 ```
 Application
-  ParamsInitial          Initial / ParaServer，init 里读 YAML 并 publish
+  ParamsInitial          Initial / ParaServer，启动时把 YAML 展平为 ParamTable
+  ParamModule            Timer，轮询 OmniScope poll_json，只改已有键的值
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
   ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
@@ -74,7 +75,7 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。配置源只交给 `ParamsInitial`。它用 TacT ParaServer 读取一次 YAML，发布类型化参数。组件在 `init()` 中绑定只读句柄，模型在首次收到有效帧时加载。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置源只交给 `ParamsInitial`。它启动时读一次 YAML，展平成字符串键值表 `ParamTable` 并 publish。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |
@@ -105,5 +106,5 @@ cmake --build build --target auto_aim_struct_view -j 4
 ## 驱动与组件边界
 
 - Driver 只提供硬件接口、协议、参数结构和设备所需的线程或回调。驱动独立于 TacT，调用方可以直接使用普通 C++ 接口。
-- 参数服务器负责把项目配置转换为驱动参数。设备和串口模块负责 TacT 生命周期、端口和 GSM 接线。
+- 参数服务器负责把项目配置展平为键值表。设备和串口模块负责 TacT 生命周期、端口和 GSM 接线。
 - modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用，并把 Methods 的自由接口转成 Topic 载荷。独立算法放在 methods，不得依赖 TacT 或 modules。
