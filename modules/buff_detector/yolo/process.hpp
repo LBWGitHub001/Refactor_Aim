@@ -23,7 +23,7 @@ struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 {
   using Base = tact::Process<BuffDetector<App>>;
   using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   TableBus::ReadOnly table;
   BuffModelParams model_params;

@@ -14,18 +14,13 @@
 #include "modules/detector/frame.hpp"
 #include "modules/uart/topics.hpp"
 #include "tact/core/data/timestamp.hpp"
+#include "tact/core/data/topic.hpp"
 
 namespace modules
 {
 
-/// 跟踪最新目标 → 规划；规划只当槽读。
-struct TrackToPlan
-{
-};
-/// 规划瞄准点 → 跟踪画图；跟踪不当门铃。
-struct PlanToDraw
-{
-};
+using TrackedTarget = tact::Topic<"TrackedTarget">;
+
 /// 跟踪输出：最新目标可为空。规划空目标时不下发。
 struct TrackFrame
 {

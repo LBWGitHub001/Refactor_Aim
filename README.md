@@ -8,8 +8,7 @@ RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织
 
 ```
 Application
-  ParamsInitial          Initial，启动时把 YAML 展平为 TacT ParamTable
-  ParamTableModule       Timer，轮询 OmniScope poll_json，只改已有键的值
+  Parameters             Module / Parameter，启动时把 YAML 展平为 ParamTable，运行期改已有键
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
   ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
@@ -20,14 +19,14 @@ Application
 
 - 检测 / 选板 / 跟踪 / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
 - 相机是 **Device**。运行目标由设备在 `init()` 中启动采集线程，框架只调度 Module。
-- UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<PlanToUart>`。
-- 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `PlanToUart`，不 `parent()` 找兄弟。
+- UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<AimCommand>`。
+- 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `AimCommand`，不 `parent()` 找兄弟。
 
 ## 检测模块
 
 - `ArmorDetector` 中的 `ArmorYOLOProcess` 负责预处理和推理，`ArmorPostProcess` 按模型解码、去重并修正角点。
 - `BuffDetector` 中的 `BuffYOLOProcess` 生成原始张量，`BuffPostProcess` 选择候选框、解码关键点并关联旋转中心。两类检测器都保留帧号和采集时间，未命中时发送空观测。
-- `ArmorTracker` 用选板结果做跟踪，`BuffTracker` 消费 `BuffToTrack` 观测帧。命令都走端口，不 `parent()` 找兄弟。
+- `ArmorTracker` 用选板结果做跟踪，`BuffTracker` 消费 `BuffObservations` 观测帧。命令都走端口，不 `parent()` 找兄弟。
 
 ## 组件复用
 
@@ -47,10 +46,10 @@ Application
 
 | 帧 ID | 数据 | 传递方式 |
 | --- | --- | --- |
-| `0x14` | 云台姿态和模式 | `GimbalStateTopic`，支持按图像时间插值 |
-| `0x86`、`0x87` | 旧版、新版底盘加速度 | `ChassisStateTopic`，两版固件择一发送 |
-| `0x2F` | 裁判和操作手状态 | `ReferenceStateTopic`，取最新值 |
-| `0x81` | 下行云台命令 | `PlanToUart` 端口，关闭前发送零命令 |
+| `0x14` | 云台姿态和模式 | `GimbalPose`，支持按图像时间插值 |
+| `0x86`、`0x87` | 旧版、新版底盘加速度 | `ChassisState`，两版固件择一发送 |
+| `0x2F` | 裁判和操作手状态 | `RefereeState`，取最新值 |
+| `0x81` | 下行云台命令 | `AimCommand` 端口，关闭前发送零命令 |
 
 现有 13 字节云台载荷不提供弹速、弹丸计数和角速度。对应字段为零，算法沿用各自的缺省处理。原 CAN 板和旧云台串口的固件需要适配以上帧协议。
 
@@ -75,14 +74,14 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `ParamsInitial`（包装 TacT `ParamTableServer`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并 publish。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `Parameters`（包装 TacT `Parameter`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并写入 `ParamTopic`。运行期不监视、不重载文件；改值只接受 OmniScope `poll_json`（`{"param":"...","value":...}`），且不能增删键。端口 Topic 用 `tact::Topic<"Name">`。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |
 | `mpc_debug` | 相机、串口、检测、跟踪和规划 |
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
-| `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 交给 BuffTracker，启动时须指定 YAML |
+| `auto_buff_debug_mpc` | BuffDetector 经 BuffObservations 交给 BuffTracker，启动时须指定 YAML |
 | `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
 
 启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。

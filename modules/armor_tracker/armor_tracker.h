@@ -22,12 +22,12 @@ namespace modules
 template <typename App, typename Policy>
 struct ArmorTracker
 : tact::Module<
-    App, tact::InputTrigger<TargetToTrack>, tact::InPort<ArmorFrame, TargetToTrack>,
-    tact::InPort<AimDebug, PlanToDraw>, tact::OutPort<TrackFrame, TrackToPlan>>
+    App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
+    tact::InPort<AimDebug, tact::Topic<"AimDebug">>, tact::OutPort<TrackFrame, TrackedTarget>>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<TargetToTrack>, tact::InPort<ArmorFrame, TargetToTrack>,
-    tact::InPort<AimDebug, PlanToDraw>, tact::OutPort<TrackFrame, TrackToPlan>>;
+    App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
+    tact::InPort<AimDebug, tact::Topic<"AimDebug">>, tact::OutPort<TrackFrame, TrackedTarget>>;
   using typename Base::Port;
 
   ArmorTrackingProcess<App, Policy> process;
@@ -38,7 +38,7 @@ struct ArmorTracker
   explicit ArmorTracker(App & parent) : Base(parent), process(*this) {}
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
-  void inject(TrackFrame frame) { this->Port::template send<TrackToPlan>(std::move(frame)); }
+  void inject(TrackFrame frame) { this->Port::template send<TrackedTarget>(std::move(frame)); }
 
   void run() override;
 };

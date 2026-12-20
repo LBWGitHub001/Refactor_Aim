@@ -8,8 +8,8 @@ namespace modules
 template <typename App>
 void TargetModule<App>::run()
 {
-  if (const auto * frame = this->Port::template get<DetToTarget>()) {
-    this->Port::template send<TargetToTrack>(select.apply(*frame));
+  if (const auto * frame = this->Port::template get<ArmorObservations>()) {
+    this->Port::template send<SelectedArmors>(select.apply(*frame));
   }
 }
 }  // namespace modules

@@ -7,7 +7,7 @@ if(OpenCV_FOUND)
   target_link_libraries(modules INTERFACE ${OpenCV_LIBS})
   target_include_directories(modules INTERFACE ${OpenCV_INCLUDE_DIRS})
 endif()
-target_compile_features(modules INTERFACE cxx_std_17)
+target_compile_features(modules INTERFACE cxx_std_20)
 
 if(NX)
   add_subdirectory(../third_party/rt_infer rt_infer)

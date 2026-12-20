@@ -5,17 +5,13 @@
 
 #include "methods/armor.hpp"
 #include "modules/camera/frame.hpp"
+#include "tact/core/data/topic.hpp"
 
 namespace modules
 {
 
-struct TargetToTrack
-{
-};
-
-struct DetToTarget
-{
-};
+using ArmorObservations = tact::Topic<"ArmorObservations">;
+using SelectedArmors = tact::Topic<"SelectedArmors">;
 
 /// 检测输出：原图加装甲板列表。跟踪要拿图做重投影。
 struct ArmorFrame

@@ -7,14 +7,15 @@
 namespace modules
 {
 
-/// 检测结果触发跟踪。命令走 `PlanToUart`，不在本线程写串口。
+/// 检测结果触发跟踪。命令走 `AimCommand`，不在本线程写串口。
 template <typename App>
-struct BuffTracker
-: tact::Module<
-    App, tact::InputTrigger<BuffToTrack>, tact::InPort<BuffFrame, BuffToTrack>, CommandOutput>
+struct BuffTracker : tact::Module<
+                       App, tact::InputTrigger<BuffObservations>,
+                       tact::InPort<BuffFrame, BuffObservations>, CommandOutput>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<BuffToTrack>, tact::InPort<BuffFrame, BuffToTrack>, CommandOutput>;
+    App, tact::InputTrigger<BuffObservations>, tact::InPort<BuffFrame, BuffObservations>,
+    CommandOutput>;
   using typename Base::Port;
 
   BuffTrackingProcess<App> process;

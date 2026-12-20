@@ -28,21 +28,21 @@ namespace modules
 /// 无 OutPort。接收回调只写 GSM，插值由对应的 Memory 实现。
 template <typename App>
 struct UartModule
-: tact::Module<App, tact::InputTrigger<PlanToUart>, tact::InPort<io::GimbalCommand, PlanToUart>>
+: tact::Module<App, tact::InputTrigger<AimCommand>, tact::InPort<io::GimbalCommand, AimCommand>>
 {
   using Base =
-    tact::Module<App, tact::InputTrigger<PlanToUart>, tact::InPort<io::GimbalCommand, PlanToUart>>;
+    tact::Module<App, tact::InputTrigger<AimCommand>, tact::InPort<io::GimbalCommand, AimCommand>>;
   using typename Base::GlobalAccess;
   using typename Base::Port;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
-  using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
-  using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisStateTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
+  using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalPose>;
+  using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisState>;
 
   TableBus::ReadOnly table_;
   GimbalBus * gimbal_bus = nullptr;
   ChassisBus * chassis_bus = nullptr;
 
-  tact::GlobalBus<io::ReferenceState, ReferenceStateTopic> * reference_bus = nullptr;
+  tact::GlobalBus<io::ReferenceState, RefereeState> * reference_bus = nullptr;
 
   friend struct SendProcess<UartModule>;
   SendProcess<UartModule> send{*this};
@@ -58,6 +58,9 @@ struct UartModule
     CREATE_GLOBAL_BUS(gimbal_bus);
     CREATE_GLOBAL_BUS(chassis_bus);
     CREATE_GLOBAL_BUS(reference_bus);
+    this->template mark_global_write<io::GimbalState, GimbalPose>();
+    this->template mark_global_write<io::ChassisState, ChassisState>();
+    this->template mark_global_write<io::ReferenceState, RefereeState>();
 #if defined(AUTO_AIM_WITH_IO) && (defined(AUTO_AIM_RUNTIME) || defined(AUTO_AIM_UART_TEST))
     open_port();
 #endif

@@ -23,7 +23,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
 {
   using Base = tact::Process<ArmorTracker<App, Policy>>;
   using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;

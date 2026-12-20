@@ -41,7 +41,7 @@ struct SentryProcess : tact::Process<Parent>
   using tact::Process<Parent>::Process;
   using typename tact::Process<Parent>::GlobalAccess;
   SerialSamples samples;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
   TableBus::ReadOnly table;
   auto_aim::TrackParams track;
   AimParams aim;

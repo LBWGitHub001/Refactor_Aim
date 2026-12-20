@@ -22,7 +22,7 @@ assert all("Exiter" not in node["name"] for node in nodes.values())
 for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
         assert node["name"].startswith("modules::") or node["name"].startswith(
-            "tact::ParamTable"
+            "tact::Parameter"
         ), node["name"]
 # 检测的两个过程必须同属检测模块，跟踪模块不接收模型张量。
 kind = "Buff" if app == "auto_buff_debug_mpc" else "Armor"
@@ -44,7 +44,6 @@ if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
         if node["layer"] == "Process"
     }
     assert processes == {
-        "tact::ParamTableTune",
         "modules::ArmorYOLOProcess",
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
@@ -67,31 +66,29 @@ for link in root["links"]:
 (uart,) = [n for n in nodes.values() if n["name"].startswith("modules::UartModule<")]
 assert any(n["name"].startswith("modules::SendProcess<") for n in uart["children"])
 buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
-# YAML 只在启动时建一张键值表。ParamsInitial 发布，ParamModule 运行期改值。
+# YAML 只在启动时建一张键值表。Parameter 发布并在运行期改值。
 (server,) = [
-    n for n in root["children"] if n["name"].startswith("modules::ParamsInitial<")
+    n
+    for n in root["children"]
+    if n.get("role") == "Parameter" or n["name"].startswith("modules::Parameters<")
 ]
-(tuner,) = [
-    n for n in root["children"] if n["name"].startswith("tact::ParamTableModule<")
-]
-bus = buses["tact::ParamTableTopic"]
+bus = buses['tact::Topic<"ParamTopic">']
 assert server["id"] in bus["clients"], app
-assert tuner["id"] in bus["clients"], app
 assert len(bus["clients"]) >= 3, (app, bus["clients"])
 
-for state in ("GimbalState", "ChassisState", "ReferenceState"):
-    bus = buses[f"modules::{state}Topic"]
+for name in ("GimbalPose", "ChassisState", "RefereeState"):
+    bus = buses[f'tact::Topic<"{name}">']
     assert bus["host"] == root["id"] and uart["id"] in bus["clients"]
-    if state == "GimbalState" or app == "waggle":
-        assert len(bus["clients"]) > 1, (app, state)
+    if name == "GimbalPose" or app == "waggle":
+        assert len(bus["clients"]) > 1, (app, name)
 
-expected = ["modules::CamToDet", "modules::PlanToUart"]
+expected = ['tact::Topic<"RawImage">', 'tact::Topic<"AimCommand">']
 if app == "auto_buff_debug_mpc":
-    expected.append("modules::BuffToTrack")
+    expected.append('tact::Topic<"BuffObservations">')
 else:
-    expected.append("modules::DetToTarget")
+    expected.append('tact::Topic<"ArmorObservations">')
     if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
-        expected.append("modules::TargetToTrack")
+        expected.append('tact::Topic<"SelectedArmors">')
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
         target = siblings["modules::TargetModule"]
         tracker = siblings["modules::ArmorTracker"]
@@ -100,5 +97,5 @@ else:
         ]
         assert len(selectors) == 1 and selectors[0] in target["children"]
         assert selectors[0] not in list(descendants(tracker))
-        expected.extend(["modules::TrackToPlan", "modules::PlanToDraw"])
+        expected.extend(['tact::Topic<"TrackedTarget">', 'tact::Topic<"AimDebug">'])
 assert sorted(topics) == sorted(expected), topics

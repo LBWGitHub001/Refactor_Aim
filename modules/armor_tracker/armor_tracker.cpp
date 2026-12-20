@@ -8,7 +8,7 @@ namespace modules
 template <typename App, typename Policy>
 void ArmorTracker<App, Policy>::run()
 {
-  const ArmorFrame * frame = this->Port::template get<TargetToTrack>();
+  const ArmorFrame * frame = this->Port::template get<SelectedArmors>();
   if (frame == nullptr) {
     return;
   }
@@ -20,13 +20,13 @@ void ArmorTracker<App, Policy>::run()
   TrackFrame out = process.apply(*frame);
 #ifdef AUTO_AIM_WITH_OMNISCOPE
   if (out.target.has_value()) {
-    const AimDebug * aim = this->Port::template get<PlanToDraw>();
+    const AimDebug * aim = this->Port::template get<tact::Topic<"AimDebug">>();
     const Eigen::Vector4d * projection = (aim != nullptr && aim->valid) ? &aim->xyza : nullptr;
     process.draw(frame->image.img, *out.target, projection);
     omniscope::plot_markers(tools::viz::kalman_markers(*out.target));
   }
   omniscope::plot_image(frame->image.img, {{"name", "reprojection"}});
 #endif
-  this->Port::template send<TrackToPlan>(std::move(out));
+  this->Port::template send<TrackedTarget>(std::move(out));
 }
 }  // namespace modules

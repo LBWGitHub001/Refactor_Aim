@@ -6,7 +6,7 @@
 
 #include "apps/mpc_debug/application.hpp"
 #include "methods/tracker/track_state.hpp"
-#include "modules/params/param_module.hpp"
+#include "modules/params/parameters.hpp"
 #include "modules/planner/plan/process.hpp"
 
 namespace
@@ -100,8 +100,7 @@ io::GimbalState make_gs(float yaw, float pitch, const Eigen::Quaterniond & q)
 /// 两套装配使用不同成员名称和独立的状态存储，验证模块不依赖应用布局。
 struct IndependentAssembly : tact::Application<>
 {
-  modules::ParamsInitial<IndependentAssembly> settings{*this, kTestYaml};
-  modules::ParamModule<IndependentAssembly> tuner{*this};
+  modules::Parameters<IndependentAssembly> settings{*this, kTestYaml};
   modules::CameraDevice<IndependentAssembly> source{*this};
   modules::UartModule<IndependentAssembly> transport{*this};
   modules::ArmorDetector<IndependentAssembly> inference{*this};

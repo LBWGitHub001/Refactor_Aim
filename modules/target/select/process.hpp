@@ -22,7 +22,7 @@ struct SelectProcess : tact::Process<TargetModule<App>>
   using Base = tact::Process<TargetModule<App>>;
   using Base::Base;
   using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   TableBus::ReadOnly table;
   TargetParams target;

@@ -4,12 +4,12 @@
 #include <chrono>
 #include <opencv2/core.hpp>
 
+#include "tact/core/data/topic.hpp"
+
 namespace modules
 {
 
-struct CamToDet
-{
-};
+using RawImage = tact::Topic<"RawImage">;
 
 /// 相机一帧。`CameraDevice` 发出，检测模块接收。
 struct ImageFrame

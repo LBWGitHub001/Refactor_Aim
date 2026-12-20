@@ -11,13 +11,14 @@ namespace modules
 {
 
 /// 底盘加速度时间表。`at(t)` 对 acc_x/y/z 线性插值，不堵塞。
-class ChassisStateMemory : public tact::GlobalMemory<io::ChassisState, ChassisStateTopic>
+class ChassisStateMemory : public tact::GlobalMemory<io::ChassisState, ChassisState>
 {
- public:
+public:
   /// @param capacity 条目数，默认 1000 对齐旧串口队列
   explicit ChassisStateMemory(std::size_t capacity = 1000)
-  : tact::GlobalMemory<io::ChassisState, ChassisStateTopic>(capacity)
-  {}
+  : tact::GlobalMemory<io::ChassisState, ChassisState>(capacity)
+  {
+  }
 
   /// 不堵塞插值。不足两帧或落在表外时夹到最近样本。
   ///
@@ -49,7 +50,7 @@ class ChassisStateMemory : public tact::GlobalMemory<io::ChassisState, ChassisSt
 namespace tact
 {
 template <>
-struct global_memory_impl<io::ChassisState, modules::ChassisStateTopic>
+struct global_memory_impl<io::ChassisState, modules::ChassisState>
 {
   using type = modules::ChassisStateMemory;
   static std::unique_ptr<type> make() { return std::make_unique<type>(); }

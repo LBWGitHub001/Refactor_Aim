@@ -5,6 +5,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -39,19 +40,21 @@ classify_model: assets/tiny_resnet.onnx
 Q_yaw: [9e6, 0]
 )");
   auto table = modules::ParamTable::from_yaml(node);
-  expect(table.get<int>("roi.x") == 420, "flatten roi.x");
-  expect(table.get<double>("ekf.m_ax") == 12.5, "flatten nested double");
-  expect(table.get<bool>("ekf.enable_ego_acc"), "flatten bool");
-  expect(table.get<std::vector<double>>("ekf.normal.p0").size() == 2, "flatten sequence");
-  expect(table.get<double>("fire_thresh") == 0.03125, "flatten fire_thresh");
-  expect(table.get<std::string>("enemy_color") == "blue", "flatten string");
+  expect(modules::param<int>(table, "roi.x") == 420, "flatten roi.x");
+  expect(modules::param<double>(table, "ekf.m_ax") == 12.5, "flatten nested double");
+  expect(modules::param<bool>(table, "ekf.enable_ego_acc"), "flatten bool");
   expect(
-    table.get<std::string>("classify_model") == "assets/tiny_resnet.onnx", "path stays string");
-  expect(table.get<std::vector<double>>("Q_yaw")[0] == 9e6, "scientific sequence");
+    modules::param<std::vector<double>>(table, "ekf.normal.p0").size() == 2, "flatten sequence");
+  expect(modules::param<double>(table, "fire_thresh") == 0.03125, "flatten fire_thresh");
+  expect(modules::param<std::string>(table, "enemy_color") == "blue", "flatten string");
+  expect(
+    modules::param<std::string>(table, "classify_model") == "assets/tiny_resnet.onnx",
+    "path stays string");
+  expect(modules::param<std::vector<double>>(table, "Q_yaw")[0] == 9e6, "scientific sequence");
   expect(table.generation() == 0, "initial generation");
 
   table.set("fire_thresh", 0.01);
-  expect(table.get<double>("fire_thresh") == 0.01, "set existing double");
+  expect(modules::param<double>(table, "fire_thresh") == 0.01, "set existing double");
   expect(table.generation() == 1, "generation after set");
 
   bool unknown_threw = false;
@@ -71,7 +74,7 @@ Q_yaw: [9e6, 0]
   }
   expect(type_threw, "set type change fails");
 
-  expect(std::abs(table.get<double>("yaw_offset") - 2.0) < 1e-12, "angle stored as degrees");
+  expect(std::abs(modules::param<double>(table, "yaw_offset") - 2.0) < 1e-12, "int key as double");
 
   if (failures == 0) {
     std::printf("param_table_test: ok\n");

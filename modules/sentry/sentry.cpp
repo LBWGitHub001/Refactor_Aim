@@ -8,6 +8,6 @@ namespace modules::perception
 template <typename App>
 void SentryModule<App>::run()
 {
-  if (const auto * frame = this->Port::template get<DetToTarget>()) process.apply(*frame);
+  if (const auto * frame = this->Port::template get<ArmorObservations>()) process.apply(*frame);
 }
 }  // namespace modules::perception

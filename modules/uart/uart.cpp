@@ -8,7 +8,7 @@ namespace modules
 template <typename App>
 void UartModule<App>::run()
 {
-  const io::GimbalCommand * cmd = this->Port::template get<PlanToUart>();
+  const io::GimbalCommand * cmd = this->Port::template get<AimCommand>();
   if (cmd == nullptr) {
     return;
   }

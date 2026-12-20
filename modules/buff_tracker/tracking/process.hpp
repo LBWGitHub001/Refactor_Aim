@@ -34,7 +34,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   using typename Base::GlobalAccess;
 
   SerialSamples samples;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
   TableBus::ReadOnly table;
   auto_aim::Calibration calibration;
   BuffParams aim;

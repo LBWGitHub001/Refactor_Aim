@@ -53,7 +53,7 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
 {
   using Base = tact::Process<PlannerModule<App, Policy>>;
   using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   SerialSamples samples;
   TableBus::ReadOnly table;

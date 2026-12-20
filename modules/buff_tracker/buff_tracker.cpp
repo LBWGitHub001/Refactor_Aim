@@ -8,13 +8,13 @@ namespace modules
 template <typename App>
 void BuffTracker<App>::run()
 {
-  const BuffFrame * frame = this->Port::template get<BuffToTrack>();
+  const BuffFrame * frame = this->Port::template get<BuffObservations>();
   if (frame == nullptr) {
     return;
   }
   auto command = process.apply(*frame);
   if (command.has_value()) {
-    this->Port::template send<PlanToUart>(std::move(*command));
+    this->Port::template send<AimCommand>(std::move(*command));
   }
 }
 }  // namespace modules

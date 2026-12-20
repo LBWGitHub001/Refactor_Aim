@@ -11,13 +11,14 @@ namespace modules
 {
 
 /// 云台状态时间表。`at(t)` 对相邻两帧 slerp 四元数、线性插 yaw/pitch，不堵塞。
-class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalStateTopic>
+class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalPose>
 {
- public:
+public:
   /// @param capacity 条目数，默认 1000 对齐旧串口队列
   explicit GimbalStateMemory(std::size_t capacity = 1000)
-  : tact::GlobalMemory<io::GimbalState, GimbalStateTopic>(capacity)
-  {}
+  : tact::GlobalMemory<io::GimbalState, GimbalPose>(capacity)
+  {
+  }
 
   /// 不堵塞插值。不足两帧或落在表外时夹到最近样本。
   ///
@@ -31,7 +32,8 @@ class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalState
         io::GimbalState out;
         out.mode = a.mode;
         out.yaw = static_cast<float>(
-          static_cast<double>(a.yaw) + k * (static_cast<double>(b.yaw) - static_cast<double>(a.yaw)));
+          static_cast<double>(a.yaw) +
+          k * (static_cast<double>(b.yaw) - static_cast<double>(a.yaw)));
         out.pitch = static_cast<float>(
           static_cast<double>(a.pitch) +
           k * (static_cast<double>(b.pitch) - static_cast<double>(a.pitch)));
@@ -51,7 +53,7 @@ class GimbalStateMemory : public tact::GlobalMemory<io::GimbalState, GimbalState
 namespace tact
 {
 template <>
-struct global_memory_impl<io::GimbalState, modules::GimbalStateTopic>
+struct global_memory_impl<io::GimbalState, modules::GimbalPose>
 {
   using type = modules::GimbalStateMemory;
   static std::unique_ptr<type> make() { return std::make_unique<type>(); }

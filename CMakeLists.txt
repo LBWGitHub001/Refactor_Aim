@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(auto_aim VERSION 0.1.0 LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -55,7 +55,7 @@ set(AUTO_AIM_WITH_INFER ${_infer_default} CACHE BOOL "Build YOLO / OpenVINO fron
 set(TACT_BUILD_EXAMPLES OFF CACHE BOOL "Build TacT examples")
 set(TACT_BUILD_TESTS OFF CACHE BOOL "Build TacT tests")
 set(TACT_VIEW_STRUCT ${AUTO_AIM_VIEW_STRUCT} CACHE BOOL "TacT structure graphs" FORCE)
-set(TACT_WITH_YAML ON CACHE BOOL "Enable TacT ParaServer")
+set(TACT_WITH_YAML ON CACHE BOOL "Enable TacT Parameter")
 add_subdirectory(library/TacT)
 
 if(AUTO_AIM_WITH_OMNISCOPE)

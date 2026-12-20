@@ -25,25 +25,25 @@ struct Probe : tact::Process<Parent>
 
 template <typename App>
 struct Consumer : tact::Module<
-                    App, tact::InputTrigger<modules::CamToDet>,
-                    tact::InPort<modules::ImageFrame, modules::CamToDet>>
+                    App, tact::InputTrigger<modules::RawImage>,
+                    tact::InPort<modules::ImageFrame, modules::RawImage>>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<modules::CamToDet>,
-    tact::InPort<modules::ImageFrame, modules::CamToDet>>;
+    App, tact::InputTrigger<modules::RawImage>,
+    tact::InPort<modules::ImageFrame, modules::RawImage>>;
   using typename Base::Port;
   explicit Consumer(App & app) : Base(app), process(*this) {}
   Probe<Consumer> process;
   void run() override
   {
-    if (const auto * frame = this->Port::template get<modules::CamToDet>()) process.apply(*frame);
+    if (const auto * frame = this->Port::template get<modules::RawImage>()) process.apply(*frame);
   }
 };
 
 struct Application : tact::Application<>
 {
   const std::string source = tools::project_path("configs/sentry_src.yaml");
-  modules::ParamsInitial<Application> params{*this, source};
+  modules::Parameters<Application> params{*this, source};
   modules::CameraDevice<Application> camera{*this};
   Consumer<Application> consumer{*this};
 };

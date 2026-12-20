@@ -15,12 +15,12 @@ namespace modules
 /// 新图像触发：同线程先推理再后处理，把装甲板帧交给选板。
 template <typename App>
 struct ArmorDetector : tact::Module<
-                         App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
-                         tact::OutPort<ArmorFrame, DetToTarget>>
+                         App, tact::InputTrigger<RawImage>, tact::InPort<ImageFrame, RawImage>,
+                         tact::OutPort<ArmorFrame, ArmorObservations>>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<CamToDet>, tact::InPort<ImageFrame, CamToDet>,
-    tact::OutPort<ArmorFrame, DetToTarget>>;
+    App, tact::InputTrigger<RawImage>, tact::InPort<ImageFrame, RawImage>,
+    tact::OutPort<ArmorFrame, ArmorObservations>>;
   using typename Base::Port;
 
   ArmorYOLOProcess<App> yolo;

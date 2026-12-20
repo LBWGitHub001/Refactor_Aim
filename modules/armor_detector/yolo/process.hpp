@@ -24,7 +24,7 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
 {
   using Base = tact::Process<ArmorDetector<App>>;
   using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   TableBus::ReadOnly table;
   auto_aim::DetectParams detect;

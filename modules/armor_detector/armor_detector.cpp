@@ -8,7 +8,7 @@ namespace modules
 template <typename App>
 void ArmorDetector<App>::run()
 {
-  const ImageFrame * frame = this->Port::template get<CamToDet>();
+  const ImageFrame * frame = this->Port::template get<RawImage>();
   if (frame == nullptr) {
     return;
   }
@@ -21,6 +21,6 @@ void ArmorDetector<App>::run()
     omniscope::plot_image(frame->img, {{"name", "detect"}});
   }
 #endif
-  this->Port::template send<DetToTarget>(std::move(out));
+  this->Port::template send<ArmorObservations>(std::move(out));
 }
 }  // namespace modules
