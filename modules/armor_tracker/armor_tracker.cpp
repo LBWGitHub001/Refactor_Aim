@@ -1,12 +1,12 @@
 #pragma once
 
 // 模板实现随模块声明一起实例化。
-#include "tracker.h"
+#include "armor_tracker.h"
 
 namespace modules
 {
 template <typename App, typename Policy>
-void TrackerModule<App, Policy>::run()
+void ArmorTracker<App, Policy>::run()
 {
   const ArmorFrame * frame = this->Port::template get<TargetToTrack>();
   if (frame == nullptr) {

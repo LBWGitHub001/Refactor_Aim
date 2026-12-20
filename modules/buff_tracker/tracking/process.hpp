@@ -1,61 +1,64 @@
 #pragma once
 
-#include <fmt/format.h>
-
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <omniscope/omniscope.hpp>
+#include <optional>
 #include <string>
 
-#include "modules/frame_pipeline.hpp"
 #include "Driver/serial_bus/protocol.hpp"
+#include "methods/detector/buff/buff_type.hpp"
 #include "methods/planner/buff/buff_aimer.hpp"
-#include "modules/detector/buff_frame.hpp"
+#include "methods/planner/trajectory.hpp"
 #include "methods/tracker/buff/buff_solver.hpp"
 #include "methods/tracker/buff/buff_target.hpp"
-#include "methods/detector/buff/buff_type.hpp"
+#include "modules/detector/buff_frame.hpp"
+#include "modules/frame_pipeline.hpp"
 #include "tools/img_tools.hpp"
-#include <omniscope/omniscope.hpp>
-#include "tools/yaml.hpp"
 #include "tools/math_tools.hpp"
-#include "methods/planner/trajectory.hpp"
+#include "tools/yaml.hpp"
 
-namespace modules::buff
+namespace modules
 {
-using namespace std::chrono_literals;
 
-/// 运行时资源在启动阶段创建，导出结构时无需连接外设。
-template <typename Parent>
-struct BuffProcess : tact::Process<Parent>
+template <typename App>
+struct BuffTracker;
+
+/// 解算、跟踪并瞄准。命令交给父模块的 OutPort，不在本过程写串口。
+template <typename App>
+struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
 {
-  using tact::Process<Parent>::Process;
-  using typename tact::Process<Parent>::GlobalAccess;
+  using Base = tact::Process<BuffTracker<App>>;
+  using typename Base::GlobalAccess;
+
   SerialSamples samples;
   tact::GlobalBus<auto_aim::Calibration, CalibrationTopic>::ReadOnly calibration;
   tact::GlobalBus<BuffParams, BuffParamsTopic>::ReadOnly aim;
-  void init() override
-  {
-    CREATE_GLOBAL_BUS(samples.gimbal);
-    CREATE_GLOBAL_BUS(calibration);
-    CREATE_GLOBAL_BUS(aim);
-    state = std::make_unique<State>(*this);
-  }
 
   struct State
   {
-    BuffProcess & owner;
+    BuffTrackingProcess & owner;
     auto_buff::Solver solver;
     auto_buff::SmallTarget target;
     auto_buff::Aimer aimer;
 
-    explicit State(BuffProcess & process)
+    explicit State(BuffTrackingProcess & process)
     : owner(process), solver(process.calibration.value()), aimer(process.aim.value())
     {
     }
 
-    void apply(const BuffFrame & frame)
+    /// 有云台姿态才规划；没有姿态这一拍不下发。
+    ///
+    /// @param frame 检测输出的能量机关观测
+    /// @return 有姿态时带控制量的云台命令
+    std::optional<io::GimbalCommand> apply(const BuffFrame & frame)
     {
       auto img = frame.image.img;
       auto t = frame.image.timestamp;
       const auto pose = owner.samples.at(t);
-      if (!pose) return;
+      if (!pose) {
+        return std::nullopt;
+      }
       const auto q = pose->q;
       const auto gs = *owner.samples.gimbal.latest();
 
@@ -82,7 +85,6 @@ struct BuffProcess : tact::Process<Parent>
       command.pitch = plan.pitch;
       command.pitch_vel = plan.pitch_vel;
       command.pitch_acc = plan.pitch_acc;
-      owner.parent().send_command(command);
       // -------------- 调试输出 --------------
 
       nlohmann::json data;
@@ -163,11 +165,26 @@ struct BuffProcess : tact::Process<Parent>
 
       omniscope::plot(data);
       omniscope::plot_image(img, {{"name", "result"}});
+      return command;
     }
   };
 
   std::unique_ptr<State> state;
 
-  void apply(const BuffFrame & frame) { state->apply(frame); }
+  /// @param parent 父跟踪 Module
+  explicit BuffTrackingProcess(BuffTracker<App> & parent) : Base(parent) {}
+
+  void init() override
+  {
+    CREATE_GLOBAL_BUS(samples.gimbal);
+    CREATE_GLOBAL_BUS(calibration);
+    CREATE_GLOBAL_BUS(aim);
+    state = std::make_unique<State>(*this);
+  }
+
+  /// @param frame 检测输出的能量机关观测
+  /// @return 有云台姿态时带控制量；没有姿态则为空
+  std::optional<io::GimbalCommand> apply(const BuffFrame & frame) { return state->apply(frame); }
 };
-}  // namespace modules::buff
+
+}  // namespace modules

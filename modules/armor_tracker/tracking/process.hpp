@@ -13,13 +13,13 @@ namespace modules
 {
 
 template <typename App, typename Policy>
-struct TrackerModule;
+struct ArmorTracker;
 
 /// 跟踪器引用求解器，两者由同一过程持有并按相反顺序释放。
 template <typename App, typename Policy>
-struct TrackingProcess : tact::Process<TrackerModule<App, Policy>>
+struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
 {
-  using Base = tact::Process<TrackerModule<App, Policy>>;
+  using Base = tact::Process<ArmorTracker<App, Policy>>;
   using typename Base::GlobalAccess;
 
   std::unique_ptr<auto_aim::Solver> solver;
@@ -28,7 +28,7 @@ struct TrackingProcess : tact::Process<TrackerModule<App, Policy>>
   tact::GlobalBus<auto_aim::TrackParams, TrackParamsTopic>::ReadOnly params;
 
   /// @param parent 父跟踪 Module
-  explicit TrackingProcess(TrackerModule<App, Policy> & parent) : Base(parent) {}
+  explicit ArmorTrackingProcess(ArmorTracker<App, Policy> & parent) : Base(parent) {}
 
   void init() override
   {
@@ -43,6 +43,9 @@ struct TrackingProcess : tact::Process<TrackerModule<App, Policy>>
   }
 
   /// 用图像时刻的云台姿态解算并跟踪。没有姿态时只回传本帧装甲板。
+  ///
+  /// @param frame 选板后的装甲板帧
+  /// @return 最新目标可为空；规划空目标时不下发
   TrackFrame apply(const ArmorFrame & frame)
   {
     TrackFrame out;
@@ -60,6 +63,10 @@ struct TrackingProcess : tact::Process<TrackerModule<App, Policy>>
   }
 
   /// 把当前目标和规划瞄准点画回原图。
+  ///
+  /// @param img 本帧图像
+  /// @param target 当前跟踪状态
+  /// @param projection 规划瞄准点；空指针表示本拍不画红框
   void draw(cv::Mat img, const auto_aim::TrackState & target, const Eigen::Vector4d * projection)
   {
     for (const auto & xyza : target.armor_xyza_list()) {

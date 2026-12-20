@@ -8,10 +8,10 @@
 #include "apps/params_initial.hpp"
 #include "devices/camera/camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
+#include "modules/armor_tracker/armor_tracker.h"
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/target/target.h"
-#include "modules/tracker/tracker.h"
 #include "modules/uart/uart.h"
 
 namespace auto_aim_debug_mpc
@@ -24,7 +24,7 @@ struct Application : apps::Application
   modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};
   modules::UartModule<Application> uart{*this};
-  modules::TrackerModule<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
+  modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
   modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy> planner{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
@@ -36,7 +36,7 @@ struct Application : apps::Application
 static_assert(tact::check_application<
               modules::CameraDevice<Application>, modules::UartModule<Application>,
               modules::ArmorDetector<Application>, modules::TargetModule<Application>,
-              modules::TrackerModule<Application, modules::gimbal_mpc::TrackingPolicy>,
+              modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,
               modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy>>());
 
 }  // namespace auto_aim_debug_mpc

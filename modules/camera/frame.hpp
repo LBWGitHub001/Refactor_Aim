@@ -2,7 +2,6 @@
 #define MODULES_CAMERA_FRAME_HPP
 
 #include <chrono>
-
 #include <opencv2/core.hpp>
 
 #include "Driver/hikCamera/camera_params.hpp"
@@ -11,10 +10,14 @@ namespace modules
 {
 
 /// 相机的图像流和初始化参数分别使用不同的 Topic。
-struct CamToDet {};
-struct CameraParamsTopic {};
+struct CamToDet
+{
+};
+struct CameraParamsTopic
+{
+};
 
-/// 相机一帧。`CameraDevice` 发出，`ArmorDetector` 接收。
+/// 相机一帧。`CameraDevice` 发出，检测模块接收。
 struct ImageFrame
 {
   cv::Mat img;

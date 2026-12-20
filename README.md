@@ -11,9 +11,9 @@ Application
   ParamsInitial          Initial / ParaServer，init 里读 YAML 并 publish
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartModule             Module；serialPro 自持线程收，框架线程发
-  ArmorDetector         InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
+  ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
   TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
-  TrackerModule          InputTrigger，同线程调 TrackingProcess
+  ArmorTracker           InputTrigger，同线程调 ArmorTrackingProcess
   PlannerModule          Timer 10ms，同线程调 PlanProcess
 ```
 
@@ -26,12 +26,13 @@ Application
 
 - `ArmorDetector` 中的 `ArmorYOLOProcess` 负责预处理和推理，`ArmorPostProcess` 按模型解码、去重并修正角点。
 - `BuffDetector` 中的 `BuffYOLOProcess` 生成原始张量，`BuffPostProcess` 选择候选框、解码关键点并关联旋转中心。两类检测器都保留帧号和采集时间，未命中时发送空观测。
+- `ArmorTracker` 用选板结果做跟踪，`BuffTracker` 消费 `BuffToTrack` 观测帧。命令都走端口，不 `parent()` 找兄弟。
 
 ## 组件复用
 
 应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
 
-`mpc_debug`、`auto_aim_debug_mpc` 和 `waggle` 共用 `TrackerModule` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
+`mpc_debug`、`auto_aim_debug_mpc` 和 `waggle` 共用 `ArmorTracker` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
 
 ## 应用退出
 
@@ -80,7 +81,7 @@ ctest --test-dir build --output-on-failure
 | `mpc_debug` | 相机、串口、检测、跟踪和规划 |
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
-| `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 发送观测帧，启动时须指定 YAML |
+| `auto_buff_debug_mpc` | BuffDetector 经 BuffToTrack 交给 BuffTracker，启动时须指定 YAML |
 | `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
 
 启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。

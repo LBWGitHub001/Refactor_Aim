@@ -5,12 +5,11 @@
 #include <utility>
 
 #include "apps/application.hpp"
-#include "modules/uart/uart.h"
-#include "devices/camera/camera_device.hpp"
 #include "apps/params_initial.hpp"
-#include "modules/buff/buff.h"
-
+#include "devices/camera/camera_device.hpp"
 #include "modules/buff_detector/buff_detector.h"
+#include "modules/buff_tracker/buff_tracker.h"
+#include "modules/uart/uart.h"
 
 namespace auto_buff_debug_mpc
 {
@@ -21,7 +20,7 @@ struct Application : apps::Application
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
   modules::BuffDetector<Application> detector{*this};
-  modules::buff::BuffModule<Application> pipeline{*this};
+  modules::BuffTracker<Application> tracker{*this};
 
   explicit Application(std::string path = "configs/sentry_src.yaml")
   : params(*this, std::move(path))
@@ -31,7 +30,7 @@ struct Application : apps::Application
 
 static_assert(tact::check_application<
               modules::CameraDevice<Application>, modules::UartModule<Application>,
-              modules::BuffDetector<Application>, modules::buff::BuffModule<Application>>());
+              modules::BuffDetector<Application>, modules::BuffTracker<Application>>());
 
 }  // namespace auto_buff_debug_mpc
 

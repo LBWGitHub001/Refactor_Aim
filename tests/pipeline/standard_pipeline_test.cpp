@@ -104,7 +104,7 @@ struct IndependentAssembly : tact::Application<>
   modules::UartModule<IndependentAssembly> transport{*this};
   modules::ArmorDetector<IndependentAssembly> inference{*this};
   modules::TargetModule<IndependentAssembly> selector{*this};
-  modules::TrackerModule<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> tracking{*this};
+  modules::ArmorTracker<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> tracking{*this};
   modules::PlannerModule<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> planning{*this};
 };
 
@@ -149,7 +149,7 @@ int main()
     expect(info.find("CameraDevice") != std::string::npos, "struct_info CameraDevice");
     expect(info.find("UartModule") != std::string::npos, "struct_info UartModule");
     expect(info.find("ArmorDetector") != std::string::npos, "struct_info ArmorDetector");
-    expect(info.find("TrackerModule") != std::string::npos, "struct_info TrackerModule");
+    expect(info.find("ArmorTracker") != std::string::npos, "struct_info ArmorTracker");
     expect(info.find("PlannerModule") != std::string::npos, "struct_info PlannerModule");
   }
 

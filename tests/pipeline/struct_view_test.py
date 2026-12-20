@@ -45,7 +45,7 @@ if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
         "modules::ArmorYOLOProcess",
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
-        "modules::TrackingProcess",
+        "modules::ArmorTrackingProcess",
         "modules::PlanProcess",
         "modules::SendProcess",
     }, processes
@@ -100,7 +100,7 @@ else:
         expected.append("modules::TargetToTrack")
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
         target = siblings["modules::TargetModule"]
-        tracker = siblings["modules::TrackerModule"]
+        tracker = siblings["modules::ArmorTracker"]
         selectors = [
             n for n in nodes.values() if n["name"].startswith("modules::SelectProcess<")
         ]
