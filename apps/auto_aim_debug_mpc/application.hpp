@@ -17,6 +17,7 @@
 
 namespace auto_aim_debug_mpc
 {
+
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : tact::Application<>
 {
@@ -28,17 +29,20 @@ struct Application : tact::Application<>
   modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
   modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy> planner{*this};
 
+  /// @param path 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string path = "configs/sentry_src.yaml")
   : params(*this, std::move(path))
   {
   }
 };
 
-static_assert(tact::check_application<
-              modules::CameraDevice<Application>, modules::UartModule<Application>,
-              modules::ArmorDetector<Application>, modules::TargetModule<Application>,
-              modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,
-              modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy>>());
+static_assert(
+  tact::check_application<
+    modules::CameraDevice<Application>, modules::UartModule<Application>,
+    modules::ArmorDetector<Application>, modules::TargetModule<Application>,
+    modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,
+    modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy>>(),
+  "auto_aim_debug_mpc 端口必须 1-1");
 
 }  // namespace auto_aim_debug_mpc
 

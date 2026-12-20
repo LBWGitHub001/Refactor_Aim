@@ -22,23 +22,17 @@ namespace mpc_debug
 struct Application : tact::Application<>
 {
   modules::Parameters<Application> params;
-  modules::CameraDevice<Application> camera;
-  modules::UartModule<Application> uart;
-  modules::ArmorDetector<Application> detector;
+  modules::CameraDevice<Application> camera{*this};
+  modules::UartModule<Application> uart{*this};
+  modules::ArmorDetector<Application> detector{*this};
   modules::TargetModule<Application> target{*this};
-  modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker;
-  modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy> planner;
-
-  Application() : Application(std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml") {}
+  modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
+  modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy> planner{*this};
 
   /// @param source 配置文件路径，或带换行的 YAML 文本
-  explicit Application(std::string source)
-  : params(*this, std::move(source)),
-    camera(*this),
-    uart(*this),
-    detector(*this),
-    tracker(*this),
-    planner(*this)
+  explicit Application(
+    std::string source = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml")
+  : params(*this, std::move(source))
   {
   }
 };

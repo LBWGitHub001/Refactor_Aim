@@ -14,7 +14,7 @@
 #include "methods/tracker/kalman_markers.hpp"
 #endif
 #include "Driver/serial_bus/protocol.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"

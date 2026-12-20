@@ -1,11 +1,11 @@
 #ifndef MODULES_AUTO_AIM_GIMBAL_MPC_HPP
 #define MODULES_AUTO_AIM_GIMBAL_MPC_HPP
 
-#include <omniscope/omniscope.hpp>
+#include <nlohmann/json.hpp>
 
 #include "Driver/serial_bus/protocol.hpp"
 #include "methods/tracker/tracker.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/topics.hpp"
 
 namespace modules::gimbal_mpc

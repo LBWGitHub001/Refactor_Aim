@@ -14,6 +14,7 @@
 
 namespace sentry_multithread
 {
+
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : tact::Application<>
 {
@@ -21,8 +22,9 @@ struct Application : tact::Application<>
   modules::CameraDevice<Application> camera{*this};
   modules::UartModule<Application> uart{*this};
   modules::ArmorDetector<Application> detector{*this};
-  modules::perception::SentryModule<Application> pipeline{*this};
+  modules::perception::SentryModule<Application> sentry{*this};
 
+  /// @param path 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string path = "configs/sentry_src.yaml")
   : params(*this, std::move(path))
   {
@@ -32,7 +34,8 @@ struct Application : tact::Application<>
 static_assert(
   tact::check_application<
     modules::CameraDevice<Application>, modules::UartModule<Application>,
-    modules::ArmorDetector<Application>, modules::perception::SentryModule<Application>>());
+    modules::ArmorDetector<Application>, modules::perception::SentryModule<Application>>(),
+  "sentry_multithread 端口必须 1-1");
 
 }  // namespace sentry_multithread
 

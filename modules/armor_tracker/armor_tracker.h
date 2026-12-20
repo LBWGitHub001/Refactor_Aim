@@ -23,11 +23,11 @@ template <typename App, typename Policy>
 struct ArmorTracker
 : tact::Module<
     App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
-    tact::InPort<AimDebug, tact::Topic<"AimDebug">>, tact::OutPort<TrackFrame, TrackedTarget>>
+    tact::InPort<AimDebug, AimDebugTopic>, tact::OutPort<TrackFrame, TrackedTarget>>
 {
   using Base = tact::Module<
     App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
-    tact::InPort<AimDebug, tact::Topic<"AimDebug">>, tact::OutPort<TrackFrame, TrackedTarget>>;
+    tact::InPort<AimDebug, AimDebugTopic>, tact::OutPort<TrackFrame, TrackedTarget>>;
   using typename Base::Port;
 
   ArmorTrackingProcess<App, Policy> process;

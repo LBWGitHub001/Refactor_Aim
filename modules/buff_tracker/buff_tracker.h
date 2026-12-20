@@ -1,7 +1,7 @@
 #pragma once
 
 #include "modules/buff_tracker/tracking/process.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/uart/topics.hpp"
 #include "modules/tact.hpp"
 
 namespace modules

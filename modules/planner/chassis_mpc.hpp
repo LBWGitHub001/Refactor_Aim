@@ -1,10 +1,13 @@
 #ifndef MODULES_AUTO_AIM_CHASSIS_MPC_HPP
 #define MODULES_AUTO_AIM_CHASSIS_MPC_HPP
 
+#include <nlohmann/json.hpp>
+#ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
+#endif
 
 #include "methods/tracker/tracker.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/topics.hpp"
 
 namespace modules::chassis_mpc
@@ -41,7 +44,9 @@ struct TrackingPolicy
       }
     }
     if (!armors.empty()) motion["measure_yaw"] = armors.front().yaw_raw;
+#ifdef AUTO_AIM_WITH_OMNISCOPE
     omniscope::plot(motion);
+#endif
     return targets;
   }
 

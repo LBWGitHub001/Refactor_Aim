@@ -1,9 +1,9 @@
-#include "modules/frame_pipeline.hpp"
-
 #include <chrono>
 #include <iostream>
 
 #include "apps/auto_aim_debug_mpc/application.hpp"
+#include "devices/camera/camera_device.hpp"
+#include "modules/params/parameters.hpp"
 
 namespace
 {

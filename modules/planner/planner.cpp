@@ -11,7 +11,7 @@ void PlannerModule<App, Policy>::run()
   const TrackFrame * in = this->Port::template get<TrackedTarget>();
   static const TrackFrame empty;
   PlanTick tick = plan.apply(in ? *in : empty);
-  this->Port::template send<tact::Topic<"AimDebug">>(std::move(tick.debug));
+  this->Port::template send<AimDebugTopic>(std::move(tick.debug));
   if (tick.command.has_value()) {
     this->Port::template send<AimCommand>(std::move(*tick.command));
   }

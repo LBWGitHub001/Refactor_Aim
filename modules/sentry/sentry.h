@@ -1,6 +1,7 @@
 #pragma once
 
 #include "modules/sentry/perception/process.hpp"
+#include "modules/uart/topics.hpp"
 
 namespace modules::perception
 {

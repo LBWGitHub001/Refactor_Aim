@@ -6,7 +6,7 @@
 
 #include "methods/tracker/tracker.hpp"
 #include "modules/detector/frame.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/topics.hpp"
 #include "tools/img_tools.hpp"

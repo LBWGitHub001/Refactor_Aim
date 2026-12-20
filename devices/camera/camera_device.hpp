@@ -1,5 +1,5 @@
-#ifndef MODULES_CAMERA_CAMERA_MODULE_HPP
-#define MODULES_CAMERA_CAMERA_MODULE_HPP
+#ifndef DEVICES_CAMERA_CAMERA_DEVICE_HPP
+#define DEVICES_CAMERA_CAMERA_DEVICE_HPP
 
 #include <memory>
 #include <mutex>
@@ -85,4 +85,4 @@ private:
 
 }  // namespace modules
 
-#endif  // MODULES_CAMERA_CAMERA_MODULE_HPP
+#endif  // DEVICES_CAMERA_CAMERA_DEVICE_HPP

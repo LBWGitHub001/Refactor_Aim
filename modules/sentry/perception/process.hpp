@@ -7,8 +7,9 @@
 #include <future>
 #include <memory>
 #include <mutex>
-#include <nlohmann/json.hpp>
+#ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
+#endif
 #include <opencv2/opencv.hpp>
 #include <thread>
 
@@ -21,10 +22,12 @@
 #include "methods/planner/aimer.hpp"
 #include "methods/shooter/shooter.hpp"
 #include "methods/target/target.hpp"
+#ifdef AUTO_AIM_WITH_OMNISCOPE
 #include "methods/tracker/kalman_markers.hpp"
+#endif
 #include "methods/tracker/solver/solver.hpp"
 #include "methods/tracker/tracker.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"
 #include "tools/math_tools.hpp"
@@ -129,9 +132,11 @@ struct SentryProcess : tact::Process<Parent>
       auto_aim::Target::rank(armors);
       auto [switch_target, targets] = tracker.track(detection_queue, armors, timestamp);
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
       if (!targets.empty()) {
         omniscope::plot_markers(tools::viz::kalman_markers(targets.front()));
       }
+#endif
 
       io::Command command{false, false, 0, 0};
 

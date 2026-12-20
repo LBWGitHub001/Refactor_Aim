@@ -20,7 +20,7 @@ void ArmorTracker<App, Policy>::run()
   TrackFrame out = process.apply(*frame);
 #ifdef AUTO_AIM_WITH_OMNISCOPE
   if (out.target.has_value()) {
-    const AimDebug * aim = this->Port::template get<tact::Topic<"AimDebug">>();
+    const AimDebug * aim = this->Port::template get<AimDebugTopic>();
     const Eigen::Vector4d * projection = (aim != nullptr && aim->valid) ? &aim->xyza : nullptr;
     process.draw(frame->image.img, *out.target, projection);
     omniscope::plot_markers(tools::viz::kalman_markers(*out.target));

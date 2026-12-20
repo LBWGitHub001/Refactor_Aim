@@ -2,8 +2,10 @@
 
 #include <cstdint>
 #include <memory>
+#ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
+#endif
 #include <optional>
 #include <string>
 
@@ -14,7 +16,7 @@
 #include "methods/tracker/buff/buff_solver.hpp"
 #include "methods/tracker/buff/buff_target.hpp"
 #include "modules/detector/buff_frame.hpp"
-#include "modules/frame_pipeline.hpp"
+#include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"
 #include "tools/math_tools.hpp"
@@ -98,6 +100,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
       command.pitch_acc = plan.pitch_acc;
       // -------------- 调试输出 --------------
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
       nlohmann::json data;
 
       // buff原始观测数据
@@ -110,6 +113,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
         data["buff_pitch"] = p.ypr_in_world[1] * 57.3;
         data["buff_roll"] = p.ypr_in_world[2] * 57.3;
       }
+#endif
 
       if (power_runes && !target.is_unsolve()) {
         auto & p = power_runes.value();
@@ -139,6 +143,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
         tools::draw_points(
           img, std::vector<cv::Point2f>(image_points.begin() + 4, image_points.end()), {255, 0, 0});
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
         // 观测器内部数据
         Eigen::VectorXd x = target.ekf_x();
         data["R_yaw"] = x[0];
@@ -156,8 +161,10 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
           data["fi"] = x[9];
           data["spd0"] = target.spd;
         }
+#endif
       }
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
       // 云台响应情况
       data["gimbal_yaw"] = gs.yaw * 57.3;
       data["gimbal_pitch"] = gs.pitch * 57.3;
@@ -176,6 +183,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
 
       omniscope::plot(data);
       omniscope::plot_image(img, {{"name", "result"}});
+#endif
       return command;
     }
   };

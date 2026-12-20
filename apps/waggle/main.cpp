@@ -1,7 +1,9 @@
-#include <omniscope/omniscope.hpp>
-
 #include "application.hpp"
 #include "tact/component/config_path.hpp"
+
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <omniscope/omniscope.hpp>
+#endif
 
 int main(int argc, char ** argv)
 {
@@ -11,9 +13,10 @@ int main(int argc, char ** argv)
   {
     waggle::Application app(path);
     app.init();
-
     app.spin();
   }
+#ifdef AUTO_AIM_WITH_OMNISCOPE
   omniscope::shutdown();
+#endif
   return 0;
 }

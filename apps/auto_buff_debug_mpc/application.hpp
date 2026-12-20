@@ -14,6 +14,7 @@
 
 namespace auto_buff_debug_mpc
 {
+
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : tact::Application<>
 {
@@ -23,15 +24,18 @@ struct Application : tact::Application<>
   modules::BuffDetector<Application> detector{*this};
   modules::BuffTracker<Application> tracker{*this};
 
+  /// @param path 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string path = "configs/sentry_src.yaml")
   : params(*this, std::move(path))
   {
   }
 };
 
-static_assert(tact::check_application<
-              modules::CameraDevice<Application>, modules::UartModule<Application>,
-              modules::BuffDetector<Application>, modules::BuffTracker<Application>>());
+static_assert(
+  tact::check_application<
+    modules::CameraDevice<Application>, modules::UartModule<Application>,
+    modules::BuffDetector<Application>, modules::BuffTracker<Application>>(),
+  "auto_buff_debug_mpc 端口必须 1-1");
 
 }  // namespace auto_buff_debug_mpc
 

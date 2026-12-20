@@ -20,6 +20,7 @@ namespace modules
 {
 
 using TrackedTarget = tact::Topic<"TrackedTarget">;
+using AimDebugTopic = tact::Topic<"AimDebug">;
 
 /// 跟踪输出：最新目标可为空。规划空目标时不下发。
 struct TrackFrame
