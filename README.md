@@ -2,7 +2,7 @@
 
 RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织：Methods 只写算法，接口不受 TacT 约束；Modules 把算法接到 TacT 并做格式兼容；Application 只串联 Modules、Device 和 Initial。
 
-装配单位仍是 TacT 组件：Application、Initial、Device、Module、Process。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口是 UART Module。
+装配单位仍是 TacT 组件：Application、Initial、Device、Module、Process。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口收是 Device，串口发是 Module，底层共用同一个 `io::UartPort`。
 
 ## mpc_debug 组件
 
@@ -10,7 +10,8 @@ RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织
 Application
   Parameters             Module / Parameter，启动时把 YAML 展平为 ParamTable，运行期改已有键
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
-  UartModule             Module；serialPro 自持线程收，框架线程发
+  UartRxDevice           Device，持有唯一 `io::UartPort`，自持读线程只写 GSM
+  UartTxModule           Module；`InputTrigger<AimCommand>` 对同一份口写出
   ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
   TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
   ArmorTracker           InputTrigger，同线程调 ArmorTrackingProcess
@@ -19,7 +20,8 @@ Application
 
 - 检测 / 选板 / 跟踪 / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
 - 相机是 **Device**。运行目标由设备在 `init()` 中启动采集线程，框架只调度 Module。
-- UART 是 **Module**：收走 serialPro `spin(true)`，发走 `InputTrigger<AimCommand>`。
+- 串口收是 **Device**：构造时创建这一份 `io::UartPort`，`init()` 打开并注册收回调，只写云台、底盘和裁判 GSM。
+- 串口发是 **Module**：框架线程在 `AimCommand` 到达时对同一份口调 `write_command`。打开、停机写零命令和关口只走收端。
 - 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `AimCommand`，不 `parent()` 找兄弟。
 
 ## 检测模块
@@ -42,7 +44,7 @@ Application
 
 ## 串口与相机
 
-所有应用共用 `UartModule`。接收端由 serialPro 按帧 ID 分发，模块只在初始化时绑定 TacT 全局共享内存（GSM），运行时通过只读句柄取样。
+所有应用共用 `UartRxDevice` 与 `UartTxModule`，底层是同一份 `io::UartPort`：`open_and_spin` 起读线程，`write_command` 写 `0x81`。接收端由 serialPro 按帧 ID 分发，收端只在初始化时绑定 TacT 全局共享内存（GSM），运行时跟踪和规划通过只读句柄取样。
 
 | 帧 ID | 数据 | 传递方式 |
 | --- | --- | --- |
@@ -53,7 +55,7 @@ Application
 
 现有 13 字节云台载荷不提供弹速、弹丸计数和角速度。对应字段为零，算法沿用各自的缺省处理。原 CAN 板和旧云台串口的固件需要适配以上帧协议。
 
-主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；`CameraDevice` 位于 `devices/camera`，`ImageFrame` 位于 `modules/camera`。哨兵的辅助 USB 相机位于 `Driver/usbcamera`。
+主相机使用 `Driver/hikCamera` 的海康 SDK，配置名为 `hikCamera`，兼容原有的 `hikrobot`；`CameraDevice` 位于 `devices/camera`，`ImageFrame` 位于 `modules/camera`。哨兵的四路 USB 相机是 `UsbCameraDevice`（`devices/usb_camera`），ROS 导航是 `NavigationDevice`（`devices/navigation`）；`SentryProcess` 只拿指针拉流、订阅敌情并发布目标。
 
 ## 依赖方向
 
@@ -78,11 +80,11 @@ ctest --test-dir build --output-on-failure
 
 | 应用 | 主要组件 |
 | --- | --- |
-| `mpc_debug` | 相机、串口、检测、跟踪和规划 |
+| `mpc_debug` | 相机、串口收/发、检测、跟踪和规划 |
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
 | `auto_buff_debug_mpc` | BuffDetector 经 BuffObservations 交给 BuffTracker，启动时须指定 YAML |
-| `sentry_multithread` | 检测结果触发全向感知和决策，运行入口连接 ROS 2 |
+| `sentry_multithread` | 四路 USB Device、导航 Device，检测结果触发全向感知和决策；运行入口连接 ROS 2 |
 
 启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。
 
@@ -105,5 +107,5 @@ cmake --build build --target auto_aim_struct_view -j 4
 ## 驱动与组件边界
 
 - Driver 只提供硬件接口、协议、参数结构和设备所需的线程或回调。驱动独立于 TacT，调用方可以直接使用普通 C++ 接口。
-- 参数服务器负责把项目配置展平为键值表。设备和串口模块负责 TacT 生命周期、端口和 GSM 接线。
+- 参数服务器负责把项目配置展平为键值表。设备和串口组件负责 TacT 生命周期、端口和 GSM 接线。
 - modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用，并把 Methods 的自由接口转成 Topic 载荷。独立算法放在 methods，不得依赖 TacT 或 modules。
