@@ -10,13 +10,12 @@ namespace modules
 /// 检测结果触发跟踪。命令走 `AimCommand`，不在本线程写串口。
 template <typename App>
 struct BuffTracker : tact::Module<
-                       App, tact::InputTrigger<BuffObservations>,
-                       tact::InPort<BuffFrame, BuffObservations>, CommandOutput>
+                       App, tact::Listen<"BuffObservations">,
+                       tact::InPort<BuffFrame, "BuffObservations">, CommandOutput>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<BuffObservations>, tact::InPort<BuffFrame, BuffObservations>,
+    App, tact::Listen<"BuffObservations">, tact::InPort<BuffFrame, "BuffObservations">,
     CommandOutput>;
-  using typename Base::Port;
 
   BuffTrackingProcess<App> process;
 

@@ -12,13 +12,12 @@ namespace modules
 /// 命令走 `AimCommand`，画点走 `AimDebugTopic`，不在本线程写串口。
 template <typename App, typename Policy>
 struct PlannerModule : tact::Module<
-                         App, tact::Timer<10>, tact::InPort<TrackFrame, TrackedTarget>,
-                         tact::OutPort<AimDebug, AimDebugTopic>, CommandOutput>
+                         App, tact::Timer<10>, tact::InPort<TrackFrame, "TrackedTarget">,
+                         tact::OutPort<AimDebug, "AimDebug">, CommandOutput>
 {
   using Base = tact::Module<
-    App, tact::Timer<10>, tact::InPort<TrackFrame, TrackedTarget>,
-    tact::OutPort<AimDebug, AimDebugTopic>, CommandOutput>;
-  using typename Base::Port;
+    App, tact::Timer<10>, tact::InPort<TrackFrame, "TrackedTarget">,
+    tact::OutPort<AimDebug, "AimDebug">, CommandOutput>;
 
   PlanProcess<App, Policy> plan;
 

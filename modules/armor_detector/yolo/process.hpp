@@ -23,10 +23,8 @@ template <typename App>
 struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
 {
   using Base = tact::Process<ArmorDetector<App>>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   auto_aim::DetectParams detect;
   std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::YOLO> model;
@@ -36,7 +34,7 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(table);
     detect = assemble_detect(table.value());
     generation = table.value().generation();
   }

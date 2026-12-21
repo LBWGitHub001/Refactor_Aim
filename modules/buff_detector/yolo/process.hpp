@@ -22,10 +22,8 @@ template <typename App>
 struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 {
   using Base = tact::Process<BuffDetector<App>>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   BuffModelParams model_params;
   std::unique_ptr<auto_buff::YOLO11_BUFF> model;
 
@@ -34,7 +32,7 @@ struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(table);
     model_params = assemble_buff_model(table.value());
   }
 

@@ -52,11 +52,9 @@ template <typename App, typename Policy>
 struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
 {
   using Base = tact::Process<PlannerModule<App, Policy>>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   SerialSamples samples;
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   auto_aim::PlannerParams planner_params;
   std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::Planner> planner;
@@ -68,11 +66,11 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(samples.gimbal);
+    this->InitBus(samples.gimbal);
     if constexpr (Policy::kChassis) {
-      CREATE_GLOBAL_BUS(samples.chassis);
+      this->InitBus(samples.chassis);
     }
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(table);
     planner_params = assemble_planner(table.value());
     generation = table.value().generation();
     planner = std::make_unique<auto_aim::Planner>(planner_params);

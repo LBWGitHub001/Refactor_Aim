@@ -29,15 +29,11 @@ template <typename App>
 struct UartRxDevice : tact::Device<App>
 {
   using Base = tact::Device<App>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
-  using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalPose>;
-  using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisState>;
 
-  TableBus::ReadOnly table_;
-  GimbalBus * gimbal_bus = nullptr;
-  ChassisBus * chassis_bus = nullptr;
-  tact::GlobalBus<io::ReferenceState, RefereeState> * reference_bus = nullptr;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
+  tact::GlobalRW<io::GimbalState, "GimbalPose"> gimbal_bus;
+  tact::GlobalRW<io::ChassisState, "ChassisState"> chassis_bus;
+  tact::GlobalRW<io::ReferenceState, "RefereeState"> reference_bus;
 
   /// @param parent 装配根
   explicit UartRxDevice(App & parent) : Base(parent)
@@ -52,10 +48,7 @@ struct UartRxDevice : tact::Device<App>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table_);
-    CREATE_GLOBAL_BUS(gimbal_bus);
-    CREATE_GLOBAL_BUS(chassis_bus);
-    CREATE_GLOBAL_BUS(reference_bus);
+    this->InitBus(table_, gimbal_bus, chassis_bus, reference_bus);
     this->template mark_global_write<io::GimbalState, GimbalPose>();
     this->template mark_global_write<io::ChassisState, ChassisState>();
     this->template mark_global_write<io::ReferenceState, RefereeState>();
@@ -80,7 +73,7 @@ struct UartRxDevice : tact::Device<App>
     receiver.registerCallback(io::ChassisMsg, chassis);
     receiver.registerCallback(io::ChassisAccMsg, chassis);
     receiver.registerCallback(io::ReferenceMsg, [this](const io::ReferenceToVision & msg) {
-      reference_bus->put(
+      reference_bus.put(
         to_ts(std::chrono::steady_clock::now()), io::ReferenceState{msg.right_down != 0});
     });
   }
@@ -103,7 +96,7 @@ struct UartRxDevice : tact::Device<App>
     const io::GimbalState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    gimbal_bus->put(to_ts(t), state);
+    gimbal_bus.put(to_ts(t), state);
   }
 
   /// 测试用：没有硬件时往底盘时间表写一拍。
@@ -111,7 +104,7 @@ struct UartRxDevice : tact::Device<App>
     const io::ChassisState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    chassis_bus->put(to_ts(t), state);
+    chassis_bus.put(to_ts(t), state);
   }
 
   void request_stop() override

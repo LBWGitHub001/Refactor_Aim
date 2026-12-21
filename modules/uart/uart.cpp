@@ -8,7 +8,7 @@ namespace modules
 template <typename App>
 void UartTxModule<App>::run()
 {
-  const io::GimbalCommand * cmd = this->Port::template get<AimCommand>();
+  const io::GimbalCommand * cmd = this->template get<"AimCommand">();
   if (cmd == nullptr) {
     return;
   }

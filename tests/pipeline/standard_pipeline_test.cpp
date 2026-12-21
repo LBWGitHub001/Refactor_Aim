@@ -165,10 +165,10 @@ int main()
     const Eigen::Quaterniond q0 = Eigen::Quaterniond::Identity();
     const Eigen::Quaterniond q1 =
       Eigen::AngleAxisd(0.2, Eigen::Vector3d::UnitZ()) * Eigen::Quaterniond::Identity();
-    app.uart_rx.gimbal_bus->put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
-    app.uart_rx.gimbal_bus->put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
+    app.uart_rx.gimbal_bus.put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
+    app.uart_rx.gimbal_bus.put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
 
-    const auto mid = app.uart_rx.gimbal_bus->at(modules::to_ts(t_mid));
+    const auto mid = app.uart_rx.gimbal_bus.at(modules::to_ts(t_mid));
     expect(mid.has_value() && mid->get() != nullptr, "gimbal mid interpolate");
     if (mid.has_value() && mid->get() != nullptr) {
       expect(std::abs(mid->get()->yaw - 0.1f) < 1e-5f, "gimbal yaw lerp");
@@ -178,12 +178,12 @@ int main()
     }
 
     const auto early =
-      app.uart_rx.gimbal_bus->at(modules::to_ts(t0 - std::chrono::milliseconds(5)));
+      app.uart_rx.gimbal_bus.at(modules::to_ts(t0 - std::chrono::milliseconds(5)));
     expect(early.has_value() && early->get() != nullptr, "gimbal clamp early");
     if (early.has_value() && early->get() != nullptr) {
       expect(early->get()->yaw == 0.0f, "gimbal clamp early yaw");
     }
-    const auto late = app.uart_rx.gimbal_bus->at(modules::to_ts(t1 + std::chrono::milliseconds(5)));
+    const auto late = app.uart_rx.gimbal_bus.at(modules::to_ts(t1 + std::chrono::milliseconds(5)));
     expect(late.has_value() && late->get() != nullptr, "gimbal clamp late");
     if (late.has_value() && late->get() != nullptr) {
       expect(late->get()->yaw == 0.2f, "gimbal clamp late yaw");
@@ -197,9 +197,9 @@ int main()
     c1.acc_x = 2.0f;
     c1.acc_y = 3.0f;
     c1.acc_z = 4.0f;
-    app.uart_rx.chassis_bus->put(modules::to_ts(t0), c0);
-    app.uart_rx.chassis_bus->put(modules::to_ts(t1), c1);
-    const auto cmid = app.uart_rx.chassis_bus->at(modules::to_ts(t_mid));
+    app.uart_rx.chassis_bus.put(modules::to_ts(t0), c0);
+    app.uart_rx.chassis_bus.put(modules::to_ts(t1), c1);
+    const auto cmid = app.uart_rx.chassis_bus.at(modules::to_ts(t_mid));
     expect(cmid.has_value() && cmid->get() != nullptr, "chassis mid interpolate");
     if (cmid.has_value() && cmid->get() != nullptr) {
       expect(std::abs(cmid->get()->acc_x - 1.0f) < 1e-5f, "chassis acc_x lerp");

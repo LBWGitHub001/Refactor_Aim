@@ -20,6 +20,6 @@ void SentryModule<App>::init()
 template <typename App>
 void SentryModule<App>::run()
 {
-  if (const auto * frame = this->Port::template get<ArmorObservations>()) process.apply(*frame);
+  if (const auto * frame = this->template get<"ArmorObservations">()) process.apply(*frame);
 }
 }  // namespace modules::perception

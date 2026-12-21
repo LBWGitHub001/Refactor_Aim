@@ -18,7 +18,7 @@ using RefereeState = tact::Topic<"RefereeState">;
 using AimCommand = tact::Topic<"AimCommand">;
 
 /// 输出命令走单独的 Port，接收状态走 GSM。
-using CommandOutput = tact::OutPort<io::GimbalCommand, AimCommand>;
+using CommandOutput = tact::OutPort<io::GimbalCommand, "AimCommand">;
 
 /// 将旧算法的简化命令转换成串口协议字段。
 ///

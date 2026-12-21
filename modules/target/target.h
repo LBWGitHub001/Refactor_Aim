@@ -8,13 +8,12 @@ namespace modules
 template <typename App>
 struct TargetModule
 : tact::Module<
-    App, tact::InputTrigger<ArmorObservations>, tact::InPort<ArmorFrame, ArmorObservations>,
-    tact::OutPort<ArmorFrame, SelectedArmors>>
+    App, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
+    tact::OutPort<ArmorFrame, "SelectedArmors">>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<ArmorObservations>, tact::InPort<ArmorFrame, ArmorObservations>,
-    tact::OutPort<ArmorFrame, SelectedArmors>>;
-  using typename Base::Port;
+    App, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
+    tact::OutPort<ArmorFrame, "SelectedArmors">>;
   explicit TargetModule(App & app) : Base(app), select(*this) {}
   SelectProcess<App> select;
 

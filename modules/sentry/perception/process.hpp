@@ -42,10 +42,8 @@ template <typename Parent>
 struct SentryProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
-  using typename tact::Process<Parent>::GlobalAccess;
   SerialSamples samples;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   auto_aim::TrackParams track;
   AimParams aim;
   SentryParams sentry;
@@ -58,8 +56,8 @@ struct SentryProcess : tact::Process<Parent>
   std::uint64_t generation = ~std::uint64_t{0};
   void init() override
   {
-    CREATE_GLOBAL_BUS(samples.gimbal);
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(samples.gimbal);
+    this->InitBus(table);
 #ifndef TACT_DUMP_NS
     const auto & params = table.value();
     track = assemble_track(params);

@@ -21,16 +21,14 @@ struct SelectProcess : tact::Process<TargetModule<App>>
 {
   using Base = tact::Process<TargetModule<App>>;
   using Base::Base;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   TargetParams target;
   std::uint64_t generation = ~std::uint64_t{0};
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(table);
     target = assemble_target(table.value());
     generation = table.value().generation();
   }

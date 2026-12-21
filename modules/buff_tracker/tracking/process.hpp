@@ -33,11 +33,9 @@ template <typename App>
 struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
 {
   using Base = tact::Process<BuffTracker<App>>;
-  using typename Base::GlobalAccess;
 
   SerialSamples samples;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   auto_aim::Calibration calibration;
   BuffParams aim;
   std::uint64_t generation = ~std::uint64_t{0};
@@ -195,8 +193,8 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(samples.gimbal);
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(samples.gimbal);
+    this->InitBus(table);
     calibration = assemble_calibration(table.value());
     aim = assemble_buff(table.value());
     generation = table.value().generation();

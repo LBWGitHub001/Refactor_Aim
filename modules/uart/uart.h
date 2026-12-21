@@ -14,11 +14,10 @@ namespace modules
 /// 串口发。框架线程等 `AimCommand` 门铃，对收端持有的同一份 `io::UartPort` 写出。
 template <typename App>
 struct UartTxModule
-: tact::Module<App, tact::InputTrigger<AimCommand>, tact::InPort<io::GimbalCommand, AimCommand>>
+: tact::Module<App, tact::Listen<"AimCommand">, tact::InPort<io::GimbalCommand, "AimCommand">>
 {
   using Base =
-    tact::Module<App, tact::InputTrigger<AimCommand>, tact::InPort<io::GimbalCommand, AimCommand>>;
-  using typename Base::Port;
+    tact::Module<App, tact::Listen<"AimCommand">, tact::InPort<io::GimbalCommand, "AimCommand">>;
 
   friend struct SendProcess<UartTxModule>;
   SendProcess<UartTxModule> send{*this};

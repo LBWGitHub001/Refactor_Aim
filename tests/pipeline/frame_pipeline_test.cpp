@@ -25,18 +25,17 @@ struct Probe : tact::Process<Parent>
 
 template <typename App>
 struct Consumer : tact::Module<
-                    App, tact::InputTrigger<modules::RawImage>,
-                    tact::InPort<modules::ImageFrame, modules::RawImage>>
+                    App, tact::Listen<"RawImage">,
+                    tact::InPort<modules::ImageFrame, "RawImage">>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<modules::RawImage>,
-    tact::InPort<modules::ImageFrame, modules::RawImage>>;
-  using typename Base::Port;
+    App, tact::Listen<"RawImage">,
+    tact::InPort<modules::ImageFrame, "RawImage">>;
   explicit Consumer(App & app) : Base(app), process(*this) {}
   Probe<Consumer> process;
   void run() override
   {
-    if (const auto * frame = this->Port::template get<modules::RawImage>()) process.apply(*frame);
+    if (const auto * frame = this->template get<"RawImage">()) process.apply(*frame);
   }
 };
 

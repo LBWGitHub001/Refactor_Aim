@@ -22,13 +22,12 @@ namespace modules
 template <typename App, typename Policy>
 struct ArmorTracker
 : tact::Module<
-    App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
-    tact::InPort<AimDebug, AimDebugTopic>, tact::OutPort<TrackFrame, TrackedTarget>>
+    App, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
+    tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<SelectedArmors>, tact::InPort<ArmorFrame, SelectedArmors>,
-    tact::InPort<AimDebug, AimDebugTopic>, tact::OutPort<TrackFrame, TrackedTarget>>;
-  using typename Base::Port;
+    App, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
+    tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>;
 
   ArmorTrackingProcess<App, Policy> process;
   std::chrono::steady_clock::time_point last_q_time{};
@@ -38,7 +37,7 @@ struct ArmorTracker
   explicit ArmorTracker(App & parent) : Base(parent), process(*this) {}
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
-  void inject(TrackFrame frame) { this->Port::template send<TrackedTarget>(std::move(frame)); }
+  void inject(TrackFrame frame) { this->template send<"TrackedTarget">(std::move(frame)); }
 
   void run() override;
 };

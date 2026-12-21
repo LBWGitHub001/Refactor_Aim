@@ -17,14 +17,11 @@ namespace modules
 
 /// 相机 Device。自有线程反复调 `run()`：读一帧就 `send`，不等检测。
 template <typename App>
-struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, RawImage>>
+struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>
 {
-  using Base = tact::Device<App, tact::OutPort<ImageFrame, RawImage>>;
-  using typename Base::GlobalAccess;
-  using typename Base::Port;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
+  using Base = tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>;
 
-  TableBus::ReadOnly table_;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
   int next_id = 0;
 
   /// @param parent 装配根
@@ -35,7 +32,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, RawImage>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table_);
+    this->InitBus(table_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
     // 只在运行目标打开外设，结构导出和离线测试仍完成参数绑定。
     impl_ = std::make_unique<io::Camera>(assemble_camera(table_.value()));
@@ -56,12 +53,12 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, RawImage>>
     frame.id = next_id++;
     impl_->read(frame.img, frame.timestamp);
     if (this->stopping()) return;
-    this->Port::template send<RawImage>(std::move(frame));
+    this->template send<"RawImage">(std::move(frame));
 #endif
   }
 
   /// 测试用：直接往端口塞一帧，不经过硬件。
-  void inject(ImageFrame frame) { this->Port::template send<RawImage>(std::move(frame)); }
+  void inject(ImageFrame frame) { this->template send<"RawImage">(std::move(frame)); }
 
   void request_stop() override
   {

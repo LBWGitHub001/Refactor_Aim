@@ -22,13 +22,11 @@ template <typename App, typename Policy>
 struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
 {
   using Base = tact::Process<ArmorTracker<App, Policy>>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
   SerialSamples samples;
-  TableBus::ReadOnly table;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table;
   auto_aim::TrackParams track_params;
   std::uint64_t generation = ~std::uint64_t{0};
 
@@ -37,12 +35,12 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(samples.gimbal);
+    this->InitBus(samples.gimbal);
     if constexpr (Policy::kChassis) {
-      CREATE_GLOBAL_BUS(samples.chassis);
-      CREATE_GLOBAL_BUS(samples.reference);
+      this->InitBus(samples.chassis);
+      this->InitBus(samples.reference);
     }
-    CREATE_GLOBAL_BUS(table);
+    this->InitBus(table);
     track_params = assemble_track(table.value());
     generation = table.value().generation();
     solver = std::make_unique<auto_aim::Solver>(track_params);

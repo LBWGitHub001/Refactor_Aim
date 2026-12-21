@@ -8,12 +8,12 @@ namespace modules
 template <typename App, typename Policy>
 void PlannerModule<App, Policy>::run()
 {
-  const TrackFrame * in = this->Port::template get<TrackedTarget>();
+  const TrackFrame * in = this->template get<"TrackedTarget">();
   static const TrackFrame empty;
   PlanTick tick = plan.apply(in ? *in : empty);
-  this->Port::template send<AimDebugTopic>(std::move(tick.debug));
+  this->template send<"AimDebug">(std::move(tick.debug));
   if (tick.command.has_value()) {
-    this->Port::template send<AimCommand>(std::move(*tick.command));
+    this->template send<"AimCommand">(std::move(*tick.command));
   }
 }
 }  // namespace modules

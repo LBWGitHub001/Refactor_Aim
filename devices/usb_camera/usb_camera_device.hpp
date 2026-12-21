@@ -21,10 +21,8 @@ template <typename App>
 struct UsbCameraDevice : tact::Device<App>
 {
   using Base = tact::Device<App>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTopic>;
 
-  TableBus::ReadOnly table_;
+  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
 
   /// @param parent 装配根
   /// @param open_name Video4Linux 设备名，如 `video0`
@@ -37,7 +35,7 @@ struct UsbCameraDevice : tact::Device<App>
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table_);
+    this->InitBus(table_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
     impl_ = std::make_unique<io::USBCamera>(open_name_, assemble_sentry(table_.value()).camera);
 #endif
