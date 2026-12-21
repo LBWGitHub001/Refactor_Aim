@@ -1,7 +1,6 @@
 #pragma once
 
-// 模板实现随模块声明一起实例化。
-#include "target.h"
+// 由 target.h 包含。不要再包含该头文件：Clangd 把头文件当主 TU 时会重复定义。
 
 namespace modules
 {
