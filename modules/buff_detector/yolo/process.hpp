@@ -23,7 +23,7 @@ struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 {
   using Base = tact::Process<BuffDetector<App>>;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   BuffModelParams model_params;
   std::unique_ptr<auto_buff::YOLO11_BUFF> model;
 
@@ -32,8 +32,8 @@ struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
 
   void init() override
   {
-    this->InitBus(table);
-    model_params = assemble_buff_model(table.value());
+    this->initParam(params);
+    model_params = assemble_buff_model(params.value());
   }
 
   /// 对一帧图像做推理。空图返回空张量，仍向下游发当前帧。

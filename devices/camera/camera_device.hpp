@@ -21,7 +21,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>
 {
   using Base = tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
+  tact::ParamReader params_;
   int next_id = 0;
 
   /// @param parent 装配根
@@ -32,10 +32,10 @@ struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>
 
   void init() override
   {
-    this->InitBus(table_);
+    this->initParam(params_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
     // 只在运行目标打开外设，结构导出和离线测试仍完成参数绑定。
-    impl_ = std::make_unique<io::Camera>(assemble_camera(table_.value()));
+    impl_ = std::make_unique<io::Camera>(assemble_camera(params_.value()));
     worker_ = std::thread([this] {
       while (!this->stopping()) run();
     });

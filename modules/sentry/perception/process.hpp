@@ -43,7 +43,7 @@ struct SentryProcess : tact::Process<Parent>
 {
   using tact::Process<Parent>::Process;
   SerialSamples samples;
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   auto_aim::TrackParams track;
   AimParams aim;
   SentryParams sentry;
@@ -57,14 +57,14 @@ struct SentryProcess : tact::Process<Parent>
   void init() override
   {
     this->InitBus(samples.gimbal);
-    this->InitBus(table);
+    this->initParam(params);
 #ifndef TACT_DUMP_NS
-    const auto & params = table.value();
-    track = assemble_track(params);
-    aim = assemble_aim(params);
-    sentry = assemble_sentry(params);
-    detect = assemble_detect(params);
-    generation = params.generation();
+    const auto & snapshot = params.value();
+    track = assemble_track(snapshot);
+    aim = assemble_aim(snapshot);
+    sentry = assemble_sentry(snapshot);
+    detect = assemble_detect(snapshot);
+    generation = snapshot.generation();
     state = std::make_unique<State>(*this);
 #endif
   }
@@ -96,12 +96,12 @@ struct SentryProcess : tact::Process<Parent>
 
     void apply(const modules::ArmorFrame & frame)
     {
-      if (owner.table.value().advanced(owner.generation)) {
-        const auto & params = owner.table.value();
-        owner.track = assemble_track(params);
-        owner.aim = assemble_aim(params);
-        owner.sentry = assemble_sentry(params);
-        owner.detect = assemble_detect(params);
+      if (owner.params.value().advanced(owner.generation)) {
+        const auto & snapshot = owner.params.value();
+        owner.track = assemble_track(snapshot);
+        owner.aim = assemble_aim(snapshot);
+        owner.sentry = assemble_sentry(snapshot);
+        owner.detect = assemble_detect(snapshot);
         solver.apply_params(owner.track);
         tracker.apply_params(owner.track);
         aimer.apply_params(owner.aim);

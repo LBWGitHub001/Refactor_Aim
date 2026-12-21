@@ -22,21 +22,21 @@ struct SelectProcess : tact::Process<TargetModule<App>>
   using Base = tact::Process<TargetModule<App>>;
   using Base::Base;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   TargetParams target;
   std::uint64_t generation = ~std::uint64_t{0};
 
   void init() override
   {
-    this->InitBus(table);
-    target = assemble_target(table.value());
-    generation = table.value().generation();
+    this->initParam(params);
+    target = assemble_target(params.value());
+    generation = params.value().generation();
   }
 
   ArmorFrame apply(ArmorFrame frame)
   {
-    if (table.value().advanced(generation)) {
-      target = assemble_target(table.value());
+    if (params.value().advanced(generation)) {
+      target = assemble_target(params.value());
     }
     auto_aim::Target::rank(frame.armors, target.enemy);
     return frame;

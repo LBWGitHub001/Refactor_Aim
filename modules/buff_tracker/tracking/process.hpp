@@ -35,7 +35,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   using Base = tact::Process<BuffTracker<App>>;
 
   SerialSamples samples;
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   auto_aim::Calibration calibration;
   BuffParams aim;
   std::uint64_t generation = ~std::uint64_t{0};
@@ -58,9 +58,9 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
     /// @return 有姿态时带控制量的云台命令
     std::optional<io::GimbalCommand> apply(const BuffFrame & frame)
     {
-      if (owner.table.value().advanced(owner.generation)) {
-        owner.calibration = assemble_calibration(owner.table.value());
-        owner.aim = assemble_buff(owner.table.value());
+      if (owner.params.value().advanced(owner.generation)) {
+        owner.calibration = assemble_calibration(owner.params.value());
+        owner.aim = assemble_buff(owner.params.value());
         solver.apply_params(owner.calibration);
         aimer.apply_params(owner.aim);
       }
@@ -194,10 +194,10 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   void init() override
   {
     this->InitBus(samples.gimbal);
-    this->InitBus(table);
-    calibration = assemble_calibration(table.value());
-    aim = assemble_buff(table.value());
-    generation = table.value().generation();
+    this->initParam(params);
+    calibration = assemble_calibration(params.value());
+    aim = assemble_buff(params.value());
+    generation = params.value().generation();
     state = std::make_unique<State>(*this);
   }
 

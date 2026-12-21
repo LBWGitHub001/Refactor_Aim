@@ -24,7 +24,7 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
 {
   using Base = tact::Process<ArmorDetector<App>>;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   auto_aim::DetectParams detect;
   std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::YOLO> model;
@@ -34,9 +34,9 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
 
   void init() override
   {
-    this->InitBus(table);
-    detect = assemble_detect(table.value());
-    generation = table.value().generation();
+    this->initParam(params);
+    detect = assemble_detect(params.value());
+    generation = params.value().generation();
   }
 
   /// 对一帧图像做推理。空图或未启用推理时返回空结果。
@@ -45,8 +45,8 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
   /// @return 模型原始张量；未推理时各字段为空
   auto_aim::ArmorInference apply(const cv::Mat & img)
   {
-    if (table.value().advanced(generation)) {
-      detect = assemble_detect(table.value());
+    if (params.value().advanced(generation)) {
+      detect = assemble_detect(params.value());
     }
 #ifdef AUTO_AIM_WITH_INFER
     if (img.empty() || detect.yolo_name == "none") {

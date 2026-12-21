@@ -30,7 +30,7 @@ struct UartRxDevice : tact::Device<App>
 {
   using Base = tact::Device<App>;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
+  tact::ParamReader params_;
   tact::GlobalRW<io::GimbalState, "GimbalPose"> gimbal_bus;
   tact::GlobalRW<io::ChassisState, "ChassisState"> chassis_bus;
   tact::GlobalRW<io::ReferenceState, "RefereeState"> reference_bus;
@@ -48,7 +48,8 @@ struct UartRxDevice : tact::Device<App>
 
   void init() override
   {
-    this->InitBus(table_, gimbal_bus, chassis_bus, reference_bus);
+    this->initParam(params_);
+    this->InitBus(gimbal_bus, chassis_bus, reference_bus);
     this->template mark_global_write<io::GimbalState, GimbalPose>();
     this->template mark_global_write<io::ChassisState, ChassisState>();
     this->template mark_global_write<io::ReferenceState, RefereeState>();
@@ -127,7 +128,7 @@ private:
   {
     bind_receivers(*port_);
     try {
-      const auto uart = assemble_uart(table_.value());
+      const auto uart = assemble_uart(params_.value());
       port_->open_and_spin(uart.com_port, uart.baud_rate);
       opened_ = true;
     } catch (const std::exception & e) {

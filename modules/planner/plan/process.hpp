@@ -54,7 +54,7 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
   using Base = tact::Process<PlannerModule<App, Policy>>;
 
   SerialSamples samples;
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   auto_aim::PlannerParams planner_params;
   std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::Planner> planner;
@@ -70,9 +70,9 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
     if constexpr (Policy::kChassis) {
       this->InitBus(samples.chassis);
     }
-    this->InitBus(table);
-    planner_params = assemble_planner(table.value());
-    generation = table.value().generation();
+    this->initParam(params);
+    planner_params = assemble_planner(params.value());
+    generation = params.value().generation();
     planner = std::make_unique<auto_aim::Planner>(planner_params);
     t0 = std::chrono::steady_clock::now();
   }
@@ -83,8 +83,8 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
   /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
   PlanTick apply(const TrackFrame & sample)
   {
-    if (table.value().advanced(generation)) {
-      planner_params = assemble_planner(table.value());
+    if (params.value().advanced(generation)) {
+      planner_params = assemble_planner(params.value());
       planner->apply_params(planner_params);
     }
     PlanTick tick;

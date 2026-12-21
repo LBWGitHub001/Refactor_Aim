@@ -22,7 +22,7 @@ struct UsbCameraDevice : tact::Device<App>
 {
   using Base = tact::Device<App>;
 
-  tact::GlobalRead<ParamTable, "ParamTopic"> table_;
+  tact::ParamReader params_;
 
   /// @param parent 装配根
   /// @param open_name Video4Linux 设备名，如 `video0`
@@ -35,9 +35,9 @@ struct UsbCameraDevice : tact::Device<App>
 
   void init() override
   {
-    this->InitBus(table_);
+    this->initParam(params_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
-    impl_ = std::make_unique<io::USBCamera>(open_name_, assemble_sentry(table_.value()).camera);
+    impl_ = std::make_unique<io::USBCamera>(open_name_, assemble_sentry(params_.value()).camera);
 #endif
   }
 

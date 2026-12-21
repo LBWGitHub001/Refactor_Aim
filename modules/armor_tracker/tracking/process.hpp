@@ -26,7 +26,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
   SerialSamples samples;
-  tact::GlobalRead<ParamTable, "ParamTopic"> table;
+  tact::ParamReader params;
   auto_aim::TrackParams track_params;
   std::uint64_t generation = ~std::uint64_t{0};
 
@@ -40,9 +40,9 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
       this->InitBus(samples.chassis);
       this->InitBus(samples.reference);
     }
-    this->InitBus(table);
-    track_params = assemble_track(table.value());
-    generation = table.value().generation();
+    this->initParam(params);
+    track_params = assemble_track(params.value());
+    generation = params.value().generation();
     solver = std::make_unique<auto_aim::Solver>(track_params);
     tracker = std::make_unique<auto_aim::Tracker>(track_params, *solver);
   }
@@ -53,8 +53,8 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   /// @return 最新目标可为空；规划空目标时不下发
   TrackFrame apply(const ArmorFrame & frame)
   {
-    if (table.value().advanced(generation)) {
-      track_params = assemble_track(table.value());
+    if (params.value().advanced(generation)) {
+      track_params = assemble_track(params.value());
       solver->apply_params(track_params);
       tracker->apply_params(track_params);
     }
