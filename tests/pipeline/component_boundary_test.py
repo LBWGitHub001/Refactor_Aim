@@ -16,7 +16,7 @@ def _read(path: Path) -> str:
 def check_drivers():
     """驱动可以自行管理线程和协议，但不得反向依赖框架或业务组件。"""
     forbidden = re.compile(
-        r"\btact\s*::|\bCREATE_GLOBAL_BUS\b|"
+        r"\btact\s*::|\bCREATE_GLOBAL_BUS\b|\bInitBus\b|"
         r'^\s*#\s*include\s*[<"](?:\.\./)*(?:library/TacT|tact|apps|modules|devices|methods)/',
         re.MULTILINE,
     )
@@ -33,7 +33,7 @@ def check_drivers():
 def check_methods():
     """Methods 只放算法，不得出现 TacT、Topic 管线或反向依赖 Modules。"""
     forbidden = re.compile(
-        r"\btact\s*::|\bCREATE_GLOBAL_BUS\b|"
+        r"\btact\s*::|\bCREATE_GLOBAL_BUS\b|\bInitBus\b|"
         r'^\s*#\s*include\s*[<"](?:\.\./)*(?:modules/|library/TacT|tact/)',
         re.MULTILINE,
     )

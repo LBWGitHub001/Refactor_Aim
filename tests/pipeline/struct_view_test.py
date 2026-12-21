@@ -17,7 +17,7 @@ root = json.loads(path.read_text(encoding="utf-8"))
 assert root["name"] == f"{app}::Application"
 nodes = {node["id"]: node for node in descendants(root)}
 assert any(node["layer"] == "Process" for node in nodes.values())
-assert any(node["name"].startswith("modules::CameraDevice<") for node in nodes.values())
+assert any(node["name"].startswith("modules::CameraDevice") for node in nodes.values())
 assert all("Exiter" not in node["name"] for node in nodes.values())
 for node in nodes.values():
     if node["layer"] in {"Initial", "Device", "Module", "Process"}:
@@ -41,11 +41,11 @@ if app == "sentry_multithread":
     usb = [
         n
         for n in nodes.values()
-        if n["name"].startswith("modules::UsbCameraDevice<")
+        if n["name"].startswith("modules::UsbCameraDevice")
     ]
     assert len(usb) == 4, usb
     assert any(
-        n["name"].startswith("modules::NavigationDevice<") for n in nodes.values()
+        n["name"].startswith("modules::NavigationDevice") for n in nodes.values()
     )
 if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
     processes = {
@@ -73,15 +73,15 @@ for link in root["links"]:
             )
 
 # 串口收写应用级状态，串口发只等 AimCommand。跟踪和规划只读 GSM。
-(uart_rx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartRxDevice<")]
-(uart_tx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartTxModule<")]
-assert any(n["name"].startswith("modules::SendProcess<") for n in uart_tx["children"])
+(uart_rx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartRxDevice")]
+(uart_tx,) = [n for n in nodes.values() if n["name"].startswith("modules::UartTxModule")]
+assert any(n["name"].startswith("modules::SendProcess") for n in uart_tx["children"])
 buses = {link["topic"]: link for link in root["links"] if link["kind"] == "bus"}
 # YAML 只在启动时建一张键值表。Parameter 发布并在运行期改值。
 (server,) = [
     n
     for n in root["children"]
-    if n.get("role") == "Parameter" or n["name"].startswith("modules::Parameters<")
+    if n.get("role") == "Parameter" or n["name"].startswith("modules::Parameters")
 ]
 bus = buses['tact::Topic<"ParamTopic">']
 assert server["id"] in bus["clients"], app
@@ -104,7 +104,7 @@ else:
         target = siblings["modules::TargetModule"]
         tracker = siblings["modules::ArmorTracker"]
         selectors = [
-            n for n in nodes.values() if n["name"].startswith("modules::SelectProcess<")
+            n for n in nodes.values() if n["name"].startswith("modules::SelectProcess")
         ]
         assert len(selectors) == 1 and selectors[0] in target["children"]
         assert selectors[0] not in list(descendants(tracker))

@@ -2,7 +2,7 @@
 
 RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织：Methods 只写算法，接口不受 TacT 约束；Modules 把算法接到 TacT 并做格式兼容；Application 只串联 Modules、Device 和 Initial。
 
-装配单位仍是 TacT 组件：Application、Initial、Device、Module、Process。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口收是 Device，串口发是 Module，底层共用同一个 `io::UartPort`。
+装配单位仍是 TacT 2.0 组件：Application、Initial、Device、Module、Process。所有组件的父类型是共同宿主 `tact::Application<>`（`modules::Host`）。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口收是 Device，串口发是 Module，底层共用同一个 `io::UartPort`。
 
 ## mpc_debug 组件
 
@@ -11,17 +11,17 @@ Application
   Parameters             Module / Parameter，启动时把 YAML 展平为 ParamTable，运行期改已有键
   CameraDevice           Device，自有采集线程，OutPort 覆盖最新帧
   UartRxDevice           Device，持有唯一 `io::UartPort`，自持读线程只写 GSM
-  UartTxModule           Module；`InputTrigger<AimCommand>` 对同一份口写出
-  ArmorDetector          InputTrigger，同线程调 ArmorYOLOProcess / ArmorPostProcess
-  TargetModule           InputTrigger，调用 SelectProcess 滤色并排序
-  ArmorTracker           InputTrigger，同线程调 ArmorTrackingProcess
+  UartTxModule           Module；`Listen<"AimCommand">`，Depends 取同一份口写出
+  ArmorDetector          Listen RawImage，同线程调 ArmorYOLOProcess / ArmorPostProcess
+  TargetModule           Listen ArmorObservations，调用 SelectProcess 滤色并排序
+  ArmorTracker           Listen SelectedArmors，同线程调 ArmorTrackingProcess
   PlannerModule          Timer 10ms，同线程调 PlanProcess
 ```
 
 - 检测 / 选板 / 跟踪 / 规划是 **Process**，挂在对应 Module 上，没有自己的端口和框架线程。
 - 相机是 **Device**。运行目标由设备在 `init()` 中启动采集线程，框架只调度 Module。
 - 串口收是 **Device**：构造时创建这一份 `io::UartPort`，`init()` 打开并注册收回调，只写云台、底盘和裁判 GSM。
-- 串口发是 **Module**：框架线程在 `AimCommand` 到达时对同一份口调 `write_command`。打开、停机写零命令和关口只走收端。
+- 串口发是 **Module**：声明 `Depends<UartRxDevice>`，`init()` 取同一份口，框架线程在 `AimCommand` 到达时调 `write_command`。打开、停机写零命令和关口只走收端。哨兵手动装配则在构造时注入收端。
 - 跟踪用 `GimbalStateMemory::at(图像时刻)` 插值姿态；规划命令走 `AimCommand`，不 `parent()` 找兄弟。
 
 ## 检测模块
@@ -32,13 +32,13 @@ Application
 
 ## 组件复用
 
-应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在初始化时通过 Topic 绑定各自的 GSM 句柄，不要求应用提供特定名称的成员。
+应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在 `init()` 里 `InitBus` 绑定 GSM 句柄，用 `initParam` + `ParamReader` 读表。访问直接组件用 `app.getComponent<T>()`，不依赖应用成员名。
 
 `mpc_debug`、`auto_aim_debug_mpc` 和 `waggle` 共用 `ArmorTracker` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
 
 ## 应用退出
 
-五个应用继承 `tact::Application<>`。运行目标定义 `TACT_RUNTIME`，由 TacT 在 `spin()` 里挂 `Exiter`：构造时屏蔽 SIGINT 和 SIGTERM，独立线程 `sigwait` 后调用 `request_stop()`，离开 `spin()` 再回收监听线程并恢复掩码。结构导出不要定义该宏。
+`mpc_debug`、`auto_aim_debug_mpc`、`waggle`、`auto_buff_debug_mpc` 继承 `tact::Application<组件...>`，由框架按 Depends 和端口自动构造。`sentry_multithread` 四路 USB 相机同类型，改用 `tact::ManualApplication` 手写成员。运行目标定义 `TACT_RUNTIME`，由 TacT 在 `spin()` 里挂 `Exiter`：构造时屏蔽 SIGINT 和 SIGTERM，独立线程 `sigwait` 后调用 `request_stop()`，离开 `spin()` 再回收监听线程并恢复掩码。结构导出不要定义该宏。
 
 只有运行目标启用信号监听。结构图导出和普通离线测试保留组件注册，不改变进程的信号处理。哨兵关闭 ROS 2 内置信号处理，统一通过应用退出。
 
@@ -76,7 +76,7 @@ ctest --test-dir build --output-on-failure
 
 ## 多应用装配
 
-每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`。配置源交给 `Parameters`（包装 TacT `Parameter`）：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并写入 `ParamTopic`。运行期不监视、不重载文件；`Parameters::run` 消费 OmniScope `poll_json`（`{"param":"...","value":...}`）并调用 `Parameter::set`，且不能增删键。端口 Topic 用 `tact::Topic<"Name">`。模块按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
+每个应用在自己的 `application.hpp` 中定义 `Application`。配置路径用 `tact::config_path`，经 `componentArgs<Parameters>` 交给参数服务器。`Parameters` 包装 TacT `Parameter`：启动时读一次 YAML，展平成字符串键值表 `tact::ParamTable` 并写入 `ParamTopic`。运行期不监视、不重载文件；`Parameters::run` 消费 OmniScope `poll_json`（`{"param":"...","value":...}`）并调用 `Parameter::set`，且不能增删键。端口写成 `InPort<T, "Name">` / `OutPort<T, "Name">`，门铃用 `Listen<"Name">`，收发用 `get<"Name">()` / `send<"Name">()`。模块用 `ParamReader` 按名字取值后组装成现有的 `DetectParams` / `TrackParams` / `PlannerParams` 等结构体。`com_port`、模型路径这类键只在 `init()` 读一次。运行目标启用外设和日志，StructView 导出和离线测试不连接硬件。
 
 | 应用 | 主要组件 |
 | --- | --- |
@@ -84,7 +84,7 @@ ctest --test-dir build --output-on-failure
 | `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
 | `auto_buff_debug_mpc` | BuffDetector 经 BuffObservations 交给 BuffTracker，启动时须指定 YAML |
-| `sentry_multithread` | 四路 USB Device、导航 Device，检测结果触发全向感知和决策；运行入口连接 ROS 2 |
+| `sentry_multithread` | ManualApplication：四路 USB Device、导航 Device，检测结果触发全向感知和决策；运行入口连接 ROS 2 |
 
 启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。
 
@@ -96,13 +96,13 @@ ctest --test-dir build --output-on-failure
 cmake --build build --target auto_aim_struct_view -j 4
 ```
 
-每个应用在 `build/struct/` 下生成同名 JSON、PNG 和 PDF。未安装 Graphviz 时生成 JSON 和 DOT。设置 `-DAUTO_AIM_VIEW_STRUCT=OFF` 可关闭导出。
+每个应用在 `build/struct/` 下生成同名 JSON、PNG 和 PDF。导出程序在 `init()` 之后 dump，以便端口、总线和参数表都已接线。未安装 Graphviz 时生成 JSON 和 DOT。设置 `-DAUTO_AIM_VIEW_STRUCT=OFF` 可关闭导出。
 
 ## 模块目录
 
-`modules` 承接 TacT 组合、Topic、端口载荷和 GSM。每个 TacT Module 仍用与目录同名的 `.h` / `.cpp` 声明端口、触发器和 Process；Process 位于模块内的独立子目录。载荷类型（`ImageFrame`、`ArmorFrame` 等）和插值 Memory 也放在 `modules`。由于模块按父应用类型实例化，头文件直接包含模板实现。
+`modules` 承接 TacT 组合、Topic、端口载荷和 GSM。每个 TacT Module 仍用与目录同名的 `.h` / `.cpp` 声明端口、触发器和 Process；Process 位于模块内的独立子目录。载荷类型（`ImageFrame`、`ArmorFrame` 等）和插值 Memory 也放在 `modules`。组件挂在共同 `Host` 上；带策略参数的跟踪 / 规划仍是模板，头文件直接包含实现。
 
-`methods` 只放算法及其参数、数据结构，前后接口保持算法自身形式，不出现 `tact::`、Topic 或 Port。`devices` 存放设备适配，`third_party` 存放外部算法库。Application 只装配下一层组件，不直接调用 Methods。
+`methods` 只放算法及其参数、数据结构，前后接口保持算法自身形式，不出现 `tact::`、`InitBus`、Topic 或 Port。`devices` 存放设备适配，`third_party` 存放外部算法库。Application 只装配下一层组件，不直接调用 Methods。
 
 ## 驱动与组件边界
 
