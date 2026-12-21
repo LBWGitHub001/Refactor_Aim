@@ -14,6 +14,7 @@
 #include "modules/params/assemble.hpp"
 #endif
 #include "modules/params/param_table.hpp"
+#include "modules/tact.hpp"
 #include "tact/component/parameter.hpp"
 #include "tact/trigger/timer.hpp"
 #include "tools/yaml.hpp"
@@ -60,19 +61,18 @@ inline tact::ParameterValue json_to_param(
 ///
 /// 文件路径相对工程根解析。运行期不重载文件；链接 OmniScope 时每拍消费
 /// `{"param","value"}` 并 `set` 已有键。
-template <typename App>
-struct Parameters : tact::Parameter<App>
+struct Parameters : tact::Parameter<Host>
 {
   /// @param app 装配根，声明顺序必须在消费者之前
   /// @param source 配置文件路径，或带换行的 YAML 文本
-  explicit Parameters(App & app, std::string source)
-  : tact::Parameter<App>(app, resolve(std::move(source)))
+  explicit Parameters(Host & app, std::string source)
+  : tact::Parameter<Host>(app, resolve(std::move(source)))
   {
   }
 
   void init() override
   {
-    tact::Parameter<App>::init();
+    tact::Parameter<Host>::init();
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_OMNISCOPE)
     omniscope::init(assemble_logger(this->table->value()));
 #endif

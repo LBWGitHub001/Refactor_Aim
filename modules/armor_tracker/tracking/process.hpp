@@ -14,14 +14,14 @@
 namespace modules
 {
 
-template <typename App, typename Policy>
+template <typename Policy>
 struct ArmorTracker;
 
 /// 跟踪器引用求解器，两者由同一过程持有并按相反顺序释放。
-template <typename App, typename Policy>
-struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
+template <typename Policy>
+struct ArmorTrackingProcess : tact::Process<ArmorTracker<Policy>>
 {
-  using Base = tact::Process<ArmorTracker<App, Policy>>;
+  using Base = tact::Process<ArmorTracker<Policy>>;
 
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
@@ -31,7 +31,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
-  explicit ArmorTrackingProcess(ArmorTracker<App, Policy> & parent) : Base(parent) {}
+  explicit ArmorTrackingProcess(ArmorTracker<Policy> & parent) : Base(parent) {}
 
   void init() override
   {

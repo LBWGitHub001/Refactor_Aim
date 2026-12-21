@@ -44,24 +44,27 @@ bool check_uart(int fd)
   params["yolo_name"] = "none";
   mpc_debug::Application app(YAML::Dump(params));
   app.init();
+  auto & tracker = app.getComponent<mpc_debug::Tracker>();
+  auto & planner = app.getComponent<mpc_debug::Planner>();
+  auto & uart_rx = app.getComponent<modules::UartRxDevice>();
   if (!publish(fd, 0x14, io::GimbalToVision{1, 0, 0, 90})) return false;
-  if (!wait_until([&] { return app.tracker.process.samples.gimbal.latest() != nullptr; }))
+  if (!wait_until([&] { return tracker.process.samples.gimbal.latest() != nullptr; }))
     return false;
-  const auto pose = *app.planner.plan.samples.gimbal.latest();
+  const auto pose = *planner.plan.samples.gimbal.latest();
   if (
     std::abs(pose.yaw - M_PI / 2) > 1e-5 || pose.mode != io::GimbalMode::AUTO_AIM ||
-    app.uart_rx.chassis_bus.latest() || app.uart_rx.reference_bus.latest())
+    uart_rx.chassis_bus.latest() || uart_rx.reference_bus.latest())
     return false;
 
   if (!publish(fd, 0x86, io::ChassisToVision{1, 2, 3})) return false;
-  if (!wait_until([&] { return app.uart_rx.chassis_bus.latest() != nullptr; })) return false;
-  if (app.uart_rx.chassis_bus.value().acc_x != 1) return false;
+  if (!wait_until([&] { return uart_rx.chassis_bus.latest() != nullptr; })) return false;
+  if (uart_rx.chassis_bus.value().acc_x != 1) return false;
   if (
     !publish(fd, 0x87, io::ChassisToVision{4, 5, 6}) ||
     !publish(fd, 0x2f, io::ReferenceToVision{1}))
     return false;
-  if (!wait_until([&] { return app.uart_rx.reference_bus.latest() != nullptr; })) return false;
-  if (!app.uart_rx.reference_bus.value().right_down || app.uart_rx.chassis_bus.value().acc_z != 6)
+  if (!wait_until([&] { return uart_rx.reference_bus.latest() != nullptr; })) return false;
+  if (!uart_rx.reference_bus.value().right_down || uart_rx.chassis_bus.value().acc_z != 6)
     return false;
 
   // 停机命令必须在串口关闭前写出。

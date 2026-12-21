@@ -8,6 +8,8 @@
 namespace
 {
 
+using modules::Host;
+
 /// 不启动相机，记录通过真实端口传递的帧。
 template <typename Parent>
 struct Probe : tact::Process<Parent>
@@ -23,15 +25,14 @@ struct Probe : tact::Process<Parent>
   }
 };
 
-template <typename App>
 struct Consumer : tact::Module<
-                    App, tact::Listen<"RawImage">,
+                    Host, tact::Listen<"RawImage">,
                     tact::InPort<modules::ImageFrame, "RawImage">>
 {
   using Base = tact::Module<
-    App, tact::Listen<"RawImage">,
+    Host, tact::Listen<"RawImage">,
     tact::InPort<modules::ImageFrame, "RawImage">>;
-  explicit Consumer(App & app) : Base(app), process(*this) {}
+  explicit Consumer(Host & app) : Base(app), process(*this) {}
   Probe<Consumer> process;
   void run() override
   {
@@ -39,12 +40,16 @@ struct Consumer : tact::Module<
   }
 };
 
-struct Application : tact::Application<>
+using AppBase = tact::Application<modules::Parameters, modules::CameraDevice, Consumer>;
+
+struct Application : AppBase
 {
-  const std::string source = tools::project_path("configs/sentry_src.yaml");
-  modules::Parameters<Application> params{*this, source};
-  modules::CameraDevice<Application> camera{*this};
-  Consumer<Application> consumer{*this};
+  /// 只验证相机端口到消费者的一跳，配置仍走参数服务器。
+  Application()
+  : AppBase(tact::componentArgs<modules::Parameters>(
+      tools::project_path("configs/sentry_src.yaml")))
+  {
+  }
 };
 
 }  // namespace
@@ -58,8 +63,8 @@ int main()
   yaml["ekf"]["m_ax"] = 12.5;
   auto_aim_debug_mpc::Application pipeline(YAML::Dump(yaml));
   pipeline.init();
-  const auto & tracking = pipeline.tracker.process;
-  const auto & planning = pipeline.planner.plan;
+  const auto & tracking = pipeline.getComponent<auto_aim_debug_mpc::Tracker>().process;
+  const auto & planning = pipeline.getComponent<auto_aim_debug_mpc::Planner>().plan;
   if (
     !tracking.solver || !tracking.tracker || !planning.planner ||
     planning.planner->fire_thresh() != 0.03125 || !tracking.track_params.ekf.enable_ego_acc ||
@@ -73,9 +78,9 @@ int main()
   const auto timestamp = std::chrono::steady_clock::now();
   cv::Mat image(2, 2, CV_8UC1, cv::Scalar(42));
   app.spin_once();
-  app.camera.inject({image, timestamp, 7});
+  app.getComponent<modules::CameraDevice>().inject({image, timestamp, 7});
   app.spin_once();
-  const auto & probe = app.consumer.process;
+  const auto & probe = app.getComponent<Consumer>().process;
   if (
     probe.calls != 1 || probe.received.img.data != image.data ||
     probe.received.timestamp != timestamp || probe.received.id != 7) {

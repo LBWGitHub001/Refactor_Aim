@@ -8,17 +8,15 @@
 namespace modules
 {
 
-template <typename App>
 struct ArmorDetector;
 
 /// 按本帧模型规则解码、NMS，并可选地做传统视觉角点修正。
-template <typename App>
-struct ArmorPostProcess : tact::Process<ArmorDetector<App>>
+struct ArmorPostProcess : tact::Process<ArmorDetector>
 {
-  using Base = tact::Process<ArmorDetector<App>>;
+  using Base = tact::Process<ArmorDetector>;
 
   /// @param parent 父检测 Module
-  explicit ArmorPostProcess(ArmorDetector<App> & parent) : Base(parent) {}
+  explicit ArmorPostProcess(ArmorDetector & parent) : Base(parent) {}
 
   /// 把原始张量变成装甲板列表。没有模型时本帧无观测。
   ///

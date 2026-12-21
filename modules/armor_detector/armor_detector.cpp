@@ -5,8 +5,7 @@
 
 namespace modules
 {
-template <typename App>
-void ArmorDetector<App>::run()
+void ArmorDetector::run()
 {
   const ImageFrame * frame = this->template get<"RawImage">();
   if (frame == nullptr) {

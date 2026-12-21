@@ -5,8 +5,7 @@
 
 namespace modules
 {
-template <typename App>
-void BuffTracker<App>::run()
+void BuffTracker::run()
 {
   const BuffFrame * frame = this->template get<"BuffObservations">();
   if (frame == nullptr) {

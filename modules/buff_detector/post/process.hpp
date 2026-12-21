@@ -7,19 +7,17 @@
 namespace modules
 {
 
-template <typename App>
 struct BuffDetector;
 
 /// 解码关键点并关联旋转中心。候选历史只属于当前检测模块。
-template <typename App>
-struct BuffPostProcess : tact::Process<BuffDetector<App>>
+struct BuffPostProcess : tact::Process<BuffDetector>
 {
-  using Base = tact::Process<BuffDetector<App>>;
+  using Base = tact::Process<BuffDetector>;
 
   auto_buff::BuffPostProcessor processor;
 
   /// @param parent 父检测 Module
-  explicit BuffPostProcess(BuffDetector<App> & parent) : Base(parent) {}
+  explicit BuffPostProcess(BuffDetector & parent) : Base(parent) {}
 
   /// 把原始张量变成能量机关观测帧。空候选得到空 `rune`，跟踪器仍按新帧推进。
   ///

@@ -9,20 +9,19 @@ namespace modules
 {
 
 /// 新图像触发：同线程先推理再后处理，把能量机关帧交给跟踪。
-template <typename App>
 struct BuffDetector : tact::Module<
-                        App, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
+                        Host, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
                         tact::OutPort<BuffFrame, "BuffObservations">>
 {
   using Base = tact::Module<
-    App, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
+    Host, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
     tact::OutPort<BuffFrame, "BuffObservations">>;
 
-  BuffYOLOProcess<App> yolo;
-  BuffPostProcess<App> post;
+  BuffYOLOProcess yolo;
+  BuffPostProcess post;
 
   /// @param parent 装配根
-  explicit BuffDetector(App & parent) : Base(parent), yolo(*this), post(*this) {}
+  explicit BuffDetector(Host & parent) : Base(parent), yolo(*this), post(*this) {}
 
   void run() override;
 };

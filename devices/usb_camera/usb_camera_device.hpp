@@ -17,16 +17,15 @@ namespace modules
 /// 一路 USB 相机 Device。采集线程仍在 Driver 内，无 TacT Port。
 ///
 /// 只在运行目标按 `SentryParams` 打开。结构导出和离线测试只绑定参数表。
-template <typename App>
-struct UsbCameraDevice : tact::Device<App>
+struct UsbCameraDevice : tact::Device<Host>
 {
-  using Base = tact::Device<App>;
+  using Base = tact::Device<Host>;
 
   tact::ParamReader params_;
 
   /// @param parent 装配根
   /// @param open_name Video4Linux 设备名，如 `video0`
-  explicit UsbCameraDevice(App & parent, std::string open_name)
+  explicit UsbCameraDevice(Host & parent, std::string open_name)
   : Base(parent), open_name_(std::move(open_name))
   {
   }

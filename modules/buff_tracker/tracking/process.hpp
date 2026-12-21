@@ -25,14 +25,12 @@
 namespace modules
 {
 
-template <typename App>
 struct BuffTracker;
 
 /// 解算、跟踪并瞄准。命令交给父模块的 OutPort，不在本过程写串口。
-template <typename App>
-struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
+struct BuffTrackingProcess : tact::Process<BuffTracker>
 {
-  using Base = tact::Process<BuffTracker<App>>;
+  using Base = tact::Process<BuffTracker>;
 
   SerialSamples samples;
   tact::ParamReader params;
@@ -189,7 +187,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker<App>>
   std::unique_ptr<State> state;
 
   /// @param parent 父跟踪 Module
-  explicit BuffTrackingProcess(BuffTracker<App> & parent) : Base(parent) {}
+  explicit BuffTrackingProcess(BuffTracker & parent) : Base(parent) {}
 
   void init() override
   {

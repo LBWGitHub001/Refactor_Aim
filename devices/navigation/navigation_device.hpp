@@ -14,13 +14,12 @@ namespace modules
 /// ROS 导航桥 Device。Process 仍按帧订阅敌情、发布目标，本组件只创建对象。
 ///
 /// 无 Port。只在运行目标调用 `make_navigation()`。
-template <typename App>
-struct NavigationDevice : tact::Device<App>
+struct NavigationDevice : tact::Device<Host>
 {
-  using Base = tact::Device<App>;
+  using Base = tact::Device<Host>;
 
   /// @param parent 装配根
-  explicit NavigationDevice(App & parent) : Base(parent) {}
+  explicit NavigationDevice(Host & parent) : Base(parent) {}
   NavigationDevice(const NavigationDevice &) = delete;
   NavigationDevice & operator=(const NavigationDevice &) = delete;
 

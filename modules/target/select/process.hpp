@@ -12,14 +12,12 @@
 namespace modules
 {
 
-template <typename App>
 struct TargetModule;
 
 /// 排序和滤色只依赖本帧及选板参数，不跨线程读取 Tracker 的可变状态。
-template <typename App>
-struct SelectProcess : tact::Process<TargetModule<App>>
+struct SelectProcess : tact::Process<TargetModule>
 {
-  using Base = tact::Process<TargetModule<App>>;
+  using Base = tact::Process<TargetModule>;
   using Base::Base;
 
   tact::ParamReader params;

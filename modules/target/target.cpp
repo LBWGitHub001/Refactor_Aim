@@ -5,8 +5,7 @@
 
 namespace modules
 {
-template <typename App>
-void TargetModule<App>::run()
+void TargetModule::run()
 {
   if (const auto * frame = this->template get<"ArmorObservations">()) {
     this->template send<"SelectedArmors">(select.apply(*frame));

@@ -16,16 +16,15 @@ namespace modules
 {
 
 /// 相机 Device。自有线程反复调 `run()`：读一帧就 `send`，不等检测。
-template <typename App>
-struct CameraDevice : tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>
+struct CameraDevice : tact::Device<Host, tact::OutPort<ImageFrame, "RawImage">>
 {
-  using Base = tact::Device<App, tact::OutPort<ImageFrame, "RawImage">>;
+  using Base = tact::Device<Host, tact::OutPort<ImageFrame, "RawImage">>;
 
   tact::ParamReader params_;
   int next_id = 0;
 
   /// @param parent 装配根
-  explicit CameraDevice(App & parent) : Base(parent) {}
+  explicit CameraDevice(Host & parent) : Base(parent) {}
   CameraDevice(const CameraDevice &) = delete;
   CameraDevice & operator=(const CameraDevice &) = delete;
   ~CameraDevice() { request_stop(); }

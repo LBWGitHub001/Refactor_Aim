@@ -23,7 +23,7 @@
 namespace modules
 {
 
-template <typename App, typename Policy>
+template <typename Policy>
 struct PlannerModule;
 
 /// 源程序用 hypot(yaw0-gs.yaw, pitch0+gs.pitch) 和 fire_thresh 比，不用 Plan::fire。
@@ -48,10 +48,10 @@ struct PlanTick
 };
 
 /// 规划过程。挂在 PlannerModule 上。不写串口，命令交给父模块的 OutPort。
-template <typename App, typename Policy>
-struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
+template <typename Policy>
+struct PlanProcess : tact::Process<PlannerModule<Policy>>
 {
-  using Base = tact::Process<PlannerModule<App, Policy>>;
+  using Base = tact::Process<PlannerModule<Policy>>;
 
   SerialSamples samples;
   tact::ParamReader params;
@@ -62,7 +62,7 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
   uint16_t last_bullet_count = 0;
 
   /// @param parent 父规划 Module
-  explicit PlanProcess(PlannerModule<App, Policy> & parent) : Base(parent) {}
+  explicit PlanProcess(PlannerModule<Policy> & parent) : Base(parent) {}
 
   void init() override
   {

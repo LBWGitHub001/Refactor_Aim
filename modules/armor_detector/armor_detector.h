@@ -13,20 +13,19 @@ namespace modules
 {
 
 /// 新图像触发：同线程先推理再后处理，把装甲板帧交给选板。
-template <typename App>
 struct ArmorDetector : tact::Module<
-                         App, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
+                         Host, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
                          tact::OutPort<ArmorFrame, "ArmorObservations">>
 {
   using Base = tact::Module<
-    App, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
+    Host, tact::Listen<"RawImage">, tact::InPort<ImageFrame, "RawImage">,
     tact::OutPort<ArmorFrame, "ArmorObservations">>;
 
-  ArmorYOLOProcess<App> yolo;
-  ArmorPostProcess<App> post;
+  ArmorYOLOProcess yolo;
+  ArmorPostProcess post;
 
   /// @param parent 装配根
-  explicit ArmorDetector(App & parent) : Base(parent), yolo(*this), post(*this) {}
+  explicit ArmorDetector(Host & parent) : Base(parent), yolo(*this), post(*this) {}
 
   void run() override;
 };

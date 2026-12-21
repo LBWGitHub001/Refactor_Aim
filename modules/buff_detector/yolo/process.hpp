@@ -11,24 +11,22 @@
 namespace modules
 {
 
-template <typename App>
 struct BuffDetector;
 
 /// 预处理和推理。挂在 BuffDetector 上，没有端口和框架线程。
 ///
 /// 首次收到有效图像时加载模型，导出组件树不依赖推理设备。
 /// 模型路径只读一次，运行期不热切换。
-template <typename App>
-struct BuffYOLOProcess : tact::Process<BuffDetector<App>>
+struct BuffYOLOProcess : tact::Process<BuffDetector>
 {
-  using Base = tact::Process<BuffDetector<App>>;
+  using Base = tact::Process<BuffDetector>;
 
   tact::ParamReader params;
   BuffModelParams model_params;
   std::unique_ptr<auto_buff::YOLO11_BUFF> model;
 
   /// @param parent 父检测 Module
-  explicit BuffYOLOProcess(BuffDetector<App> & parent) : Base(parent) {}
+  explicit BuffYOLOProcess(BuffDetector & parent) : Base(parent) {}
 
   void init() override
   {

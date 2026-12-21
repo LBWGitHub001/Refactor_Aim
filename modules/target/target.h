@@ -5,17 +5,16 @@
 namespace modules
 {
 /// 向跟踪器交付已排序候选板。空帧同样转发，保证丢失计数随帧推进。
-template <typename App>
 struct TargetModule
 : tact::Module<
-    App, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
+    Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
     tact::OutPort<ArmorFrame, "SelectedArmors">>
 {
   using Base = tact::Module<
-    App, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
+    Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
     tact::OutPort<ArmorFrame, "SelectedArmors">>;
-  explicit TargetModule(App & app) : Base(app), select(*this) {}
-  SelectProcess<App> select;
+  explicit TargetModule(Host & app) : Base(app), select(*this) {}
+  SelectProcess select;
 
   void run() override;
 };

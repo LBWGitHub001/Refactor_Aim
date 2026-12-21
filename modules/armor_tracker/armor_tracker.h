@@ -19,22 +19,22 @@ namespace modules
 {
 
 /// 选板结果触发跟踪。规划画点走第二条 InPort，不当门铃。
-template <typename App, typename Policy>
+template <typename Policy>
 struct ArmorTracker
 : tact::Module<
-    App, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
+    Host, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
     tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>
 {
   using Base = tact::Module<
-    App, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
+    Host, tact::Listen<"SelectedArmors">, tact::InPort<ArmorFrame, "SelectedArmors">,
     tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>;
 
-  ArmorTrackingProcess<App, Policy> process;
+  ArmorTrackingProcess<Policy> process;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  explicit ArmorTracker(App & parent) : Base(parent), process(*this) {}
+  explicit ArmorTracker(Host & parent) : Base(parent), process(*this) {}
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame) { this->template send<"TrackedTarget">(std::move(frame)); }

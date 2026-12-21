@@ -5,8 +5,8 @@
 
 namespace modules
 {
-template <typename App, typename Policy>
-void ArmorTracker<App, Policy>::run()
+template <typename Policy>
+void ArmorTracker<Policy>::run()
 {
   const ArmorFrame * frame = this->template get<"SelectedArmors">();
   if (frame == nullptr) {

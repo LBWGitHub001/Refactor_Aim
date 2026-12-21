@@ -5,8 +5,8 @@
 
 namespace modules
 {
-template <typename App, typename Policy>
-void PlannerModule<App, Policy>::run()
+template <typename Policy>
+void PlannerModule<Policy>::run()
 {
   const TrackFrame * in = this->template get<"TrackedTarget">();
   static const TrackFrame empty;

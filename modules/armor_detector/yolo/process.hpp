@@ -12,17 +12,15 @@
 namespace modules
 {
 
-template <typename App>
 struct ArmorDetector;
 
 /// 预处理和推理。挂在 ArmorDetector 上，没有端口和框架线程。
 ///
 /// `yolo_name` 为 `none` 时不建模型，输出空张量，仍向下游发当前帧。
 /// 模型路径只在首次加载时读取，运行期不热切换。
-template <typename App>
-struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
+struct ArmorYOLOProcess : tact::Process<ArmorDetector>
 {
-  using Base = tact::Process<ArmorDetector<App>>;
+  using Base = tact::Process<ArmorDetector>;
 
   tact::ParamReader params;
   auto_aim::DetectParams detect;
@@ -30,7 +28,7 @@ struct ArmorYOLOProcess : tact::Process<ArmorDetector<App>>
   std::unique_ptr<auto_aim::YOLO> model;
 
   /// @param parent 父检测 Module
-  explicit ArmorYOLOProcess(ArmorDetector<App> & parent) : Base(parent) {}
+  explicit ArmorYOLOProcess(ArmorDetector & parent) : Base(parent) {}
 
   void init() override
   {

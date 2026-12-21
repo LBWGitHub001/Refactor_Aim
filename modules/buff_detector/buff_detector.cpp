@@ -5,8 +5,7 @@
 
 namespace modules
 {
-template <typename App>
-void BuffDetector<App>::run()
+void BuffDetector::run()
 {
   const ImageFrame * frame = this->template get<"RawImage">();
   if (frame == nullptr) {

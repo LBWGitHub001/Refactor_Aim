@@ -18,34 +18,22 @@
 namespace mpc_debug
 {
 
-/// MPC 调试线装配根。状态由 TacT 应用级 GSM 按 Topic 持有。
-struct Application : tact::Application<>
-{
-  modules::Parameters<Application> params;
-  modules::CameraDevice<Application> camera{*this};
-  modules::UartRxDevice<Application> uart_rx{*this};
-  modules::UartTxModule<Application> uart_tx{*this, uart_rx};
-  modules::ArmorDetector<Application> detector{*this};
-  modules::TargetModule<Application> target{*this};
-  modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy> tracker{*this};
-  modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy> planner{*this};
+using Tracker = modules::ArmorTracker<gimbal_mpc::TrackingPolicy>;
+using Planner = modules::PlannerModule<gimbal_mpc::TrackingPolicy>;
+using AppBase = tact::Application<
+  modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
+  modules::ArmorDetector, modules::TargetModule, Tracker, Planner>;
 
+/// MPC 调试线装配根。状态由 TacT 应用级 GSM 按 Topic 持有。
+struct Application : AppBase
+{
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit Application(
     std::string source = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml")
-  : params(*this, std::move(source))
+  : AppBase(tact::componentArgs<modules::Parameters>(std::move(source)))
   {
   }
 };
-
-static_assert(
-  tact::check_application<
-    modules::CameraDevice<Application>, modules::ArmorDetector<Application>,
-    modules::TargetModule<Application>,
-    modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,
-    modules::PlannerModule<Application, modules::gimbal_mpc::TrackingPolicy>,
-    modules::UartTxModule<Application>>(),
-  "mpc_debug 端口必须 1-1");
 
 }  // namespace mpc_debug
 

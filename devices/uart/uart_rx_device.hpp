@@ -25,10 +25,9 @@ namespace modules
 /// 串口收。持有唯一的 `io::UartPort`，自持读线程只写云台、底盘和裁判 GSM。
 ///
 /// 无 Trigger、无 Port。打开和关闭只走本组件。发端对同一份口 `write_command`。
-template <typename App>
-struct UartRxDevice : tact::Device<App>
+struct UartRxDevice : tact::Device<Host>
 {
-  using Base = tact::Device<App>;
+  using Base = tact::Device<Host>;
 
   tact::ParamReader params_;
   tact::GlobalRW<io::GimbalState, "GimbalPose"> gimbal_bus;
@@ -36,7 +35,7 @@ struct UartRxDevice : tact::Device<App>
   tact::GlobalRW<io::ReferenceState, "RefereeState"> reference_bus;
 
   /// @param parent 装配根
-  explicit UartRxDevice(App & parent) : Base(parent)
+  explicit UartRxDevice(Host & parent) : Base(parent)
   {
 #ifdef AUTO_AIM_WITH_IO
     port_ = std::make_unique<io::UartPort>();

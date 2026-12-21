@@ -5,8 +5,7 @@
 
 namespace modules
 {
-template <typename App>
-void UartTxModule<App>::run()
+void UartTxModule::run()
 {
   const io::GimbalCommand * cmd = this->template get<"AimCommand">();
   if (cmd == nullptr) {

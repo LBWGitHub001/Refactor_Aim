@@ -5,8 +5,7 @@
 
 namespace modules::perception
 {
-template <typename App>
-void SentryModule<App>::init()
+void SentryModule::init()
 {
 #ifdef AUTO_AIM_WITH_IO
   process.usbcam1 = usbcam1_.camera();
@@ -17,8 +16,7 @@ void SentryModule<App>::init()
 #endif
 }
 
-template <typename App>
-void SentryModule<App>::run()
+void SentryModule::run()
 {
   if (const auto * frame = this->template get<"ArmorObservations">()) process.apply(*frame);
 }
