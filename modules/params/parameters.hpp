@@ -15,8 +15,6 @@
 #endif
 #include "modules/params/param_table.hpp"
 #include "modules/tact.hpp"
-#include "tact/component/parameter.hpp"
-#include "tact/trigger/timer.hpp"
 #include "tools/yaml.hpp"
 
 namespace modules
@@ -74,7 +72,7 @@ struct Parameters : tact::Parameter<Host>
   {
     tact::Parameter<Host>::init();
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_OMNISCOPE)
-    omniscope::init(assemble_logger(this->table->value()));
+    omniscope::init(assemble_logger(this->table.value()));
 #endif
   }
 
@@ -86,7 +84,7 @@ struct Parameters : tact::Parameter<Host>
     while (omniscope::poll_json(data)) {
       if (!data.contains("param") || !data.contains("value")) continue;
       const std::string key = data.at("param").get<std::string>();
-      this->set(key, json_to_param(this->table->value().get(key), data.at("value")));
+      this->set(key, json_to_param(this->table.value().get(key), data.at("value")));
     }
 #endif
   }

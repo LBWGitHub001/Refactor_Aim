@@ -18,8 +18,8 @@
 namespace waggle
 {
 
-using Tracker = modules::ArmorTracker<chassis_mpc::TrackingPolicy>;
-using Planner = modules::PlannerModule<chassis_mpc::TrackingPolicy>;
+using Tracker = modules::ArmorTracker<modules::chassis_mpc::TrackingPolicy>;
+using Planner = modules::PlannerModule<modules::chassis_mpc::TrackingPolicy>;
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
   modules::ArmorDetector, modules::TargetModule, Tracker, Planner>;

@@ -18,8 +18,8 @@
 namespace auto_aim_debug_mpc
 {
 
-using Tracker = modules::ArmorTracker<gimbal_mpc::TrackingPolicy>;
-using Planner = modules::PlannerModule<gimbal_mpc::TrackingPolicy>;
+using Tracker = modules::ArmorTracker<modules::gimbal_mpc::TrackingPolicy>;
+using Planner = modules::PlannerModule<modules::gimbal_mpc::TrackingPolicy>;
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
   modules::ArmorDetector, modules::TargetModule, Tracker, Planner>;
