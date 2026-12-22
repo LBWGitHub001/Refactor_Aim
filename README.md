@@ -13,8 +13,7 @@ Application
   UartRxDevice           Device，持有唯一 `io::UartPort`，自持读线程只写 GSM
   UartTxModule           Module；`Listen<"AimCommand">`，Depends 取同一份口写出
   ArmorDetector          Listen RawImage，同线程调 ArmorYOLOProcess / ArmorPostProcess
-  TargetModule           Listen ArmorObservations，调用 SelectProcess 滤色并排序
-  ArmorTracker           Listen SelectedArmors，同线程调 ArmorTrackingProcess
+  ArmorTracker           Listen ArmorObservations，同线程调 SelectProcess / ArmorTrackingProcess
   PlannerModule          Timer 10ms，同线程调 PlanProcess
 ```
 
@@ -60,7 +59,7 @@ Application
 ## 依赖方向
 
 ```
-apps → modules → methods → Driver / tools
+apps → {modules, devices} → {contracts, methods, Driver / tools}
 ```
 
 UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `Driver/serial_bus/serialPro` 提供协议栈及 serialib。首次构建前运行 `git submodule update --init --recursive Driver/serial_bus/serialPro`。
