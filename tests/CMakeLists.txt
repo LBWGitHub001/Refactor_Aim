@@ -53,3 +53,8 @@ endif()
 
 add_test(NAME component_boundary
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/pipeline/component_boundary_test.py")
+
+add_executable(e2e_benchmark_test pipeline/e2e_benchmark_test.cpp)
+target_link_libraries(e2e_benchmark_test PRIVATE mpc_debug_app)
+target_compile_definitions(e2e_benchmark_test PRIVATE AUTO_AIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME e2e_benchmark COMMAND e2e_benchmark_test)
