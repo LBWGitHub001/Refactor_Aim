@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "methods/tracker/tracker.hpp"
+#include "modules/armor_tracker/fsm_state.hpp"
 #include "modules/detector/frame.hpp"
 #include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
@@ -24,6 +25,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
   SerialSamples samples;
+  tact::LocalRW<TrackerFsmState, "TrackerState"> fsm_state;
   tact::ParamReader params;
   auto_aim::TrackParams track_params;
   std::uint64_t generation = ~std::uint64_t{0};
@@ -36,11 +38,13 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
     this->InitBus(samples.gimbal);
     this->InitBus(samples.chassis);
     this->InitBus(samples.reference);
+    this->InitBus(fsm_state);
     this->initParam(params);
     track_params = assemble_track(params.value());
     generation = params.value().generation();
     solver = std::make_unique<auto_aim::Solver>(track_params);
     tracker = std::make_unique<auto_aim::Tracker>(track_params, *solver);
+    fsm_state.put(TrackerFsmState{tracker->state(), tracker->state()});
   }
 
   /// 用图像时刻的云台姿态解算并跟踪。没有姿态时只回传本帧装甲板。
@@ -70,6 +74,8 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
     auto targets = (cs.has_value() || latest_rs != nullptr)
                      ? tracker->track(out.armors, frame.image.timestamp, rs, cs)
                      : tracker->track(out.armors, frame.image.timestamp);
+    const auto prev = fsm_state.get_or(TrackerFsmState{}).state;
+    fsm_state.put(TrackerFsmState{tracker->state(), prev});
     if (!targets.empty()) {
       out.target = targets.front();
     }
