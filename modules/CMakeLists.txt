@@ -20,7 +20,11 @@ if(AUTO_AIM_WITH_ALGO)
   endif()
 
   # 图像检测和装甲板类型由所有入口共享，各跟踪实现单独链接。
-  add_library(vision_detector STATIC ../methods/armor.cpp)
+  add_library(vision_detector STATIC
+    ../methods/armor.cpp
+    ../methods/detector/light_corner_corrector.cpp
+    ../methods/detector/number_classifier.cpp
+  )
   target_include_directories(vision_detector PUBLIC ${CMAKE_SOURCE_DIR})
   target_link_libraries(vision_detector PUBLIC tools Eigen3::Eigen)
   add_library(aim_math STATIC ../methods/math/extended_kalman_filter.cpp)

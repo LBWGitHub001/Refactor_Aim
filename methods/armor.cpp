@@ -1,7 +1,8 @@
-#include "methods/armor.hpp"
+#include "armor.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <opencv2/opencv.hpp>
 
 namespace auto_aim
@@ -27,27 +28,85 @@ Lightbar::Lightbar(const cv::RotatedRect & rotated_rect, std::size_t id)
   angle = std::atan2(top2bottom.y, top2bottom.x);
   angle_error = std::abs(angle - CV_PI / 2);
   length = cv::norm(top2bottom);
-  ratio = length / width;
+  ratio = (width > 1e-6) ? (length / width) : 0.0;
+  if (length > 1e-6) {
+    axis = (top - bottom) / static_cast<float>(length);
+  }
+  tilt_angle = static_cast<float>(
+    std::atan2(std::abs(top.x - bottom.x), std::abs(top.y - bottom.y)) / CV_PI * 180.0);
+}
+
+Lightbar::Lightbar(const std::vector<cv::Point> & contour, std::size_t id)
+: id(id), color(Color::extinguish), rotated_rect(cv::minAreaRect(contour))
+{
+  if (!contour.empty()) {
+    const float inv_n = 1.0f / static_cast<float>(contour.size());
+    center = std::accumulate(
+      contour.begin(), contour.end(), cv::Point2f(0.0f, 0.0f),
+      [inv_n](const cv::Point2f & acc, const cv::Point & pt) {
+        return acc + cv::Point2f(static_cast<float>(pt.x), static_cast<float>(pt.y)) * inv_n;
+      });
+  } else {
+    center = rotated_rect.center;
+  }
+
+  cv::Point2f p[4];
+  rotated_rect.points(p);
+  std::sort(p, p + 4, [](const cv::Point2f & a, const cv::Point2f & b) { return a.y < b.y; });
+
+  top = (p[0] + p[1]) / 2.0f;
+  bottom = (p[2] + p[3]) / 2.0f;
+  top2bottom = bottom - top;
+
+  points.emplace_back(top);
+  points.emplace_back(bottom);
+
+  length = cv::norm(top - bottom);
+  width = cv::norm(p[0] - p[1]);
+  ratio = (width > 1e-6) ? (length / width) : 0.0;
+  angle = std::atan2(top2bottom.y, top2bottom.x);
+  angle_error = std::abs(angle - CV_PI / 2);
+
+  if (length > 1e-6) {
+    axis = (top - bottom) / static_cast<float>(length);
+  }
+  tilt_angle = static_cast<float>(
+    std::atan2(std::abs(top.x - bottom.x), std::abs(top.y - bottom.y)) / CV_PI * 180.0);
 }
 
 //传统构造函数
-Armor::Armor(const Lightbar & left, const Lightbar & right)
-: left(left), right(right), duplicated(false)
+Armor::Armor(const Lightbar & l1, const Lightbar & l2) : duplicated(false)
 {
+  if (l1.center.x <= l2.center.x) {
+    left = l1;
+    right = l2;
+  } else {
+    left = l2;
+    right = l1;
+  }
   color = left.color;
-  center = (left.center + right.center) / 2;
+  sync_from_lightbars();
+}
 
+void Armor::sync_from_lightbars()
+{
+  center = (left.center + right.center) / 2.0f;
+
+  points.clear();
+  points.reserve(4);
   points.emplace_back(left.top);
   points.emplace_back(right.top);
   points.emplace_back(right.bottom);
   points.emplace_back(left.bottom);
 
+  box = cv::boundingRect(points);
+
   auto left2right = right.center - left.center;
   auto width = cv::norm(left2right);
   auto max_lightbar_length = std::max(left.length, right.length);
   auto min_lightbar_length = std::min(left.length, right.length);
-  ratio = width / max_lightbar_length;
-  side_ratio = max_lightbar_length / min_lightbar_length;
+  ratio = (max_lightbar_length > 1e-6) ? (width / max_lightbar_length) : 0.0;
+  side_ratio = (min_lightbar_length > 1e-6) ? (max_lightbar_length / min_lightbar_length) : 0.0;
 
   auto roll = std::atan2(left2right.y, left2right.x);
   auto left_rectangular_error = std::abs(left.angle - roll - CV_PI / 2);
