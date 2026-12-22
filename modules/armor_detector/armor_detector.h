@@ -31,5 +31,3 @@ struct ArmorDetector : tact::Module<
 };
 
 }  // namespace modules
-
-#include "armor_detector.cpp"

@@ -27,5 +27,3 @@ struct BuffDetector : tact::Module<
 };
 
 }  // namespace modules
-
-#include "buff_detector.cpp"

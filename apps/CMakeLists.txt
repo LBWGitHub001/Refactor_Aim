@@ -9,7 +9,7 @@ target_link_libraries(vision_tools PUBLIC tools)
 # 对象库显式传入，保证导出程序和运行入口链接相同实现。
 add_library(frame_support INTERFACE)
 target_link_libraries(frame_support INTERFACE
-  tact::yaml armor_runtime $<TARGET_OBJECTS:armor_runtime> vision_tools board_io fmt::fmt)
+  auto_aim::modules tact::yaml armor_runtime $<TARGET_OBJECTS:armor_runtime> vision_tools board_io fmt::fmt)
 target_compile_definitions(frame_support INTERFACE AUTO_AIM_WITH_INFER=1 AUTO_AIM_WITH_IO=1)
 
 auto_aim_add_app(auto_aim_debug_mpc auto_aim_debug_mpc frame_support)

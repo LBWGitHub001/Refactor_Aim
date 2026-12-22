@@ -44,5 +44,3 @@ struct ArmorTracker
 };
 
 }  // namespace modules
-
-#include "armor_tracker.cpp"

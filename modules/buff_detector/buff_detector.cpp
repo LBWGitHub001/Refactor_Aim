@@ -1,6 +1,4 @@
-#pragma once
-
-// 由 buff_detector.h 包含。不要再包含该头文件：Clangd 把头文件当主 TU 时会重复定义。
+#include "modules/buff_detector/buff_detector.h"
 
 namespace modules
 {

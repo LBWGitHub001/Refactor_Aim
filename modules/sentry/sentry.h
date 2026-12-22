@@ -33,5 +33,3 @@ struct SentryModule : tact::Module<
   }
 };
 }  // namespace modules::perception
-
-#include "sentry.cpp"

@@ -16,6 +16,7 @@
 #include "methods/tracker/buff/buff_solver.hpp"
 #include "methods/tracker/buff/buff_target.hpp"
 #include "modules/detector/buff_frame.hpp"
+#include "modules/tact.hpp"
 #include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"

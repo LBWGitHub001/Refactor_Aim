@@ -1,13 +1,19 @@
-add_library(modules INTERFACE)
+add_library(modules STATIC
+  uart/uart.cpp
+  armor_detector/armor_detector.cpp
+  armor_tracker/armor_tracker.cpp
+  planner/planner.cpp
+  sentry/sentry.cpp
+)
 add_library(auto_aim::modules ALIAS modules)
 
-target_include_directories(modules INTERFACE ${CMAKE_SOURCE_DIR})
-target_link_libraries(modules INTERFACE tact::tact tact::yaml Eigen3::Eigen)
+target_include_directories(modules PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(modules PUBLIC tact::tact tact::yaml Eigen3::Eigen)
 if(OpenCV_FOUND)
-  target_link_libraries(modules INTERFACE ${OpenCV_LIBS})
-  target_include_directories(modules INTERFACE ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(modules PUBLIC ${OpenCV_LIBS})
+  target_include_directories(modules PUBLIC ${OpenCV_INCLUDE_DIRS})
 endif()
-target_compile_features(modules INTERFACE cxx_std_20)
+target_compile_features(modules PUBLIC cxx_std_20)
 
 if(NX)
   add_subdirectory(../third_party/rt_infer rt_infer)
@@ -76,30 +82,30 @@ if(AUTO_AIM_WITH_ALGO)
     endif()
   endif()
 
-  target_link_libraries(modules INTERFACE auto_aim_algo)
+  target_link_libraries(modules PUBLIC auto_aim_algo)
 endif()
 
 if(AUTO_AIM_WITH_IO)
-  target_link_libraries(modules INTERFACE io)
+  target_link_libraries(modules PUBLIC io)
 endif()
 if(TARGET OmniScope::Cpp)
-  target_link_libraries(modules INTERFACE OmniScope::Cpp)
-  target_compile_definitions(modules INTERFACE AUTO_AIM_WITH_OMNISCOPE=1)
+  target_link_libraries(modules PUBLIC OmniScope::Cpp)
+  target_compile_definitions(modules PUBLIC AUTO_AIM_WITH_OMNISCOPE=1)
 endif()
 if(TARGET nlohmann_json::nlohmann_json)
-  target_link_libraries(modules INTERFACE nlohmann_json::nlohmann_json)
+  target_link_libraries(modules PUBLIC nlohmann_json::nlohmann_json)
 endif()
 if(TARGET fmt::fmt)
-  target_link_libraries(modules INTERFACE fmt::fmt)
+  target_link_libraries(modules PUBLIC fmt::fmt)
 endif()
 if(AUTO_AIM_WITH_IO)
-  target_compile_definitions(modules INTERFACE AUTO_AIM_WITH_IO=1)
+  target_compile_definitions(modules PUBLIC AUTO_AIM_WITH_IO=1)
 endif()
 if(AUTO_AIM_WITH_ALGO)
-  target_compile_definitions(modules INTERFACE AUTO_AIM_WITH_ALGO=1)
+  target_compile_definitions(modules PUBLIC AUTO_AIM_WITH_ALGO=1)
 endif()
 if(AUTO_AIM_WITH_INFER)
-  target_compile_definitions(modules INTERFACE AUTO_AIM_WITH_INFER=1)
+  target_compile_definitions(modules PUBLIC AUTO_AIM_WITH_INFER=1)
 endif()
 
 if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
@@ -111,8 +117,9 @@ if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
 
   add_library(buff_runtime OBJECT
     ../methods/detector/buff/buff_type.cpp ../methods/detector/buff/buff_detector.cpp ../methods/detector/buff/yolo11_buff.cpp
-    ../methods/tracker/buff/buff_solver.cpp ../methods/tracker/buff/buff_target.cpp ../methods/planner/buff/buff_aimer.cpp)
-  target_link_libraries(buff_runtime PUBLIC auto_aim_algo board_io ${CERES_LIBRARIES} OmniScope::Cpp)
+    ../methods/tracker/buff/buff_solver.cpp ../methods/tracker/buff/buff_target.cpp ../methods/planner/buff/buff_aimer.cpp
+    buff_detector/buff_detector.cpp buff_tracker/buff_tracker.cpp)
+  target_link_libraries(buff_runtime PUBLIC modules auto_aim_algo board_io ${CERES_LIBRARIES} OmniScope::Cpp)
   if(NOT NX)
     target_link_libraries(buff_runtime PUBLIC openvino::runtime)
   endif()

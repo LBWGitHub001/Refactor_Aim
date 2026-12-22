@@ -28,6 +28,7 @@
 #include "methods/tracker/solver/solver.hpp"
 #include "methods/tracker/tracker.hpp"
 #include "modules/memory/serial_samples.hpp"
+#include "modules/detector/frame.hpp"
 #include "modules/params/assemble.hpp"
 #include "tools/img_tools.hpp"
 #include "tools/math_tools.hpp"

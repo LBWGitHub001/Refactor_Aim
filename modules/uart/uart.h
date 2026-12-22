@@ -71,5 +71,3 @@ private:
 };
 
 }  // namespace modules
-
-#include "uart.cpp"

@@ -25,5 +25,3 @@ struct BuffTracker : tact::Module<
 };
 
 }  // namespace modules
-
-#include "buff_tracker.cpp"

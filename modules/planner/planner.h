@@ -27,5 +27,3 @@ struct PlannerModule : tact::Module<
 };
 
 }  // namespace modules
-
-#include "planner.cpp"
