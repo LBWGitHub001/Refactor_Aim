@@ -99,14 +99,12 @@ if app == "auto_buff_debug_mpc":
 else:
     expected.append('tact::Topic<"ArmorObservations">')
     if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
-        expected.append('tact::Topic<"SelectedArmors">')
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
-        target = siblings["modules::TargetModule"]
+        assert "modules::TargetModule" not in siblings
         tracker = siblings["modules::ArmorTracker"]
         selectors = [
             n for n in nodes.values() if n["name"].startswith("modules::SelectProcess")
         ]
-        assert len(selectors) == 1 and selectors[0] in target["children"]
-        assert selectors[0] not in list(descendants(tracker))
+        assert len(selectors) == 1 and selectors[0] in tracker["children"]
         expected.extend(['tact::Topic<"TrackedTarget">', 'tact::Topic<"AimDebug">'])
 assert sorted(topics) == sorted(expected), topics

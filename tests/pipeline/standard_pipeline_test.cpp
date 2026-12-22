@@ -101,7 +101,7 @@ using Tracker = modules::ArmorTracker<modules::gimbal_mpc::TrackingPolicy>;
 using Planner = modules::PlannerModule<modules::gimbal_mpc::TrackingPolicy>;
 using IndependentBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, modules::TargetModule, Tracker, Planner>;
+  modules::ArmorDetector, Tracker, Planner>;
 
 /// 两套自动装配各自持有 GSM，验证模块不依赖应用成员布局。
 struct IndependentAssembly : IndependentBase

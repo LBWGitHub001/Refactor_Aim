@@ -11,7 +11,6 @@
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
-#include "modules/target/target.h"
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
@@ -22,7 +21,7 @@ using Tracker = modules::ArmorTracker<modules::gimbal_mpc::TrackingPolicy>;
 using Planner = modules::PlannerModule<modules::gimbal_mpc::TrackingPolicy>;
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, modules::TargetModule, Tracker, Planner>;
+  modules::ArmorDetector, Tracker, Planner>;
 
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : AppBase
