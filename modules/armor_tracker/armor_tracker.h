@@ -20,7 +20,6 @@ namespace modules
 {
 
 /// 检测观测触发选板与跟踪。规划画点走第二条 InPort，不当门铃。
-template <typename Policy>
 struct ArmorTracker
 : tact::Module<
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
@@ -31,7 +30,7 @@ struct ArmorTracker
     tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>;
 
   SelectProcess<ArmorTracker> select;
-  ArmorTrackingProcess<Policy> process;
+  ArmorTrackingProcess process;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 

@@ -4,8 +4,7 @@
 
 namespace modules
 {
-template <typename Policy>
-void ArmorTracker<Policy>::run()
+void ArmorTracker::run()
 {
   const ArmorFrame * obs = this->template get<"ArmorObservations">();
   if (obs == nullptr) {

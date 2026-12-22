@@ -63,8 +63,8 @@ int main()
   yaml["ekf"]["m_ax"] = 12.5;
   auto_aim_debug_mpc::Application pipeline(YAML::Dump(yaml));
   pipeline.init();
-  const auto & tracking = pipeline.getComponent<auto_aim_debug_mpc::Tracker>().process;
-  const auto & planning = pipeline.getComponent<auto_aim_debug_mpc::Planner>().plan;
+  const auto & tracking = pipeline.getComponent<modules::ArmorTracker>().process;
+  const auto & planning = pipeline.getComponent<modules::PlannerModule>().plan;
   if (
     !tracking.solver || !tracking.tracker || !planning.planner ||
     planning.planner->fire_thresh() != 0.03125 || !tracking.track_params.ekf.enable_ego_acc ||

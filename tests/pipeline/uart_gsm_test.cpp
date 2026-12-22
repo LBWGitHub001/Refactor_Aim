@@ -44,8 +44,8 @@ bool check_uart(int fd)
   params["yolo_name"] = "none";
   mpc_debug::Application app(YAML::Dump(params));
   app.init();
-  auto & tracker = app.getComponent<mpc_debug::Tracker>();
-  auto & planner = app.getComponent<mpc_debug::Planner>();
+  auto & tracker = app.getComponent<modules::ArmorTracker>();
+  auto & planner = app.getComponent<modules::PlannerModule>();
   auto & uart_rx = app.getComponent<modules::UartRxDevice>();
   if (!publish(fd, 0x14, io::GimbalToVision{1, 0, 0, 90})) return false;
   if (!wait_until([&] { return tracker.process.samples.gimbal.latest() != nullptr; }))

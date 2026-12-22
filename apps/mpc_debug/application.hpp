@@ -8,7 +8,6 @@
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/armor_tracker/armor_tracker.h"
 #include "modules/params/parameters.hpp"
-#include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
 #include "modules/uart/uart.h"
@@ -17,11 +16,9 @@
 namespace mpc_debug
 {
 
-using Tracker = modules::ArmorTracker<modules::gimbal_mpc::TrackingPolicy>;
-using Planner = modules::PlannerModule<modules::gimbal_mpc::TrackingPolicy>;
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, Tracker, Planner>;
+  modules::ArmorDetector, modules::ArmorTracker, modules::PlannerModule>;
 
 /// MPC 调试线装配根。状态由 TacT 应用级 GSM 按 Topic 持有。
 struct Application : AppBase

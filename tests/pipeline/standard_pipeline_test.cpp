@@ -97,11 +97,9 @@ io::GimbalState make_gs(float yaw, float pitch, const Eigen::Quaterniond & q)
   return gs;
 }
 
-using Tracker = modules::ArmorTracker<modules::gimbal_mpc::TrackingPolicy>;
-using Planner = modules::PlannerModule<modules::gimbal_mpc::TrackingPolicy>;
 using IndependentBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, Tracker, Planner>;
+  modules::ArmorDetector, modules::ArmorTracker, modules::PlannerModule>;
 
 /// 两套自动装配各自持有 GSM，验证模块不依赖应用成员布局。
 struct IndependentAssembly : IndependentBase
@@ -126,16 +124,16 @@ int main()
     first.getComponent<modules::UartRxDevice>().inject_state(
       make_gs(0.1f, 0.2f, Eigen::Quaterniond::Identity()), now);
     expect(
-      first.getComponent<Tracker>().process.samples.gimbal.at(stamp).has_value(),
+      first.getComponent<modules::ArmorTracker>().process.samples.gimbal.at(stamp).has_value(),
       "tracker reads injected state");
     expect(
-      first.getComponent<Planner>().plan.samples.gimbal.at(stamp).has_value(),
+      first.getComponent<modules::PlannerModule>().plan.samples.gimbal.at(stamp).has_value(),
       "planner reads injected state");
     expect(
-      !second.getComponent<Tracker>().process.samples.gimbal.at(stamp).has_value(),
+      !second.getComponent<modules::ArmorTracker>().process.samples.gimbal.at(stamp).has_value(),
       "tracker state is isolated");
     expect(
-      !second.getComponent<Planner>().plan.samples.gimbal.at(stamp).has_value(),
+      !second.getComponent<modules::PlannerModule>().plan.samples.gimbal.at(stamp).has_value(),
       "planner state is isolated");
   }
 #ifdef AUTO_AIM_WITH_ALGO
@@ -174,7 +172,7 @@ int main()
     const Eigen::Quaterniond q1 =
       Eigen::AngleAxisd(0.2, Eigen::Vector3d::UnitZ()) * Eigen::Quaterniond::Identity();
     auto & uart_rx = app.getComponent<modules::UartRxDevice>();
-    auto & tracker = app.getComponent<mpc_debug::Tracker>();
+    auto & tracker = app.getComponent<modules::ArmorTracker>();
     uart_rx.gimbal_bus.put(modules::to_ts(t0), make_gs(0.0f, 0.0f, q0));
     uart_rx.gimbal_bus.put(modules::to_ts(t1), make_gs(0.2f, 0.1f, q1));
 
@@ -241,7 +239,7 @@ int main()
 
     modules::TrackFrame slot;
     slot.target = auto_aim::TrackState(3.0, 0.0, 0.2, 0.0);
-    app.getComponent<mpc_debug::Tracker>().inject(std::move(slot));
+    app.getComponent<modules::ArmorTracker>().inject(std::move(slot));
     app.spin_once();
     app.spin_once();
     const auto sent = app.getComponent<modules::UartTxModule>().sent_log();

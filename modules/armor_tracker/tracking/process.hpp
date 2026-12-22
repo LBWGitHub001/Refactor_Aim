@@ -14,14 +14,12 @@
 namespace modules
 {
 
-template <typename Policy>
 struct ArmorTracker;
 
 /// 跟踪器引用求解器，两者由同一过程持有并按相反顺序释放。
-template <typename Policy>
-struct ArmorTrackingProcess : tact::Process<ArmorTracker<Policy>>
+struct ArmorTrackingProcess : tact::Process<ArmorTracker>
 {
-  using Base = tact::Process<ArmorTracker<Policy>>;
+  using Base = tact::Process<ArmorTracker>;
 
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
@@ -31,15 +29,13 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<Policy>>
   std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
-  explicit ArmorTrackingProcess(ArmorTracker<Policy> & parent) : Base(parent) {}
+  explicit ArmorTrackingProcess(ArmorTracker & parent) : Base(parent) {}
 
   void init() override
   {
     this->InitBus(samples.gimbal);
-    if constexpr (Policy::kChassis) {
-      this->InitBus(samples.chassis);
-      this->InitBus(samples.reference);
-    }
+    this->InitBus(samples.chassis);
+    this->InitBus(samples.reference);
     this->initParam(params);
     track_params = assemble_track(params.value());
     generation = params.value().generation();
@@ -65,7 +61,15 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<Policy>>
       return out;
     }
     solver->set_R_gimbal2world(pose->q);
-    auto targets = Policy::track(samples, *tracker, out.armors, frame.image.timestamp);
+    std::optional<io::ChassisState> cs;
+    if (auto sample = samples.chassis.at(to_ts(frame.image.timestamp))) {
+      cs = *sample->get();
+    }
+    const auto * latest_rs = samples.reference.latest();
+    io::ReferenceState rs = latest_rs ? *latest_rs : io::ReferenceState{};
+    auto targets = (cs.has_value() || latest_rs != nullptr)
+                     ? tracker->track(out.armors, frame.image.timestamp, rs, cs)
+                     : tracker->track(out.armors, frame.image.timestamp);
     if (!targets.empty()) {
       out.target = targets.front();
     }

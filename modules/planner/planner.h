@@ -10,7 +10,6 @@ namespace modules
 
 /// 10ms 定时读最新目标。没有新目标也会再规划一拍。
 /// 命令走 `AimCommand`，画点走 `AimDebugTopic`，不在本线程写串口。
-template <typename Policy>
 struct PlannerModule : tact::Module<
                          Host, tact::Timer<10>, tact::InPort<TrackFrame, "TrackedTarget">,
                          tact::OutPort<AimDebug, "AimDebug">, CommandOutput>
@@ -19,7 +18,7 @@ struct PlannerModule : tact::Module<
     Host, tact::Timer<10>, tact::InPort<TrackFrame, "TrackedTarget">,
     tact::OutPort<AimDebug, "AimDebug">, CommandOutput>;
 
-  PlanProcess<Policy> plan;
+  PlanProcess plan;
 
   /// @param parent 装配根
   explicit PlannerModule(Host & parent) : Base(parent), plan(*this) {}

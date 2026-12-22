@@ -23,7 +23,6 @@
 namespace modules
 {
 
-template <typename Policy>
 struct PlannerModule;
 
 /// 源程序用 hypot(yaw0-gs.yaw, pitch0+gs.pitch) 和 fire_thresh 比，不用 Plan::fire。
@@ -48,10 +47,9 @@ struct PlanTick
 };
 
 /// 规划过程。挂在 PlannerModule 上。不写串口，命令交给父模块的 OutPort。
-template <typename Policy>
-struct PlanProcess : tact::Process<PlannerModule<Policy>>
+struct PlanProcess : tact::Process<PlannerModule>
 {
-  using Base = tact::Process<PlannerModule<Policy>>;
+  using Base = tact::Process<PlannerModule>;
 
   SerialSamples samples;
   tact::ParamReader params;
@@ -62,14 +60,12 @@ struct PlanProcess : tact::Process<PlannerModule<Policy>>
   uint16_t last_bullet_count = 0;
 
   /// @param parent 父规划 Module
-  explicit PlanProcess(PlannerModule<Policy> & parent) : Base(parent) {}
+  explicit PlanProcess(PlannerModule & parent) : Base(parent) {}
 
   void init() override
   {
     this->InitBus(samples.gimbal);
-    if constexpr (Policy::kChassis) {
-      this->InitBus(samples.chassis);
-    }
+    this->InitBus(samples.chassis);
     this->initParam(params);
     planner_params = assemble_planner(params.value());
     generation = params.value().generation();
@@ -142,7 +138,21 @@ struct PlanProcess : tact::Process<PlannerModule<Policy>>
     } else {
       data["w"] = 0.0;
     }
-    Policy::append_debug(samples, sample, data);
+    if (const auto * current = samples.chassis.latest()) {
+      data["acc_x"] = current->acc_x;
+      data["acc_y"] = current->acc_y;
+      data["acc_z"] = current->acc_z;
+    } else if (sample.target.has_value() && !sample.armors.empty()) {
+      for (const auto & a : sample.armors) {
+        if (a.name == sample.target->name && a.type == sample.target->armor_type) {
+          data["obs_yaw"] = a.ypd_in_world[0];
+          data["obs_pitch"] = a.ypd_in_world[1];
+          data["obs_dist"] = a.ypd_in_world[2];
+          data["obs_armor_yaw"] = a.ypr_in_world[0];
+          break;
+        }
+      }
+    }
     omniscope::plot(data);
 #endif
     return tick;
