@@ -41,9 +41,9 @@ if app == "sentry_multithread":
     usb = [
         n
         for n in nodes.values()
-        if n["name"].startswith("modules::UsbCameraDevice")
+        if n["name"].startswith("modules::MultiUsbCameraDevice")
     ]
-    assert len(usb) == 4, usb
+    assert len(usb) == 1, usb
     assert any(
         n["name"].startswith("modules::NavigationDevice") for n in nodes.values()
     )

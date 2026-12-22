@@ -7,11 +7,13 @@ namespace modules::perception
 void SentryModule::init()
 {
 #ifdef AUTO_AIM_WITH_IO
-  process.usbcam1 = usbcam1_.camera();
-  process.usbcam2 = usbcam2_.camera();
-  process.usbcam3 = usbcam3_.camera();
-  process.usbcam4 = usbcam4_.camera();
-  process.ros2 = navigation_.navigation();
+  auto & cams = this->getComponent<MultiUsbCameraDevice>();
+  auto & nav = this->getComponent<NavigationDevice>();
+  process.usbcam1 = cams.camera(0);
+  process.usbcam2 = cams.camera(1);
+  process.usbcam3 = cams.camera(2);
+  process.usbcam4 = cams.camera(3);
+  process.ros2 = nav.navigation();
 #endif
 }
 
