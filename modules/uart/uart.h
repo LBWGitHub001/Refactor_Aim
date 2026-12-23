@@ -37,14 +37,13 @@ struct UartModule
   using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
   using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
   using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisStateTopic>;
+  using ReferenceBus = tact::GlobalBus<io::ReferenceState, ReferenceStateTopic>;
 
   TableBus::ReadOnly table_;
-  GimbalBus * gimbal_bus = nullptr;
-  ChassisBus * chassis_bus = nullptr;
+  GimbalBus::WriteOnly gimbal_bus;
+  ChassisBus::WriteOnly chassis_bus;
+  ReferenceBus::WriteOnly reference_bus;
 
-  tact::GlobalBus<io::ReferenceState, ReferenceStateTopic> * reference_bus = nullptr;
-
-  friend struct SendProcess<UartModule>;
   SendProcess<UartModule> send{*this};
 
   explicit UartModule(App & parent) : Base(parent) {}
@@ -55,9 +54,11 @@ struct UartModule
   void init() override
   {
     CREATE_GLOBAL_BUS(table_);
-    CREATE_GLOBAL_BUS(gimbal_bus);
-    CREATE_GLOBAL_BUS(chassis_bus);
-    CREATE_GLOBAL_BUS(reference_bus);
+    gimbal_bus = this->GlobalAccess::template CreateGlobalBus<io::GimbalState, GimbalStateTopic>();
+    chassis_bus =
+      this->GlobalAccess::template CreateGlobalBus<io::ChassisState, ChassisStateTopic>();
+    reference_bus =
+      this->GlobalAccess::template CreateGlobalBus<io::ReferenceState, ReferenceStateTopic>();
 #if defined(AUTO_AIM_WITH_IO) && (defined(AUTO_AIM_RUNTIME) || defined(AUTO_AIM_UART_TEST))
     open_port();
 #endif
@@ -76,14 +77,16 @@ struct UartModule
     receiver.registerCallback(io::ChassisMsg, chassis);
     receiver.registerCallback(io::ChassisAccMsg, chassis);
     receiver.registerCallback(io::ReferenceMsg, [this](const io::ReferenceToVision & msg) {
-      reference_bus->put(
-        to_ts(std::chrono::steady_clock::now()), io::ReferenceState{msg.right_down != 0});
+      if (reference_bus.valid()) {
+        reference_bus.put(
+          to_ts(std::chrono::steady_clock::now()), io::ReferenceState{msg.right_down != 0});
+      }
     });
   }
 #endif
 
 private:
-  /// 绑定接收回调后启动串口读线程。
+  /// 绑定接收回调后启动串口读线程。打开失败时抛出异常以便顶层栈展开与优雅清理。
   void open_port()
   {
 #ifdef AUTO_AIM_WITH_IO
@@ -101,7 +104,7 @@ private:
       omniscope::log("ERROR", "[Uart] Failed to open serial: {}", e.what());
 #endif
       port_.reset();
-      std::exit(1);
+      throw;
     }
 #endif
   }
@@ -110,13 +113,29 @@ public:
   /// 规划门铃：读最新命令，有口才写出。
   void run() override;
 
+  /// 受控发送接口，供 SendProcess 调用，避免 friend 破坏封装。
+  void send_command(const io::GimbalCommand & command)
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    if (this->stopping()) return;
+    last_sent_ = command;
+#ifdef AUTO_AIM_WITH_IO
+    if (port_) {
+      port_->write_command(command);
+      return;
+    }
+#endif
+    // 仅离线测试保留发送历史，避免长时间运行不断增长。
+    sent_.push_back(command);
+  }
+
   /// 测试用：没有硬件时往云台时间表写一拍。
   void inject_state(
     const io::GimbalState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    if (gimbal_bus != nullptr) {
-      gimbal_bus->put(to_ts(t), state);
+    if (gimbal_bus.valid()) {
+      gimbal_bus.put(to_ts(t), state);
     }
   }
 
@@ -125,8 +144,8 @@ public:
     const io::ChassisState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    if (chassis_bus != nullptr) {
-      chassis_bus->put(to_ts(t), state);
+    if (chassis_bus.valid()) {
+      chassis_bus.put(to_ts(t), state);
     }
   }
 

@@ -9,7 +9,6 @@
 #include "modules/frame_pipeline.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/topics.hpp"
-#include "tools/img_tools.hpp"
 
 namespace modules
 {
@@ -50,6 +49,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   }
 
   /// 用图像时刻的云台姿态解算并跟踪。没有姿态时只回传本帧装甲板。
+  /// 严禁重新打戳，只使用 `frame.ref.timestamp`。
   ///
   /// @param frame 选板后的装甲板帧
   /// @return 最新目标可为空；规划空目标时不下发
@@ -62,35 +62,16 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
     }
     TrackFrame out;
     out.armors = frame.armors;
-    const auto pose = samples.at(frame.image.timestamp);
+    const auto pose = samples.at(frame.ref.timestamp);
     if (!pose) {
       return out;
     }
     solver->set_R_gimbal2world(pose->q);
-    auto targets = Policy::track(samples, *tracker, out.armors, frame.image.timestamp);
+    auto targets = Policy::track(samples, *tracker, out.armors, frame.ref.timestamp);
     if (!targets.empty()) {
       out.target = targets.front();
     }
     return out;
-  }
-
-  /// 把当前目标和规划瞄准点画回原图。
-  ///
-  /// @param img 本帧图像
-  /// @param target 当前跟踪状态
-  /// @param projection 规划瞄准点；空指针表示本拍不画红框
-  void draw(cv::Mat img, const auto_aim::TrackState & target, const Eigen::Vector4d * projection)
-  {
-    for (const auto & xyza : target.armor_xyza_list()) {
-      auto points =
-        solver->reproject_armor(xyza.head<3>(), xyza[3], target.armor_type, target.name);
-      tools::draw_points(img, points, {0, 255, 0});
-    }
-    if (projection) {
-      auto points = solver->reproject_armor(
-        projection->head<3>(), (*projection)[3], target.armor_type, target.name);
-      tools::draw_points(img, points, {0, 0, 255});
-    }
   }
 };
 

@@ -2,25 +2,31 @@
 
 // 模板实现随模块声明一起实例化。
 #include "armor_detector.h"
+#include "tact/core/data/timestamp.hpp"
 
 namespace modules
 {
 template <typename App>
+void ArmorDetector<App>::init()
+{
+  CREATE_GLOBAL_BUS(image_bus_);
+}
+
+template <typename App>
 void ArmorDetector<App>::run()
 {
-  const ImageFrame * frame = this->Port::template get<CamToDet>();
-  if (frame == nullptr) {
+  const FrameRef * ref = this->Port::template get<CamToDet>();
+  if (ref == nullptr) {
     return;
   }
-  auto raw = yolo.apply(frame->img);
   ArmorFrame out;
-  out.image = *frame;
-  out.armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-  if (!frame->img.empty()) {
-    omniscope::plot_image(frame->img, {{"name", "detect"}});
+  out.ref = *ref;
+
+  const auto img_handle = image_bus_.at(tact::to_ts(ref->timestamp));
+  if (img_handle.has_value() && (*img_handle)->id == ref->frame_id && !(*img_handle)->img.empty()) {
+    auto raw = yolo.apply((*img_handle)->img);
+    out.armors = post.apply(yolo.model.get(), std::move(raw), static_cast<int>(ref->frame_id));
   }
-#endif
-  this->Port::template send<DetToTarget>(std::move(out));
+  this->Port::template send<DetToTrack>(std::move(out));
 }
 }  // namespace modules

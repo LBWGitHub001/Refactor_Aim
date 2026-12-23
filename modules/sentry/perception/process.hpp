@@ -105,7 +105,7 @@ struct SentryProcess : tact::Process<Parent>
         shooter.apply_params(owner.aim);
         decider.apply_params(owner.sentry);
       }
-      const auto timestamp = frame.image.timestamp;
+      const auto timestamp = frame.ref.timestamp;
       const auto gs = owner.samples.at(timestamp - 1ms);
       if (!gs) return;
       const auto q = gs->q;

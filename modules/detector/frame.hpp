@@ -9,20 +9,19 @@
 namespace modules
 {
 
-struct TargetToTrack
+/// 检测输出 → 跟踪（含内置 SelectProcess）。
+struct DetToTrack
 {
 };
 
-struct DetToTarget
-{
-};
-
-/// 检测输出：原图加装甲板列表。跟踪要拿图做重投影。
+/// 检测输出：仅携带轻量帧引用与装甲板列表，原图通过 `ImageFrameTopic`（GSM）按需读取。
 struct ArmorFrame
 {
-  ImageFrame image;
+  FrameRef ref;
   std::list<auto_aim::Armor> armors;
 };
+
+using ArmorObsFrame = ArmorFrame;
 
 }  // namespace modules
 

@@ -8,10 +8,10 @@ namespace modules::perception
 template <typename App>
 struct SentryModule
 : tact::Module<
-    App, tact::InputTrigger<DetToTarget>, tact::InPort<ArmorFrame, DetToTarget>, CommandOutput>
+    App, tact::InputTrigger<DetToTrack>, tact::InPort<ArmorFrame, DetToTrack>, CommandOutput>
 {
   using Base = tact::Module<
-    App, tact::InputTrigger<DetToTarget>, tact::InPort<ArmorFrame, DetToTarget>, CommandOutput>;
+    App, tact::InputTrigger<DetToTrack>, tact::InPort<ArmorFrame, DetToTrack>, CommandOutput>;
   using typename Base::Port;
   explicit SentryModule(App & app) : Base(app), process(*this) {}
   SentryProcess<SentryModule> process;

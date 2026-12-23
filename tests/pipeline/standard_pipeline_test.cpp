@@ -105,7 +105,6 @@ struct IndependentAssembly : tact::Application<>
   modules::CameraDevice<IndependentAssembly> source{*this};
   modules::UartModule<IndependentAssembly> transport{*this};
   modules::ArmorDetector<IndependentAssembly> inference{*this};
-  modules::TargetModule<IndependentAssembly> selector{*this};
   modules::ArmorTracker<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> tracking{*this};
   modules::PlannerModule<IndependentAssembly, modules::gimbal_mpc::TrackingPolicy> planning{*this};
 };

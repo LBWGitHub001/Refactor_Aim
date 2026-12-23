@@ -4,9 +4,6 @@
 #include <string>
 #include <utility>
 
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-#include "modules/params/assemble.hpp"
-#endif
 #include "modules/params/param_table.hpp"
 #include "tact/component/param_table_server.hpp"
 #include "tools/yaml.hpp"
@@ -27,13 +24,7 @@ struct ParamsInitial : tact::ParamTableServer<App>
   {
   }
 
-  void init() override
-  {
-    tact::ParamTableServer<App>::init();
-#if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_OMNISCOPE)
-    omniscope::init(assemble_logger(this->table().value()));
-#endif
-  }
+  void init() override { tact::ParamTableServer<App>::init(); }
 
 private:
   static std::string resolve(std::string source)

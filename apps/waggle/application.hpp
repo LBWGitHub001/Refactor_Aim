@@ -7,12 +7,12 @@
 #include "devices/camera/camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
 #include "modules/armor_tracker/armor_tracker.h"
+#include "modules/debug_viz/initial.hpp"
 #include "modules/params/initial.hpp"
 #include "modules/params/param_module.hpp"
 #include "modules/planner/chassis_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
-#include "modules/target/target.h"
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
@@ -22,10 +22,10 @@ namespace waggle
 struct Application : tact::Application<>
 {
   modules::ParamsInitial<Application> params;
+  modules::DebugInitial<Application> debug_init{*this};
   modules::ParamModule<Application> tuner{*this};
   modules::CameraDevice<Application> camera{*this};
   modules::ArmorDetector<Application> detector{*this};
-  modules::TargetModule<Application> target{*this};
   modules::UartModule<Application> uart{*this};
   modules::ArmorTracker<Application, modules::chassis_mpc::TrackingPolicy> tracker{*this};
   modules::PlannerModule<Application, modules::chassis_mpc::TrackingPolicy> planner{*this};
@@ -38,7 +38,7 @@ struct Application : tact::Application<>
 
 static_assert(tact::check_application<
               modules::CameraDevice<Application>, modules::UartModule<Application>,
-              modules::ArmorDetector<Application>, modules::TargetModule<Application>,
+              modules::ArmorDetector<Application>,
               modules::ArmorTracker<Application, modules::chassis_mpc::TrackingPolicy>,
               modules::PlannerModule<Application, modules::chassis_mpc::TrackingPolicy>>());
 

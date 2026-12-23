@@ -12,14 +12,15 @@
 namespace modules
 {
 
-template <typename App>
-struct TargetModule;
+template <typename App, typename Policy>
+struct ArmorTracker;
 
-/// 排序和滤色只依赖本帧及选板参数，不跨线程读取 Tracker 的可变状态。
-template <typename App>
-struct SelectProcess : tact::Process<TargetModule<App>>
+/// 选板与滤色过程：从原独立 TargetModule 降级为 ArmorTracker 内部前置 Process，
+/// 消除多余跨线程队列与线程切换，空观测帧原样透传以推进跟踪丢失计数。
+template <typename App, typename Policy>
+struct SelectProcess : tact::Process<ArmorTracker<App, Policy>>
 {
-  using Base = tact::Process<TargetModule<App>>;
+  using Base = tact::Process<ArmorTracker<App, Policy>>;
   using Base::Base;
   using typename Base::GlobalAccess;
   using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
@@ -44,4 +45,5 @@ struct SelectProcess : tact::Process<TargetModule<App>>
     return frame;
   }
 };
+
 }  // namespace modules

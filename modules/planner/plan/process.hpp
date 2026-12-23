@@ -7,12 +7,6 @@
 #include <optional>
 
 #include "methods/planner/planner.hpp"
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-#include <nlohmann/json.hpp>
-#include <omniscope/omniscope.hpp>
-
-#include "methods/tracker/kalman_markers.hpp"
-#endif
 #include "Driver/serial_bus/protocol.hpp"
 #include "modules/frame_pipeline.hpp"
 #include "modules/params/assemble.hpp"
@@ -43,7 +37,7 @@ inline bool command_fire(
 /// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送。
 struct PlanTick
 {
-  AimDebug debug;
+  PlanVizFrame viz;
   std::optional<io::GimbalCommand> command;
 };
 
@@ -82,23 +76,42 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
   /// 读最新云台状态，规划一拍。空目标或 `!control` 不带命令。
   ///
   /// @param sample 跟踪槽里的目标和本帧装甲板，可为空
-  /// @return 画点用的瞄准点；`command` 有值表示这一拍要下发
-  PlanTick apply(const TrackFrame & sample)
+  /// @param plan_ts 本拍定时规划节拍时间戳（由 PlannerModule Timer<10> 入口统一生成）
+  /// @return 规划调试快照；`command` 有值表示这一拍要下发
+  PlanTick apply(
+    const TrackFrame & sample,
+    std::chrono::steady_clock::time_point plan_ts = std::chrono::steady_clock::now())
   {
     if (table.value().advanced(generation)) {
       planner_params = assemble_planner(table.value());
       planner->apply_params(planner_params);
     }
     PlanTick tick;
+    tick.viz.timestamp = plan_ts;
     const auto * current = samples.gimbal.latest();
     if (!current) {
       return tick;
     }
+    // 立即值拷贝，缩短对 GlobalBus::latest() 裸指针的引用窗口。
     const auto gs = *current;
     const auto plan = planner->plan(sample.target, gs.bullet_speed);
-    tick.debug.xyza = planner->debug_xyza;
-    tick.debug.valid = plan.control;
-    const bool fire = command_fire(plan, gs, planner->fire_thresh());
+    const double yaw_err = tools::limit_rad(plan.yaw0 - static_cast<double>(gs.yaw));
+    const double pitch_err = plan.pitch0 + static_cast<double>(gs.pitch);
+    const bool fire = std::hypot(yaw_err, pitch_err) < planner->fire_thresh();
+
+    tick.viz.control = plan.control;
+    tick.viz.fire = fire;
+    tick.viz.aim_debug.xyza = planner->debug_xyza;
+    tick.viz.aim_debug.valid = plan.control;
+    tick.viz.yp_error = Eigen::Vector2d{yaw_err, pitch_err};
+    if (sample.target.has_value()) {
+      const auto & x = sample.target->ekf_x();
+      if (x.size() >= 11) {
+        tick.viz.ekf_state = {x[0], x[1], x[3], x[4], x[6], x[7], x[9], x[10]};
+        tick.viz.has_ekf = true;
+      }
+    }
+
     if (plan.control) {
       io::GimbalCommand cmd;
       cmd.control = plan.control;
@@ -111,42 +124,6 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
       cmd.pitch_acc = plan.pitch_acc;
       tick.command = cmd;
     }
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-    nlohmann::json data;
-    data["t"] = tools::delta_time(std::chrono::steady_clock::now(), t0);
-    data["gimbal_yaw"] = gs.yaw;
-    data["gimbal_yaw_vel"] = gs.yaw_vel;
-    data["gimbal_pitch"] = gs.pitch;
-    data["gimbal_pitch_vel"] = gs.pitch_vel;
-    data["plan_yaw"] = plan.yaw;
-    data["plan_yaw_vel"] = plan.yaw_vel;
-    data["plan_yaw_acc"] = plan.yaw_acc;
-    data["plan_pitch"] = plan.pitch;
-    data["plan_pitch_vel"] = plan.pitch_vel;
-    data["plan_pitch_acc"] = plan.pitch_acc;
-    data["plan_pitch0"] = plan.pitch0;
-    data["plan_yaw0"] = plan.yaw0;
-    data["fire"] = fire ? 1 : 0;
-    const bool fired = gs.bullet_count > last_bullet_count;
-    last_bullet_count = gs.bullet_count;
-    data["fired"] = fired ? 1 : 0;
-    if (sample.target.has_value()) {
-      data["target_x"] = sample.target->ekf_x()[0];
-      data["target_vx"] = sample.target->ekf_x()[1];
-      data["target_y"] = sample.target->ekf_x()[3];
-      data["target_vy"] = sample.target->ekf_x()[4];
-      data["target_z"] = sample.target->ekf_x()[6];
-      data["target_vz"] = sample.target->ekf_x()[7];
-      data["target_yaw"] = sample.target->ekf_x()[9];
-      data["target_yaw_vel"] = sample.target->ekf_x()[10];
-      data["w"] = sample.target->ekf_x()[10];
-      omniscope::plot_markers(tools::viz::kalman_markers(*sample.target));
-    } else {
-      data["w"] = 0.0;
-    }
-    Policy::append_debug(samples, sample, data);
-    omniscope::plot(data);
-#endif
     return tick;
   }
 };

@@ -89,16 +89,13 @@ expected = ["modules::CamToDet", "modules::PlanToUart"]
 if app == "auto_buff_debug_mpc":
     expected.append("modules::BuffToTrack")
 else:
-    expected.append("modules::DetToTarget")
+    expected.append("modules::DetToTrack")
     if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
-        expected.append("modules::TargetToTrack")
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
-        target = siblings["modules::TargetModule"]
         tracker = siblings["modules::ArmorTracker"]
         selectors = [
             n for n in nodes.values() if n["name"].startswith("modules::SelectProcess<")
         ]
-        assert len(selectors) == 1 and selectors[0] in target["children"]
-        assert selectors[0] not in list(descendants(tracker))
-        expected.extend(["modules::TrackToPlan", "modules::PlanToDraw"])
+        assert len(selectors) == 1 and selectors[0] in list(descendants(tracker))
+        expected.append("modules::TrackToPlan")
 assert sorted(topics) == sorted(expected), topics

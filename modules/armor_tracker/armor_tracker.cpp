@@ -2,31 +2,40 @@
 
 // 模板实现随模块声明一起实例化。
 #include "armor_tracker.h"
+#include "tact/core/data/timestamp.hpp"
 
 namespace modules
 {
 template <typename App, typename Policy>
+void ArmorTracker<App, Policy>::init()
+{
+  track_viz_bus_ = this->GlobalAccess::template CreateGlobalBus<TrackVizFrame, TrackVizTopic>();
+}
+
+template <typename App, typename Policy>
 void ArmorTracker<App, Policy>::run()
 {
-  const ArmorFrame * frame = this->Port::template get<TargetToTrack>();
+  const ArmorFrame * frame = this->Port::template get<DetToTrack>();
   if (frame == nullptr) {
     return;
   }
-  last_q_time = frame->image.timestamp;
+  ArmorFrame selected = select.apply(*frame);
+  last_q_time = selected.ref.timestamp;
   last_q = Eigen::Quaterniond::Identity();
-  if (const auto pose = process.samples.at(frame->image.timestamp)) {
+  if (const auto pose = process.samples.at(selected.ref.timestamp)) {
     last_q = pose->q;
   }
-  TrackFrame out = process.apply(*frame);
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-  if (out.target.has_value()) {
-    const AimDebug * aim = this->Port::template get<PlanToDraw>();
-    const Eigen::Vector4d * projection = (aim != nullptr && aim->valid) ? &aim->xyza : nullptr;
-    process.draw(frame->image.img, *out.target, projection);
-    omniscope::plot_markers(tools::viz::kalman_markers(*out.target));
+  TrackFrame out = process.apply(selected);
+
+  if (track_viz_bus_.valid()) {
+    TrackVizFrame viz;
+    viz.ref = selected.ref;
+    viz.R_gimbal2world = last_q.toRotationMatrix();
+    viz.armors = out.armors;
+    viz.target = out.target;
+    track_viz_bus_.put(tact::to_ts(selected.ref.timestamp), std::move(viz));
   }
-  omniscope::plot_image(frame->image.img, {{"name", "reprojection"}});
-#endif
+
   this->Port::template send<TrackToPlan>(std::move(out));
 }
 }  // namespace modules
