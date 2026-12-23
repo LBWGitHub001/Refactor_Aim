@@ -41,6 +41,8 @@ struct Application : tact::Application<>
 };
 
 static_assert(tact::check_application<
+              modules::ParamsInitial<Application>, modules::TfStaticInitial<Application>,
+              modules::DebugInitial<Application>, modules::ParamModule<Application>,
               modules::CameraDevice<Application>, modules::UartModule<Application>,
               modules::ArmorDetector<Application>,
               modules::ArmorTracker<Application, modules::gimbal_mpc::TrackingPolicy>,

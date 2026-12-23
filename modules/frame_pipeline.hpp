@@ -26,16 +26,16 @@ struct SerialSamples
 
   std::optional<io::GimbalState> latest_gimbal() const
   {
-    const auto * p = gimbal.latest();
-    if (!p) return std::nullopt;
-    return *p;
+    const auto handle = gimbal.latest_handle();
+    if (!handle) return std::nullopt;
+    return **handle;
   }
 
   std::optional<io::ChassisState> latest_chassis() const
   {
-    const auto * p = chassis.latest();
-    if (!p) return std::nullopt;
-    return *p;
+    const auto handle = chassis.latest_handle();
+    if (!handle) return std::nullopt;
+    return **handle;
   }
 
   std::optional<io::GimbalState> at(std::chrono::steady_clock::time_point t) const

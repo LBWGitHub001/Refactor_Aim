@@ -88,12 +88,11 @@ struct PlanProcess : tact::Process<PlannerModule<App, Policy>>
     }
     PlanTick tick;
     tick.viz.timestamp = plan_ts;
-    const auto * current = samples.gimbal.latest();
+    const auto current = samples.gimbal.latest_handle();
     if (!current) {
       return tick;
     }
-    // 立即值拷贝，缩短对 GlobalBus::latest() 裸指针的引用窗口。
-    const auto gs = *current;
+    const auto & gs = **current;
     const auto plan = planner->plan(sample.target, gs.bullet_speed);
     const double yaw_err = tools::limit_rad(plan.yaw0 - static_cast<double>(gs.yaw));
     const double pitch_err = plan.pitch0 + static_cast<double>(gs.pitch);

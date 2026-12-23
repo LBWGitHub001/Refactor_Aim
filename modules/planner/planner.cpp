@@ -11,7 +11,7 @@ namespace modules
 template <typename App, typename Policy>
 void PlannerModule<App, Policy>::init()
 {
-  plan_viz_bus_ = this->GlobalAccess::template CreateGlobalBus<PlanVizFrame, PlanVizTopic>();
+  CREATE_GLOBAL_BUS(plan_viz_bus_);
 }
 
 template <typename App, typename Policy>
@@ -19,10 +19,10 @@ void PlannerModule<App, Policy>::run()
 {
   // 定时规划节拍源：仅在 Timer<10> 入口处取一次 steady_clock::now()。
   const auto plan_ts = std::chrono::steady_clock::now();
-  const TrackFrame * in = this->Port::template get<TrackToPlan>();
+  const TrackFrame * in = this->Port::template peek<TrackToPlan>();
   static const TrackFrame empty;
   PlanTick tick = plan.apply(in ? *in : empty, plan_ts);
-  if (plan_viz_bus_.valid()) {
+  if (plan_viz_bus_.bound()) {
     plan_viz_bus_.put(tact::to_ts(plan_ts), std::move(tick.viz));
   }
   if (tick.command.has_value()) {

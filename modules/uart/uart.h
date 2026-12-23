@@ -55,11 +55,9 @@ struct UartModule
   void init() override
   {
     CREATE_GLOBAL_BUS(table_);
-    gimbal_bus = this->GlobalAccess::template CreateGlobalBus<io::GimbalState, GimbalStateTopic>();
-    chassis_bus =
-      this->GlobalAccess::template CreateGlobalBus<io::ChassisState, ChassisStateTopic>();
-    reference_bus =
-      this->GlobalAccess::template CreateGlobalBus<io::ReferenceState, ReferenceStateTopic>();
+    CREATE_GLOBAL_BUS(gimbal_bus);
+    CREATE_GLOBAL_BUS(chassis_bus);
+    CREATE_GLOBAL_BUS(reference_bus);
     tf_imu_writer_ = tact::tf::transform_writer<EdgeImuAbsImuBody>(this->parent());
 #if defined(AUTO_AIM_WITH_IO) && (defined(AUTO_AIM_RUNTIME) || defined(AUTO_AIM_UART_TEST))
     open_port();
@@ -79,7 +77,7 @@ struct UartModule
     receiver.registerCallback(io::ChassisMsg, chassis);
     receiver.registerCallback(io::ChassisAccMsg, chassis);
     receiver.registerCallback(io::ReferenceMsg, [this](const io::ReferenceToVision & msg) {
-      if (reference_bus.valid()) {
+      if (reference_bus.bound()) {
         reference_bus.put(
           to_ts(std::chrono::steady_clock::now()), io::ReferenceState{msg.right_down != 0});
       }
@@ -137,10 +135,10 @@ public:
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
     const auto ts = to_ts(t);
-    if (gimbal_bus.valid()) {
+    if (gimbal_bus.bound()) {
       gimbal_bus.put(ts, state);
     }
-    if (tf_imu_writer_.valid()) {
+    if (tf_imu_writer_.bound()) {
       tf_imu_writer_.put(ts, tact::tf::Transform(state.q.normalized(), Eigen::Vector3d::Zero()));
     }
   }
@@ -150,7 +148,7 @@ public:
     const io::ChassisState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
-    if (chassis_bus.valid()) {
+    if (chassis_bus.bound()) {
       chassis_bus.put(to_ts(t), state);
     }
   }

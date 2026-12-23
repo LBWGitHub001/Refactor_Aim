@@ -71,20 +71,18 @@ struct RenderProcess : tact::Process<DebugVizModule<App>>
       }
     }
 
-    // 1. 以 TrackVizTopic 为唯一时间锚点。
-    const auto * track_ptr = track_viz_bus_.latest();
-    if (track_ptr == nullptr) {
+    // 1. 以 TrackVizTopic 为唯一时间锚点（零拷贝共享所有权句柄）。
+    const auto track_handle = track_viz_bus_.latest_handle();
+    if (!track_handle) {
       return;
     }
-    const TrackVizFrame track_viz = *track_ptr;
+    const TrackVizFrame & track_viz = **track_handle;
 
-    // 2. 读取最新 PlanVizFrame（立即值拷贝）。
-    PlanVizFrame plan_viz{};
-    bool has_plan = false;
-    if (const auto * plan_ptr = plan_viz_bus_.latest()) {
-      plan_viz = *plan_ptr;
-      has_plan = true;
-    }
+    // 2. 读取最新 PlanVizFrame（零拷贝共享所有权句柄）。
+    const auto plan_handle = plan_viz_bus_.latest_handle();
+    const bool has_plan = plan_handle.has_value();
+    const PlanVizFrame empty_plan{};
+    const PlanVizFrame & plan_viz = has_plan ? **plan_handle : empty_plan;
 
     // 3. 标量遥测单次上报（含 camera_fps、yp_error、EKF 状态）。
     nlohmann::json data;

@@ -43,7 +43,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<FrameRef, CamToDet>>
   void init() override
   {
     CREATE_GLOBAL_BUS(table_);
-    image_bus_ = this->GlobalAccess::template CreateGlobalBus<ImageFrame, ImageFrameTopic>();
+    CREATE_GLOBAL_BUS(image_bus_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_IO)
     // 只在运行目标打开外设，结构导出和离线测试仍完成参数绑定。
     impl_ = std::make_unique<io::Camera>(assemble_camera(table_.value()));
@@ -78,7 +78,7 @@ struct CameraDevice : tact::Device<App, tact::OutPort<FrameRef, CamToDet>>
       frame.id = ++next_id;
     }
     const FrameRef ref{frame.id, frame.timestamp, update_fps(frame.timestamp)};
-    if (image_bus_.valid()) {
+    if (image_bus_.bound()) {
       image_bus_.put(tact::to_ts(frame.timestamp), std::move(frame));
     }
     this->Port::template send<CamToDet>(ref);

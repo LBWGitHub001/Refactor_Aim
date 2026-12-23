@@ -9,7 +9,7 @@ namespace modules
 template <typename App, typename Policy>
 void ArmorTracker<App, Policy>::init()
 {
-  track_viz_bus_ = this->GlobalAccess::template CreateGlobalBus<TrackVizFrame, TrackVizTopic>();
+  CREATE_GLOBAL_BUS(track_viz_bus_);
 }
 
 template <typename App, typename Policy>
@@ -25,7 +25,7 @@ void ArmorTracker<App, Policy>::run()
   last_q = process.has_last_pose ? Eigen::Quaterniond(process.last_R_gimbal2world)
                                  : Eigen::Quaterniond::Identity();
 
-  if (track_viz_bus_.valid()) {
+  if (track_viz_bus_.bound()) {
     TrackVizFrame viz;
     viz.ref = selected.ref;
     viz.R_gimbal2world = process.last_R_gimbal2world;
