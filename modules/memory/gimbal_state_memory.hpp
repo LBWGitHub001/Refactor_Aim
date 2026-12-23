@@ -24,7 +24,7 @@ public:
   ///
   /// @param t 通常是图像时刻对应的纳秒戳
   /// @return 插值或夹取后的状态；表空则空
-  std::optional<tact::DataHandle<io::GimbalState>> lookup(tact::Timestamp t) const override
+  std::optional<tact::DataHandle<io::GimbalState>> at(tact::Timestamp t) const
   {
     std::lock_guard<std::mutex> lock(this->mu_);
     return memory_detail::blend_samples<Sample, io::GimbalState>(
