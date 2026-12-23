@@ -14,6 +14,7 @@
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
+#include "modules/tf/initial.hpp"
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
@@ -24,6 +25,7 @@ namespace mpc_debug
 struct Application : tact::Application<>
 {
   modules::ParamsInitial<Application> params;
+  modules::TfStaticInitial<Application> tf_static;
   modules::DebugInitial<Application> debug_init;
   modules::ParamModule<Application> tuner;
   modules::CameraDevice<Application> camera;
@@ -38,6 +40,7 @@ struct Application : tact::Application<>
   /// @param source 配置文件路径，或带换行的 YAML 文本
   explicit Application(std::string source)
   : params(*this, std::move(source)),
+    tf_static(*this),
     debug_init(*this),
     tuner(*this),
     camera(*this),

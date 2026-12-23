@@ -14,6 +14,7 @@
 #include "modules/planner/gimbal_mpc.hpp"
 #include "modules/planner/planner.h"
 #include "modules/tact.hpp"
+#include "modules/tf/initial.hpp"
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
@@ -23,6 +24,7 @@ namespace auto_aim_debug_mpc
 struct Application : tact::Application<>
 {
   modules::ParamsInitial<Application> params;
+  modules::TfStaticInitial<Application> tf_static{*this};
   modules::DebugInitial<Application> debug_init{*this};
   modules::ParamModule<Application> tuner{*this};
   modules::CameraDevice<Application> camera{*this};

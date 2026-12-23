@@ -126,7 +126,7 @@ struct RenderProcess : tact::Process<DebugVizModule<App>>
 
     cv::Mat canvas = (*img_handle)->img.clone();
     if (solver_ && track_viz.target.has_value()) {
-      solver_->set_R_gimbal2world(Eigen::Quaterniond(track_viz.R_gimbal2world));
+      solver_->set_R_gimbal2world(track_viz.R_gimbal2world);
       const auto & target = *track_viz.target;
       for (const auto & xyza : target.armor_xyza_list()) {
         auto points =

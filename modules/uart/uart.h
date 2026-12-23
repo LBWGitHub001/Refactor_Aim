@@ -13,10 +13,9 @@
 #ifdef AUTO_AIM_WITH_IO
 #include "Driver/serial_bus/uart_port.hpp"
 #endif
-#include "modules/memory/chassis_state_memory.hpp"
-#include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
+#include "modules/tf/frames.hpp"
 #include "modules/uart/send/process.hpp"
 #include "modules/uart/topics.hpp"
 
@@ -38,11 +37,13 @@ struct UartModule
   using GimbalBus = tact::GlobalBus<io::GimbalState, GimbalStateTopic>;
   using ChassisBus = tact::GlobalBus<io::ChassisState, ChassisStateTopic>;
   using ReferenceBus = tact::GlobalBus<io::ReferenceState, ReferenceStateTopic>;
+  using ImuTfWriter = typename tact::tf::TransformBus<EdgeImuAbsImuBody>::WriteOnly;
 
   TableBus::ReadOnly table_;
   GimbalBus::WriteOnly gimbal_bus;
   ChassisBus::WriteOnly chassis_bus;
   ReferenceBus::WriteOnly reference_bus;
+  ImuTfWriter tf_imu_writer_;
 
   SendProcess<UartModule> send{*this};
 
@@ -59,6 +60,7 @@ struct UartModule
       this->GlobalAccess::template CreateGlobalBus<io::ChassisState, ChassisStateTopic>();
     reference_bus =
       this->GlobalAccess::template CreateGlobalBus<io::ReferenceState, ReferenceStateTopic>();
+    tf_imu_writer_ = tact::tf::transform_writer<EdgeImuAbsImuBody>(this->parent());
 #if defined(AUTO_AIM_WITH_IO) && (defined(AUTO_AIM_RUNTIME) || defined(AUTO_AIM_UART_TEST))
     open_port();
 #endif
@@ -134,8 +136,12 @@ public:
     const io::GimbalState & state,
     std::chrono::steady_clock::time_point t = std::chrono::steady_clock::now())
   {
+    const auto ts = to_ts(t);
     if (gimbal_bus.valid()) {
-      gimbal_bus.put(to_ts(t), state);
+      gimbal_bus.put(ts, state);
+    }
+    if (tf_imu_writer_.valid()) {
+      tf_imu_writer_.put(ts, tact::tf::Transform(state.q.normalized(), Eigen::Vector3d::Zero()));
     }
   }
 

@@ -10,8 +10,6 @@
 #include "modules/detector/frame.hpp"
 #include "tools/yaml.hpp"
 #include "modules/uart/topics.hpp"
-#include "modules/memory/gimbal_state_memory.hpp"
-#include "modules/memory/chassis_state_memory.hpp"
 #include "Driver/command.hpp"
 
 #include "modules/topics.hpp"
@@ -19,18 +17,32 @@
 namespace modules
 {
 
-/// 只读串口采样。每个使用者在 init 中绑定自己的句柄，读取不依赖硬件对象。
+/// 只读串口采样（非姿态标量字段与最新状态）。姿态插值已迁入 `tact::tf`。
 struct SerialSamples
 {
   tact::GlobalBus<io::GimbalState, GimbalStateTopic>::ReadOnly gimbal;
   tact::GlobalBus<io::ChassisState, ChassisStateTopic>::ReadOnly chassis;
   tact::GlobalBus<io::ReferenceState, ReferenceStateTopic>::ReadOnly reference;
 
+  std::optional<io::GimbalState> latest_gimbal() const
+  {
+    const auto * p = gimbal.latest();
+    if (!p) return std::nullopt;
+    return *p;
+  }
+
+  std::optional<io::ChassisState> latest_chassis() const
+  {
+    const auto * p = chassis.latest();
+    if (!p) return std::nullopt;
+    return *p;
+  }
+
   std::optional<io::GimbalState> at(std::chrono::steady_clock::time_point t) const
   {
     auto sample = gimbal.at(to_ts(t));
-    if (!sample) return std::nullopt;
-    return *sample->get();
+    if (sample) return *sample->get();
+    return latest_gimbal();
   }
 };
 

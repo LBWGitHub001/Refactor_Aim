@@ -21,16 +21,14 @@ void ArmorTracker<App, Policy>::run()
   }
   ArmorFrame selected = select.apply(*frame);
   last_q_time = selected.ref.timestamp;
-  last_q = Eigen::Quaterniond::Identity();
-  if (const auto pose = process.samples.at(selected.ref.timestamp)) {
-    last_q = pose->q;
-  }
   TrackFrame out = process.apply(selected);
+  last_q = process.has_last_pose ? Eigen::Quaterniond(process.last_R_gimbal2world)
+                                 : Eigen::Quaterniond::Identity();
 
   if (track_viz_bus_.valid()) {
     TrackVizFrame viz;
     viz.ref = selected.ref;
-    viz.R_gimbal2world = last_q.toRotationMatrix();
+    viz.R_gimbal2world = process.last_R_gimbal2world;
     viz.armors = out.armors;
     viz.target = out.target;
     track_viz_bus_.put(tact::to_ts(selected.ref.timestamp), std::move(viz));

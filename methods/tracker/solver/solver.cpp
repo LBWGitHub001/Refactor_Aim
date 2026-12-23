@@ -49,6 +49,11 @@ void Solver::set_R_gimbal2world(const Eigen::Quaterniond & q)
   R_gimbal2world_ = R_gimbal2imubody_.transpose() * R_imubody2imuabs * R_gimbal2imubody_;
 }
 
+void Solver::set_R_gimbal2world(const Eigen::Matrix3d & R_gimbal2world)
+{
+  R_gimbal2world_ = R_gimbal2world;
+}
+
 bool Solver::select_pnp_solution(
   std::vector<cv::Mat> & rvecs, std::vector<cv::Mat> & tvecs, const Armor & armor) const
 {

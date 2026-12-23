@@ -28,6 +28,9 @@ public:
   /// @param q IMU 绝对姿态四元数
   void set_R_gimbal2world(const Eigen::Quaterniond & q);
 
+  /// @param R_gimbal2world 已完成共轭变换的云台到世界系旋转矩阵
+  void set_R_gimbal2world(const Eigen::Matrix3d & R_gimbal2world);
+
   /// 对一块板做 IPPE 多解甄别，再对非平衡板跑 4-DOF BA，结果写回 armor。
   ///
   /// @param armor 已填好四个角点、类型和名称的观测

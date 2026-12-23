@@ -1,13 +1,16 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <thread>
 
 #include "methods/tracker/tracker.hpp"
 #include "modules/detector/frame.hpp"
 #include "modules/frame_pipeline.hpp"
 #include "modules/params/assemble.hpp"
+#include "modules/tf/frames.hpp"
 #include "modules/topics.hpp"
 
 namespace modules
@@ -27,9 +30,14 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
   std::unique_ptr<auto_aim::Solver> solver;
   std::unique_ptr<auto_aim::Tracker> tracker;
   SerialSamples samples;
+  tact::tf::TfView<AutoAimTfGraph> tf_view;
   TableBus::ReadOnly table;
   auto_aim::TrackParams track_params;
   std::uint64_t generation = ~std::uint64_t{0};
+  /// TooNew 等待重试上限（毫秒）；默认 0 表示不等待直接失败跳过。
+  int tf_too_new_wait_ms = 0;
+  Eigen::Matrix3d last_R_gimbal2world = Eigen::Matrix3d::Identity();
+  bool has_last_pose = false;
 
   /// @param parent 父跟踪 Module
   explicit ArmorTrackingProcess(ArmorTracker<App, Policy> & parent) : Base(parent) {}
@@ -42,6 +50,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
       CREATE_GLOBAL_BUS(samples.reference);
     }
     CREATE_GLOBAL_BUS(table);
+    tf_view.init(this->parent().parent());
     track_params = assemble_track(table.value());
     generation = table.value().generation();
     solver = std::make_unique<auto_aim::Solver>(track_params);
@@ -62,11 +71,20 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker<App, Policy>>
     }
     TrackFrame out;
     out.armors = frame.armors;
-    const auto pose = samples.at(frame.ref.timestamp);
-    if (!pose) {
+    has_last_pose = false;
+
+    const auto ts = to_ts(frame.ref.timestamp);
+    auto tf_res = tf_view.template lookup<GimbalFrame, WorldFrame>(ts);
+    for (int i = 0; i < tf_too_new_wait_ms && tf_res.status == tact::tf::TfStatus::TooNew; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      tf_res = tf_view.template lookup<GimbalFrame, WorldFrame>(ts);
+    }
+    if (!tf_res) {
       return out;
     }
-    solver->set_R_gimbal2world(pose->q);
+    last_R_gimbal2world = tf_res.value.rotation.toRotationMatrix();
+    has_last_pose = true;
+    solver->set_R_gimbal2world(last_R_gimbal2world);
     auto targets = Policy::track(samples, *tracker, out.armors, frame.ref.timestamp);
     if (!targets.empty()) {
       out.target = targets.front();
