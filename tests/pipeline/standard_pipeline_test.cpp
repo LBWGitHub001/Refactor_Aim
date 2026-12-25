@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 
-#include "apps/mpc_debug/application.hpp"
+#include "apps/auto_aim/application.hpp"
 #include "methods/tracker/track_state.hpp"
 #include "modules/params/parameters.hpp"
 #include "modules/planner/plan/process.hpp"
@@ -139,19 +139,24 @@ int main()
 #ifdef AUTO_AIM_WITH_ALGO
   {
     auto_aim::Plan plan{};
-    plan.yaw0 = 0.10;
-    plan.pitch0 = -0.02;
+    plan.control = true;
+    plan.fire = true;
+    plan.target_yaw = 0.10f;
+    plan.target_pitch = -0.02f;
     io::GimbalState gs{};
     gs.yaw = 0.10f;
     gs.pitch = 0.02f;
     expect(modules::command_fire(plan, gs, 0.05), "fire when hypot below thresh");
+    plan.fire = false;
+    expect(!modules::command_fire(plan, gs, 0.05), "no fire when plan.fire is false");
+    plan.fire = true;
     gs.yaw = 0.40f;
     expect(!modules::command_fire(plan, gs, 0.05), "no fire when hypot above thresh");
   }
 #endif
 
   {
-    mpc_debug::Application app(kTestYaml);
+    auto_aim::Application app(kTestYaml);
     app.init();
     const std::string info = app.struct_info();
     expect(info.find("CameraDevice") != std::string::npos, "struct_info CameraDevice");
@@ -163,7 +168,7 @@ int main()
   }
 
   {
-    mpc_debug::Application app(kTestYaml);
+    auto_aim::Application app(kTestYaml);
     app.init();
     const auto t0 = std::chrono::steady_clock::now();
     const auto t1 = t0 + std::chrono::milliseconds(10);
@@ -229,7 +234,7 @@ int main()
 
 #ifdef AUTO_AIM_WITH_ALGO
   {
-    mpc_debug::Application app(kTestYaml);
+    auto_aim::Application app(kTestYaml);
     app.init();
     io::GimbalState gs{};
     gs.bullet_speed = 22.0f;

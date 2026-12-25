@@ -1,5 +1,5 @@
-#ifndef APPS_AUTO_BUFF_DEBUG_MPC_APPLICATION_HPP
-#define APPS_AUTO_BUFF_DEBUG_MPC_APPLICATION_HPP
+#ifndef APPS_AUTO_BUFF_APPLICATION_HPP
+#define APPS_AUTO_BUFF_APPLICATION_HPP
 
 #include <string>
 #include <utility>
@@ -12,7 +12,7 @@
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
-namespace auto_buff_debug_mpc
+namespace auto_buff
 {
 
 using AppBase = tact::Application<
@@ -29,6 +29,6 @@ struct Application : AppBase
   }
 };
 
-}  // namespace auto_buff_debug_mpc
+}  // namespace auto_buff
 
-#endif  // APPS_AUTO_BUFF_DEBUG_MPC_APPLICATION_HPP
+#endif  // APPS_AUTO_BUFF_APPLICATION_HPP

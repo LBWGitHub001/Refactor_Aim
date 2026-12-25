@@ -54,20 +54,32 @@ int main()
 
   // 规划侧预测快照不应写回跟踪线程。
   const auto now = std::chrono::steady_clock::now();
-  TrackState state(
-    a, now, 0.2, 4, Eigen::VectorXd::Ones(18),
-    EkfParams{1, 1, 0.01, 0.01, 0.01, -1.0, 50.0, true});
+  EkfParams ekf_params;
+  ekf_params.q_xyz_acc_var = 1.0;
+  ekf_params.q_yaw_acc_var = 1.0;
+  ekf_params.r_yaw = 0.01;
+  ekf_params.r_pitch = 0.01;
+  ekf_params.r_dist_base = 0.01;
+  ekf_params.enable_ego_acc = true;
+  TrackState state(a, now, 0.2, 4, Eigen::VectorXd::Ones(15), ekf_params);
   auto copy = state;
   copy.predict(now + std::chrono::milliseconds(100), Eigen::Vector2d(1, 2));
   Check(std::abs(copy.ekf_x()[1] - 0.1) < 1e-8 && state.ekf_x()[1] == 0, "预测快照隔离");
-  Check(state.ekf_x().size() == 18, "18 维状态");
-  Check(std::abs(state.ekf_x()[11] - 0.2) < 1e-12 && std::abs(state.ekf_x()[14] - 0.2) < 1e-12,
-        "四板独立半径初值");
+  Check(state.ekf_x().size() == 18, "IMM 18 维合成状态");
+  Check(
+    std::abs(state.ekf_x()[8] - 0.2) < 1e-12 && std::abs(state.ekf_x()[11] - 0.2) < 1e-12,
+    "四板独立半径初值");
 
   Armor outpost_armor = a;
   outpost_armor.name = ArmorName::outpost;
+  EkfParams outpost_params;
+  outpost_params.q_xyz_acc_var = 1.0;
+  outpost_params.q_yaw_acc_var = 1.0;
+  outpost_params.r_yaw = 0.01;
+  outpost_params.r_pitch = 0.01;
+  outpost_params.r_dist_base = 0.01;
   TrackState outpost_state(
-    outpost_armor, now, 0.2765, 3, Eigen::VectorXd::Ones(18), EkfParams{1, 1, 0.01, 0.01, 0.01});
+    outpost_armor, now, 0.2765, 3, Eigen::VectorXd::Ones(15), outpost_params);
   const auto plates = outpost_state.armor_xyza_list();
   Check(plates.size() == 3, "前哨站三板");
   Check(std::abs((plates[1][2] - plates[0][2]) - 0.102) < 1e-9, "前哨站锁定前中高档差 du");

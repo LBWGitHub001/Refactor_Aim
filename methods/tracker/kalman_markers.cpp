@@ -52,11 +52,11 @@ std::vector<omniscope::Marker> kalman_markers(const auto_aim::TrackState & targe
 {
   std::vector<omniscope::Marker> out;
   const Eigen::VectorXd x = target.ekf_x();
-  if (x.size() < 18) return out;
+  if (x.size() < 15) return out;
 
-  const Eigen::Vector3d center{x[0], x[3], x[6]};
-  const Eigen::Vector3d vel{x[1], x[4], x[7]};
-  const double w = x[10];
+  const Eigen::Vector3d center{x[0], x[2], x[4]};
+  const Eigen::Vector3d vel{x[1], x[3], x[5]};
+  const double w = x[7];
 
   out.push_back(omniscope::Marker::make_sphere(v3(center), 0.04f, {1.0f, 0.45f, 0.1f, 1.0f})
                   .set_ns("kalman.center")

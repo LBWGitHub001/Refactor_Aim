@@ -46,13 +46,33 @@ bool UartPort::write_command(const GimbalCommand & command)
   (void)command.yaw_acc;
   (void)command.pitch_acc;
 
+  bool control = command.control;
+  bool fire = command.fire;
+  float yaw = command.yaw;
+  float pitch = command.pitch;
+  float yaw_vel = command.yaw_vel;
+  float pitch_vel = command.pitch_vel;
+  float distance = command.distance;
+  float yaw0 = command.yaw0;
+
+  const bool finite = std::isfinite(yaw) && std::isfinite(pitch) && std::isfinite(yaw_vel) &&
+                      std::isfinite(pitch_vel) && std::isfinite(distance) && std::isfinite(yaw0);
+  if (!finite) {
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+    omniscope::log("ERROR", "[Uart] non-finite gimbal command detected, zeroing output");
+#endif
+    control = false;
+    fire = false;
+    yaw = pitch = yaw_vel = pitch_vel = distance = yaw0 = 0.0f;
+  }
+
   VisionToGimbal msg{};
-  msg.success = command.control ? (command.fire ? 2 : 1) : 0;
-  msg.yaw = command.yaw * RAD2DEG;
-  msg.pitch = command.pitch * RAD2DEG;
-  msg.distance = 3.0f;
-  msg.w_yaw = command.yaw_vel * RAD2DEG;
-  msg.w_pitch = command.pitch_vel * RAD2DEG;
+  msg.success = control ? (fire ? 2 : 1) : 0;
+  msg.yaw = yaw * RAD2DEG;
+  msg.pitch = pitch * RAD2DEG;
+  msg.distance = (distance > 0.0f) ? distance : 3.0f;
+  msg.w_yaw = yaw_vel * RAD2DEG;
+  msg.w_pitch = pitch_vel * RAD2DEG;
   msg.jmp_time = 0.0f;
   msg.target_rate = 20;
   msg.target_number = 0;

@@ -2,9 +2,9 @@
 
 RoboMaster 机载自瞄。工程按 Methods / Modules / Application 三层组织：Methods 只写算法，接口不受 TacT 约束；Modules 把算法接到 TacT 并做格式兼容；Application 只串联 Modules、Device 和 Initial。
 
-装配单位仍是 TacT 2.0 组件：Application、Initial、Device、Module、Process。所有组件的父类型是共同宿主 `tact::Application<>`（`modules::Host`）。源行为对齐 `auto_aim_debug_mpc`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口收是 Device，串口发是 Module，底层共用同一个 `io::UartPort`。
+装配单位仍是 TacT 2.0 组件：Application、Initial、Device、Module、Process。所有组件的父类型是共同宿主 `tact::Application<>`（`modules::Host`）。源行为对齐 `auto_aim`。算法公式不改。检测 / 选板 / 跟踪 / 规划是挂在 Module 上的 Process；相机是 Device；串口收是 Device，串口发是 Module，底层共用同一个 `io::UartPort`。
 
-## mpc_debug 组件
+## auto_aim 组件
 
 ```
 Application
@@ -33,11 +33,11 @@ Application
 
 应用入口装配组件后直接调用 TacT 的 `init()` 和 `spin()`。模块和过程负责计算、设备操作、绘图及 OmniScope 指标。模块在 `init()` 里 `InitBus` 绑定 GSM 句柄，用 `initParam` + `ParamReader` 读表。访问直接组件用 `app.getComponent<T>()`，不依赖应用成员名。
 
-`mpc_debug`、`auto_aim_debug_mpc` 和 `waggle` 共用 `ArmorTracker` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
+`auto_aim` 和 `waggle` 共用 `ArmorTracker` 和 `PlannerModule`。云台和底盘策略分别提供姿态采样、设备状态和额外观测字段。每个应用各自拥有一份状态存储。参数服务器先发布配置，组件按注册顺序初始化，整棵树初始化完成后才进入调度。
 
 ## 应用退出
 
-`mpc_debug`、`auto_aim_debug_mpc`、`waggle`、`auto_buff_debug_mpc` 继承 `tact::Application<组件...>`，由框架按 Depends 和端口自动构造。`sentry_multithread` 四路 USB 相机同类型，改用 `tact::ManualApplication` 手写成员。运行目标定义 `TACT_RUNTIME`，由 TacT 在 `spin()` 里挂 `Exiter`：构造时屏蔽 SIGINT 和 SIGTERM，独立线程 `sigwait` 后调用 `request_stop()`，离开 `spin()` 再回收监听线程并恢复掩码。结构导出不要定义该宏。
+`auto_aim`、`waggle`、`auto_buff` 继承 `tact::Application<组件...>`，由框架按 Depends 和端口自动构造。运行目标定义 `TACT_RUNTIME`，由 TacT 在 `spin()` 里挂 `Exiter`：构造时屏蔽 SIGINT 和 SIGTERM，独立线程 `sigwait` 后调用 `request_stop()`，离开 `spin()` 再回收监听线程并恢复掩码。结构导出不要定义该宏。
 
 只有运行目标启用信号监听。结构图导出和普通离线测试保留组件注册，不改变进程的信号处理。哨兵关闭 ROS 2 内置信号处理，统一通过应用退出。
 
@@ -70,7 +70,7 @@ UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `Driver/se
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
-./build/mpc_debug configs/sentry.yaml
+./build/apps/auto_aim configs/sentry.yaml
 ```
 
 ## 多应用装配
@@ -79,13 +79,11 @@ ctest --test-dir build --output-on-failure
 
 | 应用 | 主要组件 |
 | --- | --- |
-| `mpc_debug` | 相机、串口收/发、检测、跟踪和规划 |
-| `auto_aim_debug_mpc` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
+| `auto_aim` | 共享检测、MPC 跟踪和规划模块，使用云台姿态 |
 | `waggle` | 复用上述模块，通过串口总线读取底盘和裁判系统数据 |
-| `auto_buff_debug_mpc` | BuffDetector 经 BuffObservations 交给 BuffTracker，启动时须指定 YAML |
-| `sentry_multithread` | ManualApplication：四路 USB Device、导航 Device，检测结果触发全向感知和决策；运行入口连接 ROS 2 |
+| `auto_buff` | BuffDetector 经 BuffObservations 交给 BuffTracker，启动时须指定 YAML |
 
-启用硬件、推理和 OmniScope 后，新增的运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。哨兵可执行程序还依赖 ROS 2、std_msgs 和 sp_msgs。缺少这些依赖时仍可导出哨兵结构图。哨兵实机配置还需提供全向 USB 相机的采集参数、视场角和 mode，默认 YAML 未包含这些标定值。
+启用硬件、推理和 OmniScope 后，运行入口位于 `build/apps/`，默认配置为 `configs/sentry_src.yaml`（能量机关入口除外）。
 
 ## StructView
 

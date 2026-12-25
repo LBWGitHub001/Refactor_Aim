@@ -3,6 +3,8 @@
 
 #include <optional>
 
+#include "methods/params/ballistics_params.hpp"
+
 namespace modules
 {
 
@@ -21,6 +23,7 @@ struct AimParams
   double judge_distance{};
   bool auto_fire{};
   std::optional<double> left_yaw_offset, right_yaw_offset;
+  auto_aim::BallisticsParams ballistics;
 };
 
 }  // namespace modules

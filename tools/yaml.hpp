@@ -1,6 +1,7 @@
 #ifndef TOOLS__YAML_HPP
 #define TOOLS__YAML_HPP
 
+#include <filesystem>
 #include <string>
 #include <yaml-cpp/yaml.h>
 
@@ -27,11 +28,13 @@ inline const std::string & project_root()
   return root;
 }
 
-/// 相对路径拼到 CMake PROJECT_SOURCE_DIR；绝对路径原样返回。
+/// 绝对路径原样返回；若相对路径在当前工作目录下存在则直接返回，否则拼到 CMake PROJECT_SOURCE_DIR。
 inline std::string project_path(const std::string & path)
 {
   if (path.empty()) return path;
   if (path.front() == '/') return path;
+  std::error_code ec;
+  if (std::filesystem::exists(path, ec)) return path;
   std::string rel = path;
   if (rel.size() >= 2 && rel[0] == '.' && rel[1] == '/') rel = rel.substr(2);
   return project_root() + "/" + rel;

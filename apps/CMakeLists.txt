@@ -1,6 +1,4 @@
-# 各入口共用设备、工具与算法库。ROS 2 依赖只向哨兵程序传播。
-add_subdirectory("${PROJECT_SOURCE_DIR}/methods/omniperception" "${PROJECT_BINARY_DIR}/methods/omniperception")
-
+# 各入口共用设备、工具与算法库。
 add_library(vision_tools STATIC
   ../tools/ransac_sine_fitter.cpp
 )
@@ -12,10 +10,6 @@ target_link_libraries(frame_support INTERFACE
   auto_aim::modules tact::yaml armor_runtime $<TARGET_OBJECTS:armor_runtime> vision_tools board_io fmt::fmt)
 target_compile_definitions(frame_support INTERFACE AUTO_AIM_WITH_INFER=1 AUTO_AIM_WITH_IO=1)
 
-auto_aim_add_app(auto_aim_debug_mpc auto_aim_debug_mpc frame_support)
+auto_aim_add_app(auto_aim auto_aim frame_support)
 auto_aim_add_app(waggle waggle frame_support)
-auto_aim_add_app(auto_buff_debug_mpc auto_buff_debug_mpc frame_support buff_runtime $<TARGET_OBJECTS:buff_runtime>)
-auto_aim_add_app(sentry_multithread sentry_multithread frame_support omniperception $<TARGET_OBJECTS:omniperception>)
-if(USE_ROS2)
-  ros2_use(sentry_multithread)
-endif()
+auto_aim_add_app(auto_buff auto_buff frame_support buff_runtime $<TARGET_OBJECTS:buff_runtime>)

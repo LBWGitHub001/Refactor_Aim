@@ -1,7 +1,7 @@
 #include <chrono>
 #include <iostream>
 
-#include "apps/auto_aim_debug_mpc/application.hpp"
+#include "apps/auto_aim/application.hpp"
 #include "devices/camera/camera_device.hpp"
 #include "modules/params/parameters.hpp"
 
@@ -59,9 +59,10 @@ int main()
   // 只有参数服务器能接触原始 YAML，算法构造时没有可供二次读取的文件路径。
   auto yaml = tools::load("configs/sentry_src.yaml");
   yaml["fire_thresh"] = 0.03125;
+  yaml["fire_thresh_linear"] = -1.0;
   yaml["ekf"]["enable_ego_acc"] = true;
   yaml["ekf"]["m_ax"] = 12.5;
-  auto_aim_debug_mpc::Application pipeline(YAML::Dump(yaml));
+  auto_aim::Application pipeline(YAML::Dump(yaml));
   pipeline.init();
   const auto & tracking = pipeline.getComponent<modules::ArmorTracker>().process;
   const auto & planning = pipeline.getComponent<modules::PlannerModule>().plan;

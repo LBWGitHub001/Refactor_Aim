@@ -1,28 +1,26 @@
-#ifndef APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
-#define APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
+#ifndef APPS_AUTO_AIM_APPLICATION_HPP
+#define APPS_AUTO_AIM_APPLICATION_HPP
 
 #include <string>
 #include <utility>
 
 #include "devices/camera/camera_device.hpp"
-#include "devices/navigation/navigation_device.hpp"
-#include "devices/usb_camera/multi_usb_camera_device.hpp"
 #include "modules/armor_detector/armor_detector.h"
+#include "modules/armor_tracker/armor_tracker.h"
 #include "modules/params/parameters.hpp"
-#include "modules/sentry/sentry.h"
+#include "modules/planner/planner.h"
 #include "modules/tact.hpp"
 #include "modules/uart/uart.h"
 #include "tact/component/application.hpp"
 
-namespace sentry_multithread
+namespace auto_aim
 {
 
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, modules::MultiUsbCameraDevice, modules::NavigationDevice,
-  modules::perception::SentryModule>;
+  modules::ArmorDetector, modules::ArmorTracker, modules::PlannerModule>;
 
-/// 哨兵多线程装配根：通过 MultiUsbCameraDevice 聚合四路 USB 相机，使用标准自动装配。
+/// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : AppBase
 {
   /// @param path 配置文件路径，或带换行的 YAML 文本
@@ -32,6 +30,6 @@ struct Application : AppBase
   }
 };
 
-}  // namespace sentry_multithread
+}  // namespace auto_aim
 
-#endif  // APPS_SENTRY_MULTITHREAD_APPLICATION_HPP
+#endif  // APPS_AUTO_AIM_APPLICATION_HPP

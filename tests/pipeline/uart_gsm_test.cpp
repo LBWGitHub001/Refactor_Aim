@@ -9,7 +9,7 @@
 #include <string>
 #include <thread>
 
-#include "apps/mpc_debug/application.hpp"
+#include "apps/auto_aim/application.hpp"
 
 namespace
 {
@@ -42,7 +42,7 @@ bool check_uart(int fd)
   auto params = YAML::LoadFile(std::string(AUTO_AIM_SOURCE_DIR) + "/configs/sentry.yaml");
   params["com_port"] = std::string(ptsname(fd));
   params["yolo_name"] = "none";
-  mpc_debug::Application app(YAML::Dump(params));
+  auto_aim::Application app(YAML::Dump(params));
   app.init();
   auto & tracker = app.getComponent<modules::ArmorTracker>();
   auto & planner = app.getComponent<modules::PlannerModule>();

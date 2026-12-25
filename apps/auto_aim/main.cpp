@@ -11,7 +11,7 @@ int main(int argc, char ** argv)
   if (path.empty()) return 0;
 
   {
-    auto_aim_debug_mpc::Application app(path);
+    auto_aim::Application app(path);
     app.init();
     app.spin();
   }

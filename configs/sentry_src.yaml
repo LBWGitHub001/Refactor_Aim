@@ -43,28 +43,46 @@ ekf:
   enable_ego_acc: true  # 仅传入底盘数据的 waggle 使用
   m_ax: 10.0  # 世界系水平补偿方差 (m/s²)²
   m_ay: 10.0
-  q_xyz_acc_var: 0.3     # 平移 CA 的 jerk 方差
-  q_yaw_acc_var: 50      # 角加速度方差
-  r_yaw: 8.0e-4          # yaw 观测噪声
-  r_pitch: 6.0e-4        # pitch 观测噪声
-  r_dist_base: 0.15      # 距离观测噪声基础值
-  r_dist_k: 1.334e-4     # 距离方差 r_dist_k·d⁴
+  q_xyz_acc_var: 15.0
+  q_yaw_acc_var: 48.0
+  r_yaw: 3.0e-5
+  r_pitch: 3.0e-5
+  r_dist_base: 1.4e-1
+  r_angle_base: 1.4e-1
+  blur_dist_k: 24.0
+  blur_dist_yaw_ratio: 0.50
+  blur_ang_k: 0.0055
+  r_dist_k: 1.334e-4
   r_yaw_adaptive_factor: 50.0
+  imm:
+    enabled: true
+    q_xyz: 0.02
+    q_jerk: 170.0
+    q_yaw_ca: 48.0
+    pi_cv: 0.96
+    pi_ca: 0.955
+    mu_cv: 0.6
+    p0_accel: 20.0
+    ca_tau: 0.30
+    ca_tau_pred: 0.10
+    use_lik_r: false
+    huber_k: 2.7
+    accel_retention: 1.0
 
   outpost:
     radius: 0.2765
     armor_num: 3
-    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 81, 1.0, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [0.25, 16, 0.25, 16, 0.25, 16, 0.4, 100, 1.0e-4, 1.0e-4, 1.0e-4, 1.0e-4, 0, 0, 0]
 
   base:
     radius: 0.3205
     armor_num: 3
-    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 100, 1.0e-4, 0, 0]
+    p0: [0.25, 16, 0.25, 16, 0.25, 16, 0.4, 100, 1.0e-4, 1.0e-4, 1.0e-4, 1.0e-4, 0, 0, 0]
 
   normal:
     radius: 0.2
     armor_num: 4
-    p0: [1, 64, 1.0, 1, 64, 1.0, 1, 64, 1.0, 0.4, 400, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0]
+    p0: [0.25, 16, 0.25, 16, 0.25, 16, 0.4, 100, 0.004, 0.004, 0.004, 0.004, 0.010, 0.010, 0.010]
 
   outpost_jump:
     enabled: true
@@ -79,6 +97,7 @@ leaving_angle: 20 # degree
 decision_speed: 7 # rad/s
 high_speed_delay_time: 0.04 # s
 low_speed_delay_time: 0.04 # s planner use this value
+feeder_delay_time: 0.04 # s 拨弹盘响应延迟
 
 #####-----shooter参数-----#####
 first_tolerance: 3 # 近距离射击容差，degree
@@ -113,6 +132,10 @@ baud_rate: 115200
 
 #####-----planner-----#####
 fire_thresh: 0.0035
+fire_thresh_linear: 0.04
+fire_dist_min: 0.5
+fire_thresh_min: 0.003
+fire_thresh_max: 0.06
 
 max_yaw_acc: 50
 Q_yaw: [9e6, 0]
@@ -121,6 +144,22 @@ R_yaw: [1]
 max_pitch_acc: 100
 Q_pitch: [9e6, 0]
 R_pitch: [1]
+
+control_send_hz: 500.0    # 给下位机发送控制指令的频率 [Hz]（可自主设定，如 100~1000）
+mpc_solve_hz: 100.0       # 完整 k-skip MPC 求解频率 [Hz]
+yaw_tol_linear: 0.0675    # k-skip 代价函数中的横向容差 [m]
+k_skip_enabled: true
+lock_alpha_deg: 32.0
+k_skip_w_u: 0.3
+k_skip_w_wait: 0.25
+k_skip_switch_penalty: 0.05
+
+#####-----弹道解算-----#####
+ballistics_model: poly
+ballistics_csv: assets/ballistic/small.csv
+ballistics_x_range: [0.5, 15.0]
+ballistics_y_range: [-2.0, 2.0]
+ballistics_fallback_k: 0.01875
 
 #####-----buff_detector参数-----#####
 model: "assets/yolo11_buff_int8.xml"

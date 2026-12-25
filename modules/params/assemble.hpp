@@ -1,6 +1,7 @@
 #ifndef MODULES_PARAMS_ASSEMBLE_HPP
 #define MODULES_PARAMS_ASSEMBLE_HPP
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -117,8 +118,31 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
   out.ekf.r_yaw = param<double>(table, "ekf.r_yaw");
   out.ekf.r_pitch = param<double>(table, "ekf.r_pitch");
   out.ekf.r_dist_base = param<double>(table, "ekf.r_dist_base");
+  out.ekf.r_angle_base = param_or<double>(table, "ekf.r_angle_base", out.ekf.r_angle_base);
   out.ekf.r_dist_k = param_or<double>(table, "ekf.r_dist_k", -1.0);
   out.ekf.r_yaw_adaptive_factor = param_or<double>(table, "ekf.r_yaw_adaptive_factor", 50.0);
+
+  out.ekf.blur_exposure_s = param_or<double>(table, "exposure_ms", 4.0) * 1e-3;
+  out.ekf.blur_dist_k = param_or<double>(table, "ekf.blur_dist_k", out.ekf.blur_dist_k);
+  out.ekf.blur_dist_yaw_ratio =
+    param_or<double>(table, "ekf.blur_dist_yaw_ratio", out.ekf.blur_dist_yaw_ratio);
+  out.ekf.blur_ang_k = param_or<double>(table, "ekf.blur_ang_k", out.ekf.blur_ang_k);
+
+  out.ekf.imm_enabled = param_or<bool>(table, "ekf.imm.enabled", out.ekf.imm_enabled);
+  out.ekf.imm_q_jerk = param_or<double>(table, "ekf.imm.q_jerk", out.ekf.imm_q_jerk);
+  out.ekf.imm_q_xyz = param_or<double>(table, "ekf.imm.q_xyz", out.ekf.imm_q_xyz);
+  out.ekf.imm_q_yaw_ca = param_or<double>(table, "ekf.imm.q_yaw_ca", out.ekf.imm_q_yaw_ca);
+  out.ekf.imm_pi_cv = param_or<double>(table, "ekf.imm.pi_cv", out.ekf.imm_pi_cv);
+  out.ekf.imm_pi_ca = param_or<double>(table, "ekf.imm.pi_ca", out.ekf.imm_pi_ca);
+  out.ekf.imm_mu_cv = param_or<double>(table, "ekf.imm.mu_cv", out.ekf.imm_mu_cv);
+  out.ekf.imm_p0_accel = param_or<double>(table, "ekf.imm.p0_accel", out.ekf.imm_p0_accel);
+  out.ekf.imm_ca_tau = param_or<double>(table, "ekf.imm.ca_tau", out.ekf.imm_ca_tau);
+  out.ekf.imm_ca_tau_pred = param_or<double>(table, "ekf.imm.ca_tau_pred", out.ekf.imm_ca_tau_pred);
+  out.ekf.imm_use_lik_r = param_or<bool>(table, "ekf.imm.use_lik_r", out.ekf.imm_use_lik_r);
+  out.ekf.imm_huber_k = param_or<double>(table, "ekf.imm.huber_k", out.ekf.imm_huber_k);
+  out.ekf.imm_accel_retention =
+    param_or<double>(table, "ekf.imm.accel_retention", out.ekf.imm_accel_retention);
+
   out.ekf.m_ax = param_or<double>(table, "ekf.m_ax", 10.0);
   out.ekf.m_ay = param_or<double>(table, "ekf.m_ay", 10.0);
   out.ekf.enable_ego_acc = param_or<bool>(table, "ekf.enable_ego_acc", false) &&
@@ -136,22 +160,72 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
   return out;
 }
 
-/// 按名组装规划参数。偏置从度换成弧度。
+/// 按名组装多项式/RK4 弹道参数。
+inline auto_aim::BallisticsParams assemble_ballistics(const ParamTable & table)
+{
+  auto_aim::BallisticsParams out;
+  out.model = param_or<std::string>(table, "ballistics_model", "");
+  const std::string csv_raw = param_or<std::string>(table, "ballistics_csv", "");
+  if (!csv_raw.empty()) {
+    out.csv = tools::project_path(csv_raw);
+  }
+  if (table.contains("ballistics_x_range")) {
+    const auto xr = param<std::vector<double>>(table, "ballistics_x_range");
+    if (xr.size() == 2 && std::isfinite(xr[0]) && std::isfinite(xr[1]) && xr[0] < xr[1]) {
+      out.x_range = {xr[0], xr[1]};
+    }
+  }
+  if (table.contains("ballistics_y_range")) {
+    const auto yr = param<std::vector<double>>(table, "ballistics_y_range");
+    if (yr.size() == 2 && std::isfinite(yr[0]) && std::isfinite(yr[1]) && yr[0] < yr[1]) {
+      out.y_range = {yr[0], yr[1]};
+    }
+  }
+  out.fallback_k = param_or<double>(table, "ballistics_fallback_k", 0.0);
+  return out;
+}
+
+/// 按名组装规划参数。偏置和角度阈值从度换成弧度。
 inline auto_aim::PlannerParams assemble_planner(const ParamTable & table)
 {
   auto_aim::PlannerParams out;
   out.yaw_offset = param<double>(table, "yaw_offset") * kDegToRad;
   out.pitch_offset = param<double>(table, "pitch_offset") * kDegToRad;
-  out.fire_thresh = param<double>(table, "fire_thresh");
+  out.fire_thresh = param_or<double>(table, "fire_thresh", out.fire_thresh);
+  out.fire_thresh_linear = param_or<double>(table, "fire_thresh_linear", out.fire_thresh_linear);
+  out.fire_dist_min = param_or<double>(table, "fire_dist_min", out.fire_dist_min);
+  out.fire_thresh_min = param_or<double>(table, "fire_thresh_min", out.fire_thresh_min);
+  out.fire_thresh_max = param_or<double>(table, "fire_thresh_max", out.fire_thresh_max);
   out.decision_speed = param<double>(table, "decision_speed");
   out.high_speed_delay_time = param<double>(table, "high_speed_delay_time");
   out.low_speed_delay_time = param<double>(table, "low_speed_delay_time");
+  out.feeder_delay_time = param_or<double>(table, "feeder_delay_time", out.feeder_delay_time);
   out.max_yaw_acc = param<double>(table, "max_yaw_acc");
   out.max_pitch_acc = param<double>(table, "max_pitch_acc");
   out.Q_yaw = param<std::vector<double>>(table, "Q_yaw");
   out.R_yaw = param<std::vector<double>>(table, "R_yaw");
   out.Q_pitch = param<std::vector<double>>(table, "Q_pitch");
   out.R_pitch = param<std::vector<double>>(table, "R_pitch");
+
+  out.k_skip_enabled = param_or<bool>(table, "k_skip_enabled", out.k_skip_enabled);
+  if (table.contains("lock_alpha_deg")) {
+    out.lock_alpha_rad = param<double>(table, "lock_alpha_deg") * kDegToRad;
+  }
+  out.k_skip_w_u = param_or<double>(table, "k_skip_w_u", out.k_skip_w_u);
+  out.k_skip_w_wait = param_or<double>(table, "k_skip_w_wait", out.k_skip_w_wait);
+  out.k_skip_switch_penalty =
+    param_or<double>(table, "k_skip_switch_penalty", out.k_skip_switch_penalty);
+  out.yaw_tol_linear = param_or<double>(table, "yaw_tol_linear", out.yaw_tol_linear);
+
+  out.control_send_hz =
+    std::clamp(param_or<double>(table, "control_send_hz", out.control_send_hz), 10.0, 2000.0);
+  out.mpc_solve_hz =
+    std::clamp(param_or<double>(table, "mpc_solve_hz", out.mpc_solve_hz), 10.0, 500.0);
+  if (out.mpc_solve_hz > out.control_send_hz) {
+    out.mpc_solve_hz = out.control_send_hz;
+  }
+
+  out.ballistics = assemble_ballistics(table);
   return out;
 }
 
@@ -182,6 +256,7 @@ inline AimParams assemble_aim(const ParamTable & table)
     out.left_yaw_offset = param<double>(table, "left_yaw_offset") * kDegToRad;
     out.right_yaw_offset = param<double>(table, "right_yaw_offset") * kDegToRad;
   }
+  out.ballistics = assemble_ballistics(table);
   return out;
 }
 

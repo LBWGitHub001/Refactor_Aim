@@ -1,5 +1,7 @@
 #include "methods/math/extended_kalman_filter.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <numeric>
 
 namespace modules::math
@@ -54,28 +56,44 @@ Eigen::VectorXd ExtendedKalmanFilter::update(
   std::function<Eigen::VectorXd(const Eigen::VectorXd &, const Eigen::VectorXd &)> z_subtract)
 {
   Eigen::VectorXd x_prior = x;
-  Eigen::MatrixXd K = P * H.transpose() * (H * P * H.transpose() + R).inverse();
+  Eigen::MatrixXd P_prior = P;
 
-  // Stable Compution of the Posterior Covariance
-  // https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python/blob/master/07-Kalman-Filter-Math.ipynb
-  P = (I - K * H) * P * (I - K * H).transpose() + K * R * K.transpose();
+  // 先验新息：IMM 的模式似然使用这一步的 NIS 与对数似然。
+  Eigen::VectorXd residual = z_subtract(z, h(x_prior));
+  Eigen::MatrixXd S = H * P_prior * H.transpose() + R;
+  double nis = 0.0;
+  double logdet = 0.0;
+  Eigen::LLT<Eigen::MatrixXd> llt(S);
+  if (llt.info() == Eigen::Success) {
+    nis = residual.dot(llt.solve(residual));
+    logdet = 2.0 * llt.matrixL().nestedExpression().diagonal().array().log().sum();
+  } else {
+    nis = residual.transpose() * S.ldlt().solve(residual);
+    logdet = std::log(std::max(1e-300, std::abs(S.determinant())));
+  }
+  last_nis = nis;
+  last_log_likelihood =
+    -0.5 * (static_cast<double>(z.size()) * std::log(2.0 * M_PI) + logdet + nis);
 
-  x = x_add(x, K * z_subtract(z, h(x)));
+  Eigen::MatrixXd K = P_prior * H.transpose() * S.inverse();
 
-  // 卡方检验。前哨站档位模型下部分方差可为 0，用 LDLT 代替显式求逆。
-  Eigen::VectorXd residual = z_subtract(z, h(x));
-  Eigen::MatrixXd S = H * P * H.transpose() + R;
-  double nis = residual.transpose() * S.ldlt().solve(residual);
-  double nees = (x - x_prior).transpose() * P.ldlt().solve(x - x_prior);
+  // Stable Computation of the Posterior Covariance (Joseph form)
+  P = (I - K * H) * P_prior * (I - K * H).transpose() + K * R * K.transpose();
 
-  // NIS：观测 4 自由度 95% 分位；NEES：18 维状态 95% 分位。
-  constexpr double nis_threshold = 9.488;
-  constexpr double nees_threshold = 28.869;
+  x = x_add(x_prior, K * residual);
+
+  // NEES = dx^T P^+ dx，兼容前哨站零方差方向。
+  const Eigen::VectorXd dx = x - x_prior;
+  const Eigen::CompleteOrthogonalDecomposition<Eigen::MatrixXd> P_cod(P);
+  const double nees = dx.dot(P_cod.solve(dx));
+
+  // χ²(0.95)：NIS 自由度 4，NEES 自由度 9
+  constexpr double nis_threshold = 9.4877;
+  constexpr double nees_threshold = 16.919;
 
   if (nis > nis_threshold) nis_count_++, data["nis_fail"] = 1;
   if (nees > nees_threshold) nees_count_++, data["nees_fail"] = 1;
   total_count_++;
-  last_nis = nis;
 
   recent_nis_failures.push_back(nis > nis_threshold ? 1 : 0);
 
@@ -86,7 +104,7 @@ Eigen::VectorXd ExtendedKalmanFilter::update(
   int recent_failures = std::accumulate(recent_nis_failures.begin(), recent_nis_failures.end(), 0);
   double recent_rate = static_cast<double>(recent_failures) / recent_nis_failures.size();
 
-  // 小维度观测同样可用；缺失分量不访问越界，也不沿用上次的残差。
+  // 小维度观测同样可用；缺失分量不访问越界。
   constexpr const char * keys[] = {
     "residual_yaw", "residual_pitch", "residual_distance", "residual_angle"};
   for (int i = 0; i < 4; ++i) {

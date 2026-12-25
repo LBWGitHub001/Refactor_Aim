@@ -104,7 +104,8 @@ struct ChassisState
   float acc_z = 0;
 };
 
-/// 发给云台的 8 个数。单位是弧度和弧度每秒；加速度字段协议里没有，发送时忽略。
+/// 发给云台的指令。单位是弧度和弧度每秒；加速度字段协议里没有，发送时忽略。
+/// 保留 VisionToGimbal 27 字节帧结构不变，distance/yaw0 用于有限性校验与测距下发。
 struct GimbalCommand
 {
   bool control = false;
@@ -115,6 +116,8 @@ struct GimbalCommand
   float pitch = 0;
   float pitch_vel = 0;
   float pitch_acc = 0;
+  float distance = 0;
+  float yaw0 = 0;
 };
 
 }  // namespace io

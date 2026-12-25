@@ -25,7 +25,7 @@ for node in nodes.values():
             "tact::Parameter"
         ), node["name"]
 # 检测的两个过程必须同属检测模块，跟踪模块不接收模型张量。
-kind = "Buff" if app == "auto_buff_debug_mpc" else "Armor"
+kind = "Buff" if app == "auto_buff" else "Armor"
 (detector,) = [
     n
     for n in root["children"]
@@ -37,17 +37,7 @@ assert [
     for n in detector["children"]
     if n["layer"] == "Process"
 ] == [kind + "YOLOProcess", kind + "PostProcess"]
-if app == "sentry_multithread":
-    usb = [
-        n
-        for n in nodes.values()
-        if n["name"].startswith("modules::MultiUsbCameraDevice")
-    ]
-    assert len(usb) == 1, usb
-    assert any(
-        n["name"].startswith("modules::NavigationDevice") for n in nodes.values()
-    )
-if app in {"mpc_debug", "auto_aim_debug_mpc", "waggle"}:
+if app in {"auto_aim", "waggle"}:
     processes = {
         node["name"].split("<")[0]
         for node in nodes.values()
@@ -94,11 +84,11 @@ for name in ("GimbalPose", "ChassisState", "RefereeState"):
         assert len(bus["clients"]) > 1, (app, name)
 
 expected = ['tact::Topic<"RawImage">', 'tact::Topic<"AimCommand">']
-if app == "auto_buff_debug_mpc":
+if app == "auto_buff":
     expected.append('tact::Topic<"BuffObservations">')
 else:
     expected.append('tact::Topic<"ArmorObservations">')
-    if app in {"mpc_debug", "waggle", "auto_aim_debug_mpc"}:
+    if app in {"auto_aim", "waggle"}:
         siblings = {n["name"].split("<")[0]: n for n in root["children"]}
         assert "modules::TargetModule" not in siblings
         tracker = siblings["modules::ArmorTracker"]

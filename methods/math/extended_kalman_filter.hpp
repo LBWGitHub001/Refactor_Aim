@@ -48,10 +48,11 @@ public:
 
   std::map<std::string, double> data;  //卡方检验数据
   /// 最近 window_size 次更新的 NIS 判决，1 表示超阈值。
-  std::deque<int> recent_nis_failures;
-  /// NIS 滑动窗口长度。默认 50，约对应 94 fps 下 0.53 s。
-  size_t window_size = 50;
-  double last_nis = 0;
+  std::deque<int> recent_nis_failures{0};
+  /// NIS 滑动窗口长度。默认 200，与 auto_aim_ IMM 一致（约 2 s）。
+  size_t window_size = 200;
+  double last_nis = 0.0;
+  double last_log_likelihood = -1e300;
 
 private:
   Eigen::MatrixXd I;

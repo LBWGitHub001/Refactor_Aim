@@ -54,7 +54,7 @@ void CommandGener::generate_command()
                                    ? 0
                                    : std::sqrt(
                                        tools::square(input->targets_.front().ekf_x()[0]) +
-                                       tools::square(input->targets_.front().ekf_x()[3]));
+                                       tools::square(input->targets_.front().ekf_x()[2]));
       send_(command);
       if (debug_) {
         {
