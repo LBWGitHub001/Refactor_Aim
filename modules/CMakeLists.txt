@@ -34,8 +34,6 @@ if(AUTO_AIM_WITH_ALGO)
   # 图像检测和装甲板类型由所有入口共享，各跟踪实现单独链接。
   add_library(vision_detector STATIC
     ../methods/armor.cpp
-    ../methods/detector/light_corner_corrector.cpp
-    ../methods/detector/number_classifier.cpp
   )
   target_include_directories(vision_detector PUBLIC ${CMAKE_SOURCE_DIR})
   target_link_libraries(vision_detector PUBLIC tools Eigen3::Eigen)
@@ -127,8 +125,8 @@ endif()
 if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   find_package(Ceres REQUIRED)
   add_library(armor_runtime OBJECT
-    ../methods/planner/aimer.cpp ../methods/target/voter.cpp
-    ../methods/shooter/shooter.cpp ../methods/shooter/commandgener.cpp ../methods/detector/mt_detector.cpp)
+    ../methods/planner/aimer.cpp
+    ../methods/shooter/shooter.cpp)
   target_link_libraries(armor_runtime PUBLIC auto_aim_algo board_io)
 
   add_library(buff_runtime OBJECT

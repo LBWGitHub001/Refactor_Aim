@@ -48,7 +48,6 @@ private:
   cv::Mat tmp_img_;
 
   Detector detector_;
-  friend class MultiThreadDetector;
 
   bool check_name(const Armor & armor) const;
   bool check_type(const Armor & armor) const;
