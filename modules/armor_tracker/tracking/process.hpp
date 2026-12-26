@@ -157,11 +157,6 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
     return out;
   }
 
-  /// 兼容单参重载：自行查询云台姿态。
-  TrackFrame apply(const ArmorFrame & frame)
-  {
-    return apply(frame, samples.at(frame.image.timestamp));
-  }
 };
 
 }  // namespace modules
