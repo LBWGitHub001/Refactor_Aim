@@ -143,6 +143,13 @@ public:
   /// 仅用于单元测试设置稳态收敛状态，避免 #define private public。
   void force_converged_for_test(int update_count = 20);
 
+  /// 由外部独立跟踪算法（如纯 2D 像素域 EKF）导出只读运动学快照，供下游 Planner / DebugViz 复用。
+  /// 不影响 TrackState 既有滤波逻辑。
+  static TrackState from_kinematic_state(
+    const Eigen::Matrix<double, 15, 1> & x15, const Eigen::Matrix<double, 15, 1> & p_diag,
+    std::chrono::steady_clock::time_point t, int armor_num, ArmorName name, ArmorType armor_type,
+    ArmorPriority priority, int update_count, bool converged);
+
   bool isinit = false;
   bool checkinit();
 

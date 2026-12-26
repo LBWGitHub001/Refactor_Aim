@@ -85,6 +85,15 @@ if(AUTO_AIM_WITH_ALGO)
   endif()
 
   target_link_libraries(modules PUBLIC auto_aim_algo)
+
+  add_library(pixel_auto_aim_algo STATIC
+    ../methods/pixel_auto_aim/camera_model.cpp
+    ../methods/pixel_auto_aim/frontend.cpp
+    ../methods/pixel_auto_aim/robot_model.cpp
+    ../methods/pixel_auto_aim/multi_tracker.cpp
+  )
+  target_include_directories(pixel_auto_aim_algo PUBLIC ${CMAKE_SOURCE_DIR})
+  target_link_libraries(pixel_auto_aim_algo PUBLIC tracking_core vision_detector Eigen3::Eigen tools ${OpenCV_LIBS})
 endif()
 
 if(AUTO_AIM_WITH_IO)
@@ -125,4 +134,15 @@ if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   if(NOT NX)
     target_link_libraries(buff_runtime PUBLIC openvino::runtime)
   endif()
+endif()
+
+add_library(pixel_auto_aim_modules STATIC
+  pixel_detector/pixel_detector.cpp
+  pixel_tracker/pixel_tracker.cpp
+)
+add_library(auto_aim::pixel_modules ALIAS pixel_auto_aim_modules)
+target_include_directories(pixel_auto_aim_modules PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(pixel_auto_aim_modules PUBLIC auto_aim::modules)
+if(AUTO_AIM_WITH_ALGO)
+  target_link_libraries(pixel_auto_aim_modules PUBLIC pixel_auto_aim_algo)
 endif()

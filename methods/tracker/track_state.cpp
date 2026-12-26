@@ -833,6 +833,38 @@ void TrackState::force_converged_for_test(int update_count)
   is_converged_ = true;
 }
 
+TrackState TrackState::from_kinematic_state(
+  const Eigen::Matrix<double, 15, 1> & x15, const Eigen::Matrix<double, 15, 1> & p_diag,
+  std::chrono::steady_clock::time_point t, int armor_num, ArmorName name, ArmorType armor_type,
+  ArmorPriority priority, int update_count, bool converged)
+{
+  TrackState st;
+  st.name = name;
+  st.armor_type = armor_type;
+  st.priority = priority;
+  st.armor_num_ = armor_num;
+  st.t_ = t;
+  st.update_count_ = update_count;
+  st.is_converged_ = converged;
+  st.isinit = true;
+
+  Eigen::VectorXd x0 = x15;
+  x0[S_YAW] = tools::limit_rad(x0[S_YAW]);
+  Eigen::VectorXd p0 = p_diag.cwiseMax(1e-9);
+  Eigen::MatrixXd P0 = p0.asDiagonal();
+
+  auto x_add = [](const Eigen::VectorXd & a, const Eigen::VectorXd & b) -> Eigen::VectorXd {
+    Eigen::VectorXd c = a + b;
+    c[S_YAW] = tools::limit_rad(c[S_YAW]);
+    return c;
+  };
+
+  st.ekf_ = modules::math::ExtendedKalmanFilter(x0, P0, x_add);
+  st.imm_.init(x0, p0, 1e-4, 0.99, 0.5, 0.95, 0.3, 3.0, 0.0, 0.1);
+  st.publish_imm(nullptr);
+  return st;
+}
+
 Eigen::Vector3d TrackState::h_armor_xyz(const Eigen::VectorXd & x, int id) const
 {
   if (!SP_CHECK(id >= 0 && id < armor_num_)) return {NAN, NAN, NAN};

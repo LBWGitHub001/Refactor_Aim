@@ -106,3 +106,48 @@ cmake --build build --target auto_aim_struct_view -j 4
 - Driver 只提供硬件接口、协议、参数结构和设备所需的线程或回调。驱动独立于 TacT，调用方可以直接使用普通 C++ 接口。
 - 参数服务器负责把项目配置展平为键值表。设备和串口组件负责 TacT 生命周期、端口和 GSM 接线。
 - modules 内的 Module 通过 TacT 触发器调度，Process 由所属 Module 注册和调用，并把 Methods 的自由接口转成 Topic 载荷。独立算法放在 methods，不得依赖 TacT 或 modules。
+
+## auto_aim_pixel【待测试】
+
+基于纯 2D 像素域灯条端点观测 EKF 的隔离式自瞄实现，与既有 `auto_aim` / `waggle` / `auto_buff` 完全解耦（不链接进 `auto_aim::modules`，仅通过 `TrackState::from_kinematic_state` 导出只读快照以复用下游规划与可视化模块）。
+
+### 隔离目录结构
+
+- 算法层：`methods/pixel_auto_aim/`（零 `tact::` / `modules/` 依赖）
+  - `types.hpp`：物理常量、观测结构与配置参数
+  - `camera_model.hpp` / `.cpp`：3 跳外参链、批量去畸变、针孔投影解析雅可比与单次 IPPE PnP 初始化
+  - `frontend.hpp` / `.cpp`：边缘裁切剔除、可选绿灯误检滤除与去畸变预处理
+  - `robot_model.hpp` / `.cpp`：11 维纯像素域观测 EKF（连续时间 $Q(\Delta t)$、NIS 卡方门控、Huber 缩放、Joseph form 更新）
+  - `multi_tracker.hpp` / `.cpp`：多目标管理器与目标锁定/选择策略
+- 模块层：
+  - `modules/pixel_auto_aim/`：独立 Topic `PixelArmorObservations` / 载荷 `PixelArmorFrame` 与 `assemble_pixel_auto_aim`
+  - `modules/pixel_detector/`：`PixelArmorDetector`（YOLO + Post + `PixelFrontendProcess`，无逐帧 PnP）
+  - `modules/pixel_tracker/`：`PixelArmorTracker`（`PixelFilterProcess` + `PixelTrackingProcess`，输出标准 `TrackFrame` 并写入 `TrackViz` GSM）
+- 应用与配置：
+  - `apps/auto_aim_pixel/`：`auto_aim_pixel::Application` 与入口
+  - `configs/auto_aim_pixel.yaml`：独立配置文件（含 `pixel_ekf` 参数段）
+  - `tests/test_pixel_auto_aim.cpp`：雅可比差分、合成小陀螺收敛、离群 NIS 门控与 TacT 装配自检
+
+### 组件拓扑
+
+```
+CameraDevice --RawImage--> PixelArmorDetector
+                              --PixelArmorObservations--> PixelArmorTracker
+                                                             --TrackedTarget--> PlannerModule --AimCommand--> UartTxModule
+                                                             --(TrackViz GSM)--> DebugVizModule
+```
+
+### 构建与单元测试
+
+```bash
+cmake -S . -B cmake-build-pixel -DCMAKE_BUILD_TYPE=Release
+cmake --build cmake-build-pixel --target auto_aim auto_aim_pixel auto_aim_pixel_dump_struct test_pixel_auto_aim -j 4
+ctest --test-dir cmake-build-pixel --output-on-failure
+```
+
+### 待测试清单
+
+- [ ] 真实 YOLO 角点噪声标定（标定 `pixel_ekf.pixel_obs_var` 与 `huber_k`）
+- [ ] 离线视频 / 实车回放小陀螺场景下与既有 IMM 管线的精度与延迟对比
+- [ ] 前哨站（3 板、`-15°` 俯仰）与平衡步兵（大板、2/4 板）适配验证
+- [ ] 云台实机闭环打靶与绿灯误检滤除阈值标定（`enable_green_light_filter`）
