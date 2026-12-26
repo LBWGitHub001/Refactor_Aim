@@ -24,13 +24,13 @@ struct ArmorTracker
     tact::OutPort<TrackFrame, "TrackedTarget">>;
 
   SelectProcess<ArmorTracker> select;
-  ArmorTrackingProcess process;
+  ArmorTrackingProcess tracker;
   tact::GlobalWrite<TrackVizFrame, "TrackViz"> track_viz_bus_;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  explicit ArmorTracker(Host & parent) : Base(parent), select(*this), process(*this) {}
+  explicit ArmorTracker(Host & parent) : Base(parent), select(*this), tracker(*this) {}
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame) { this->template send<"TrackedTarget">(std::move(frame)); }

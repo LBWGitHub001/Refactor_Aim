@@ -18,10 +18,10 @@ void ArmorTracker::run()
   ArmorFrame selected = select.apply(*obs);
   last_q_time = selected.image.timestamp;
   last_q = Eigen::Quaterniond::Identity();
-  if (const auto pose = process.samples.at(selected.image.timestamp)) {
+  if (const auto pose = tracker.samples.at(selected.image.timestamp)) {
     last_q = pose->q;
   }
-  TrackFrame out = process.apply(selected);
+  TrackFrame out = tracker.apply(selected);
   if (track_viz_bus_.bound()) {
     TrackVizFrame viz;
     viz.ref = FrameRef{
