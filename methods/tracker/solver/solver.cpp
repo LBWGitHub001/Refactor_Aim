@@ -24,7 +24,7 @@ const std::vector<cv::Point3f> SMALL_ARMOR_POINTS{
   {0, -SMALL_ARMOR_WIDTH / 2, -LIGHTBAR_LENGTH / 2},
   {0, SMALL_ARMOR_WIDTH / 2, -LIGHTBAR_LENGTH / 2}};
 
-Solver::Solver(const TrackParams & params) : R_gimbal2world_(Eigen::Matrix3d::Identity())
+Solver::Solver(const Calibration & params) : R_gimbal2world_(Eigen::Matrix3d::Identity())
 {
   apply_params(params);
 }
@@ -52,8 +52,12 @@ void Solver::set_R_gimbal2world(const Eigen::Quaterniond & q)
 bool Solver::select_pnp_solution(
   std::vector<cv::Mat> & rvecs, std::vector<cv::Mat> & tvecs, const Armor & armor) const
 {
+  if (rvecs.empty()) return false;
   // 单个解时无需甄别，直接确认深度为正即可。
   if (rvecs.size() == 1) return tvecs[0].at<double>(2) > 0.0;
+
+  const auto & object_points =
+    (armor.type == ArmorType::big) ? BIG_ARMOR_POINTS : SMALL_ARMOR_POINTS;
 
   struct Cand
   {
@@ -75,7 +79,7 @@ bool Solver::select_pnp_solution(
       cv::Rodrigues(rvecs[i], rmat);
       const double * R = rmat.ptr<double>();
       // 物体系四角点 x 恒为 0，故只需检查 y/z 方向对深度的贡献
-      for (const auto & p : SMALL_ARMOR_POINTS) {
+      for (const auto & p : object_points) {
         const double z = R[2] * p.x + R[5] * p.y + R[8] * p.z + tz;
         if (z <= 0.0) {
           depth_ok = false;
@@ -86,8 +90,7 @@ bool Solver::select_pnp_solution(
 
     std::vector<cv::Point2f> proj_real;
     cv::projectPoints(
-      (armor.type == ArmorType::big) ? BIG_ARMOR_POINTS : SMALL_ARMOR_POINTS, rvecs[i], tvecs[i],
-      camera_matrix_, distort_coeffs_, proj_real);
+      object_points, rvecs[i], tvecs[i], camera_matrix_, distort_coeffs_, proj_real);
     double err = std::numeric_limits<double>::max();
     if (proj_real.size() == armor.points.size()) {
       err = 0.0;
@@ -150,8 +153,11 @@ bool Solver::select_pnp_solution(
   return true;
 }
 
-void Solver::solve(Armor & armor) const
+bool Solver::solve_pnp(Armor & armor) const
 {
+  armor.pnp = PnpResult{};
+  if (armor.points.size() != 4) return false;
+
   const auto & object_points =
     (armor.type == ArmorType::big) ? BIG_ARMOR_POINTS : SMALL_ARMOR_POINTS;
 
@@ -161,17 +167,22 @@ void Solver::solve(Armor & armor) const
   cv::solvePnPGeneric(
     object_points, armor.points, camera_matrix_, distort_coeffs_, rvecs, tvecs, false,
     cv::SOLVEPNP_IPPE);
-  if (!select_pnp_solution(rvecs, tvecs, armor)) return;
+  if (!select_pnp_solution(rvecs, tvecs, armor)) return false;
 
-  const cv::Mat & rvec = rvecs[0];
-  const cv::Mat & tvec = tvecs[0];
-
-  Eigen::Vector3d xyz_in_camera;
-  cv::cv2eigen(tvec, xyz_in_camera);
+  const int n = std::min<int>(static_cast<int>(rvecs.size()), 2);
+  for (int i = 0; i < n; ++i) {
+    cv::cv2eigen(tvecs[i], armor.pnp.cands[i].t_camera);
+    cv::Mat rmat;
+    cv::Rodrigues(rvecs[i], rmat);
+    cv::cv2eigen(rmat, armor.pnp.cands[i].R_armor2camera);
+  }
+  armor.pnp.count = n;
+  armor.pnp.valid = (n > 0);
 
   {
     std::vector<cv::Point2f> projected;
-    cv::projectPoints(object_points, rvec, tvec, camera_matrix_, distort_coeffs_, projected);
+    cv::projectPoints(
+      object_points, rvecs[0], tvecs[0], camera_matrix_, distort_coeffs_, projected);
     double sum = 0.0;
     double worst = 0.0;
     for (std::size_t i = 0; i < projected.size(); ++i) {
@@ -183,15 +194,24 @@ void Solver::solve(Armor & armor) const
     armor.reproj_error_max = worst;
   }
 
-  armor.xyz_in_gimbal = R_camera2gimbal_ * xyz_in_camera + t_camera2gimbal_;
+  armor.xyz_in_gimbal = R_camera2gimbal_ * armor.pnp.cands[0].t_camera + t_camera2gimbal_;
+  const Eigen::Matrix3d R_armor2gimbal = R_camera2gimbal_ * armor.pnp.cands[0].R_armor2camera;
+  armor.ypr_in_gimbal = tools::eulers(R_armor2gimbal, 2, 1, 0);
+  return true;
+}
+
+bool Solver::refine_pose_ba(Armor & armor) const
+{
+  if (!armor.pnp.valid || armor.pnp.count <= 0) {
+    if (!solve_pnp(armor)) return false;
+  }
+
+  const auto & primary = armor.pnp.cands[0];
+  armor.xyz_in_gimbal = R_camera2gimbal_ * primary.t_camera + t_camera2gimbal_;
   armor.xyz_in_world = R_gimbal2world_ * armor.xyz_in_gimbal;
 
-  cv::Mat rmat;
-  cv::Rodrigues(rvec, rmat);
-  Eigen::Matrix3d R_armor2camera;
-  cv::cv2eigen(rmat, R_armor2camera);
-  Eigen::Matrix3d R_armor2gimbal = R_camera2gimbal_ * R_armor2camera;
-  Eigen::Matrix3d R_armor2world = R_gimbal2world_ * R_armor2gimbal;
+  const Eigen::Matrix3d R_armor2gimbal = R_camera2gimbal_ * primary.R_armor2camera;
+  const Eigen::Matrix3d R_armor2world = R_gimbal2world_ * R_armor2gimbal;
   armor.ypr_in_gimbal = tools::eulers(R_armor2gimbal, 2, 1, 0);
   armor.ypr_in_world = tools::eulers(R_armor2world, 2, 1, 0);
   armor.yaw_raw = armor.ypr_in_world[0];
@@ -199,12 +219,20 @@ void Solver::solve(Armor & armor) const
   armor.ypd_in_world = tools::xyz2ypd(armor.xyz_in_world);
 
   // 平衡不做 BA，因为 pitch=15° 假设不成立
-  auto is_balance = (armor.type == ArmorType::big) &&
-                    (armor.name == ArmorName::three || armor.name == ArmorName::four ||
-                     armor.name == ArmorName::five);
-  if (is_balance) return;
+  const bool is_balance = (armor.type == ArmorType::big) &&
+                          (armor.name == ArmorName::three || armor.name == ArmorName::four ||
+                           armor.name == ArmorName::five);
+  if (is_balance) return true;
 
-  optimize_pose_ba(armor, rvecs, tvecs);
+  optimize_pose_ba(armor);
+  return true;
+}
+
+void Solver::solve(Armor & armor) const
+{
+  if (solve_pnp(armor)) {
+    refine_pose_ba(armor);
+  }
 }
 
 std::vector<cv::Point2f> Solver::reproject_armor(
@@ -306,8 +334,7 @@ double Solver::oupost_reprojection_error(Armor armor, const double & pitch)
   return error;
 }
 
-void Solver::optimize_pose_ba(
-  Armor & armor, const std::vector<cv::Mat> & rvecs, const std::vector<cv::Mat> & tvecs) const
+void Solver::optimize_pose_ba(Armor & armor) const
 {
   const double yaw_raw = armor.ypr_in_world[0];
   armor.yaw_raw = yaw_raw;
@@ -468,7 +495,7 @@ void Solver::optimize_pose_ba(
     double yaw;
   };
 
-  const Eigen::Vector3d t0(tvecs[0].at<double>(0), tvecs[0].at<double>(1), tvecs[0].at<double>(2));
+  const Eigen::Vector3d t0 = armor.pnp.cands[0].t_camera;
 
   std::vector<Seed> seeds;
   seeds.reserve(4);
@@ -478,15 +505,11 @@ void Solver::optimize_pose_ba(
     seeds.push_back({t0, armor.ypd_in_world[0]});
   }
 
-  if (rvecs.size() >= 2) {
-    const Eigen::Vector3d t1(
-      tvecs[1].at<double>(0), tvecs[1].at<double>(1), tvecs[1].at<double>(2));
+  if (armor.pnp.count >= 2) {
+    const Eigen::Vector3d & t1 = armor.pnp.cands[1].t_camera;
     if (t1.z() > 0.1) {
-      cv::Mat rmat1;
-      cv::Rodrigues(rvecs[1], rmat1);
-      Eigen::Matrix3d R_a2c_1;
-      cv::cv2eigen(rmat1, R_a2c_1);
-      const Eigen::Matrix3d R_a2w_1 = R_gimbal2world_ * R_camera2gimbal_ * R_a2c_1;
+      const Eigen::Matrix3d R_a2w_1 =
+        R_gimbal2world_ * R_camera2gimbal_ * armor.pnp.cands[1].R_armor2camera;
       const double yaw1 = tools::eulers(R_a2w_1, 2, 1, 0)[0];
       seeds.push_back({t1, yaw1});
     }

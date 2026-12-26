@@ -11,7 +11,7 @@ void ArmorDetector::run()
   auto raw = yolo.apply(frame->img);
   ArmorFrame out;
   out.image = *frame;
-  out.armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
+  out.armors = pnp.apply(post.apply(yolo.model.get(), std::move(raw), frame->id));
   this->template send<"ArmorObservations">(std::move(out));
 }
 }  // namespace modules

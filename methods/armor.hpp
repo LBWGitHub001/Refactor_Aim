@@ -2,6 +2,7 @@
 #define AUTO_AIM__ARMOR_HPP
 
 #include <Eigen/Dense>
+#include <array>
 #include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
@@ -80,6 +81,19 @@ struct Lightbar
   Lightbar() {};
 };
 
+struct PnpCandidate
+{
+  Eigen::Vector3d t_camera = Eigen::Vector3d::Zero();
+  Eigen::Matrix3d R_armor2camera = Eigen::Matrix3d::Identity();
+};
+
+struct PnpResult
+{
+  bool valid = false;
+  int count = 0;  // 0, 1, or 2 (IPPE produces at most 2 candidates)
+  std::array<PnpCandidate, 2> cands{};
+};
+
 struct Armor
 {
   Color color = Color::blue;
@@ -111,6 +125,8 @@ struct Armor
   Eigen::Vector3d ypd_in_world = Eigen::Vector3d::Zero();   // 球坐标系
 
   double yaw_raw = 0.0;  // rad
+
+  PnpResult pnp;
 
   Armor(const Lightbar & left, const Lightbar & right);
   void sync_from_lightbars();

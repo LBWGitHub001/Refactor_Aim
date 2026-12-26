@@ -10,12 +10,12 @@
 
 namespace auto_aim
 {
-/// 装甲板 PnP 与单帧 4-DOF BA。标定来自 TrackParams，姿态由调用方写入云台四元数。
+/// 装甲板 PnP 与单帧 4-DOF BA。标定来自 Calibration，姿态由调用方写入云台四元数。
 class Solver
 {
 public:
   /// @param params 相机内参、畸变与云台/相机外参
-  explicit Solver(const TrackParams & params);
+  explicit Solver(const Calibration & params);
 
   /// 写回标定矩阵。不改当前云台姿态。
   ///
@@ -28,9 +28,17 @@ public:
   /// @param q IMU 绝对姿态四元数
   void set_R_gimbal2world(const Eigen::Quaterniond & q);
 
-  /// 对一块板做 IPPE 多解甄别，再对非平衡板跑 4-DOF BA，结果写回 armor。
+  /// 仅用静态内外参做 IPPE PnP 与多解甄别，写入 `armor.pnp` 与云台系初值。
   ///
   /// @param armor 已填好四个角点、类型和名称的观测
+  /// @return 成功解出合法深度候选解时为 true
+  bool solve_pnp(Armor & armor) const;
+
+  /// 将 `armor.pnp` 候选解转入世界系并对非平衡板按需跑 4-DOF BA。
+  /// 若 `armor.pnp` 尚未解算，会先兜底调用 `solve_pnp`。
+  bool refine_pose_ba(Armor & armor) const;
+
+  /// 兼容接口：顺序执行 `solve_pnp` 与 `refine_pose_ba`。
   void solve(Armor & armor) const;
 
   /// 按世界系位置和偏航角重投影装甲板四角。
@@ -74,11 +82,8 @@ private:
   /// 固定世界系 roll = 0、pitch = ±15°（前哨站 -15°，其余 +15°），
   /// 对 4 个去畸变角点联合优化相机系位置与世界系偏航角。
   ///
-  /// @param armor 已写入 IPPE 初值的观测，优化成功后覆盖位姿
-  /// @param rvecs IPPE 候选旋转，用于第二起点
-  /// @param tvecs IPPE 候选平移
-  void optimize_pose_ba(
-    Armor & armor, const std::vector<cv::Mat> & rvecs, const std::vector<cv::Mat> & tvecs) const;
+  /// @param armor 已写入 `pnp` 候选解及世界系初值的观测，优化成功后覆盖位姿
+  void optimize_pose_ba(Armor & armor) const;
 };
 
 }  // namespace auto_aim

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "modules/armor_detector/pnp/process.hpp"
 #include "modules/armor_detector/post/process.hpp"
 #include "modules/armor_detector/yolo/process.hpp"
 #include "modules/detector/frame.hpp"
@@ -19,9 +20,10 @@ struct ArmorDetector : tact::Module<
 
   ArmorYOLOProcess yolo;
   ArmorPostProcess post;
+  ArmorPnpProcess pnp;
 
   /// @param parent 装配根
-  explicit ArmorDetector(Host & parent) : Base(parent), yolo(*this), post(*this) {}
+  explicit ArmorDetector(Host & parent) : Base(parent), yolo(*this), post(*this), pnp(*this) {}
 
   void run() override;
 };
