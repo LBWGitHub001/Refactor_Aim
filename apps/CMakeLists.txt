@@ -13,4 +13,6 @@ target_compile_definitions(frame_support INTERFACE AUTO_AIM_WITH_INFER=1 AUTO_AI
 auto_aim_add_app(auto_aim auto_aim frame_support)
 auto_aim_add_app(waggle waggle frame_support)
 auto_aim_add_app(auto_buff auto_buff frame_support buff_runtime $<TARGET_OBJECTS:buff_runtime>)
+auto_aim_add_app(infantry infantry frame_support buff_runtime $<TARGET_OBJECTS:buff_runtime>)
+auto_aim_add_app(sentry sentry frame_support buff_runtime $<TARGET_OBJECTS:buff_runtime>)
 auto_aim_add_app(auto_aim_pixel auto_aim_pixel frame_support auto_aim::pixel_modules)

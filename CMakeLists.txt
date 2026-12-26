@@ -107,6 +107,8 @@ if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
   add_subdirectory(apps)
 else()
   auto_aim_add_app(auto_aim auto_aim auto_aim::modules)
+  auto_aim_add_app(infantry infantry auto_aim::modules)
+  auto_aim_add_app(sentry sentry auto_aim::modules)
   auto_aim_add_app(auto_aim_pixel auto_aim_pixel auto_aim::modules auto_aim::pixel_modules)
 endif()
 

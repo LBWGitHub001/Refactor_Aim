@@ -2,6 +2,11 @@ add_library(modules STATIC
   uart/uart.cpp
   armor_detector/armor_detector.cpp
   armor_tracker/armor_tracker.cpp
+  buff_detector/buff_detector.cpp
+  buff_tracker/buff_tracker.cpp
+  mode_router/mode_router.cpp
+  command_arbiter/command_arbiter.cpp
+  omni_nav/omni_nav.cpp
   planner/planner.cpp
   debug_viz/debug_viz.cpp
   sentry/sentry.cpp
@@ -128,8 +133,8 @@ if(AUTO_AIM_WITH_IO AND AUTO_AIM_WITH_INFER AND TARGET OmniScope::Cpp)
 
   add_library(buff_runtime OBJECT
     ../methods/detector/buff/buff_type.cpp ../methods/detector/buff/buff_detector.cpp ../methods/detector/buff/yolo11_buff.cpp
-    ../methods/tracker/buff/buff_solver.cpp ../methods/tracker/buff/buff_target.cpp ../methods/planner/buff/buff_aimer.cpp
-    buff_detector/buff_detector.cpp buff_tracker/buff_tracker.cpp)
+    ../methods/tracker/buff/buff_solver.cpp ../methods/tracker/buff/buff_target.cpp ../methods/planner/buff/buff_aimer.cpp)
+  target_compile_definitions(modules PUBLIC AUTO_AIM_WITH_BUFF_RUNTIME=1)
   target_link_libraries(buff_runtime PUBLIC modules auto_aim_algo board_io ${CERES_LIBRARIES} OmniScope::Cpp)
   if(NOT NX)
     target_link_libraries(buff_runtime PUBLIC openvino::runtime)
