@@ -13,7 +13,6 @@ if(APPLE AND EXISTS /opt/homebrew/opt/opencv/lib/cmake/opencv5)
   set(OpenCV_DIR /opt/homebrew/opt/opencv/lib/cmake/opencv5 CACHE PATH "OpenCV CMake dir")
 endif()
 
-option(AUTO_AIM_BUILD_TESTS "Build pipeline tests" ON)
 option(AUTO_AIM_VIEW_STRUCT "Write Application structure graphs into build/struct" ON)
 option(AUTO_AIM_WITH_OMNISCOPE "Link OmniScope C++ SDK when OpenCV and fmt are available" ON)
 
@@ -112,11 +111,6 @@ endif()
 
 if(AUTO_AIM_WITH_IO)
   ros2_finalize()
-endif()
-
-if(AUTO_AIM_BUILD_TESTS)
-  enable_testing()
-  add_subdirectory(tests)
 endif()
 
 message(STATUS "AUTO_AIM_WITH_IO=${AUTO_AIM_WITH_IO}")

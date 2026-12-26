@@ -43,7 +43,6 @@ if(AUTO_AIM_WITH_ALGO)
   target_link_libraries(tracking_core PUBLIC aim_math vision_detector tools)
   add_library(auto_aim_algo STATIC
     ../methods/tracker/solver/solver.cpp
-    ../methods/tracker/tracker.cpp
     ../methods/planner/ballistics_poly.cpp
     ../methods/planner/planner.cpp
     ../methods/planner/trajectory.cpp

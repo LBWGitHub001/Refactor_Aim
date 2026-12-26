@@ -9,7 +9,7 @@
 
 #include "Driver/command.hpp"
 #include "methods/shooter/shooter.hpp"
-#include "methods/tracker/tracker.hpp"
+#include "methods/tracker/track_state.hpp"
 
 namespace auto_aim
 {
