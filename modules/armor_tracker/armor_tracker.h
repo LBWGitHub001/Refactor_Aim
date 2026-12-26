@@ -4,7 +4,7 @@
 #include <chrono>
 #include <utility>
 
-#include "modules/armor_tracker/select/process.hpp"
+#include "modules/armor_tracker/filter/process.hpp"
 #include "modules/armor_tracker/tracking/process.hpp"
 #include "modules/detector/frame.hpp"
 #include "modules/tact.hpp"
@@ -13,7 +13,7 @@
 namespace modules
 {
 
-/// 检测观测触发选板与跟踪。调试快照写入 `TrackViz` GSM。
+/// 检测观测触发过滤排序与跟踪。调试快照写入 `TrackViz` GSM。
 struct ArmorTracker
 : tact::Module<
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
@@ -23,14 +23,14 @@ struct ArmorTracker
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
     tact::OutPort<TrackFrame, "TrackedTarget">>;
 
-  SelectProcess select;
+  FilterProcess filter;
   ArmorTrackingProcess tracker;
   tact::GlobalWrite<TrackVizFrame, "TrackViz"> track_viz_bus_;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
   /// @param parent 装配根
-  explicit ArmorTracker(Host & parent) : Base(parent), select(*this), tracker(*this) {}
+  explicit ArmorTracker(Host & parent) : Base(parent), filter(*this), tracker(*this) {}
 
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame) { this->template send<"TrackedTarget">(std::move(frame)); }

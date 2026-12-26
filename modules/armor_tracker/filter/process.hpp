@@ -13,8 +13,8 @@ namespace modules
 
 struct ArmorTracker;
 
-/// 排序和滤色只依赖本帧及选板参数，不跨线程读取跟踪可变状态。
-struct SelectProcess : tact::Process<ArmorTracker>
+/// 滤色与优先级排序只依赖本帧观测及配置参数，不读取跟踪可变状态。
+struct FilterProcess : tact::Process<ArmorTracker>
 {
   using Base = tact::Process<ArmorTracker>;
 
@@ -23,7 +23,7 @@ struct SelectProcess : tact::Process<ArmorTracker>
   std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
-  explicit SelectProcess(ArmorTracker & parent) : Base(parent) {}
+  explicit FilterProcess(ArmorTracker & parent) : Base(parent) {}
 
   void init() override
   {
