@@ -13,13 +13,12 @@
 namespace modules
 {
 
-struct ArmorDetector;
-
 /// 仅使用静态内外参对检测到的装甲板做 IPPE PnP 与多解甄别，
 /// 写入 `armor.pnp` 与云台系初值；不依赖实时 IMU 姿态，也不跑耗时的 BA。
-struct ArmorPnpProcess : tact::Process<ArmorDetector>
+template <typename Parent>
+struct ArmorPnpProcess : tact::Process<Parent>
 {
-  using Base = tact::Process<ArmorDetector>;
+  using Base = tact::Process<Parent>;
 
   tact::ParamReader params;
   auto_aim::Calibration calib;
@@ -27,7 +26,7 @@ struct ArmorPnpProcess : tact::Process<ArmorDetector>
   std::unique_ptr<auto_aim::Solver> solver;
 
   /// @param parent 父检测 Module
-  explicit ArmorPnpProcess(ArmorDetector & parent) : Base(parent) {}
+  explicit ArmorPnpProcess(Parent & parent) : Base(parent) {}
 
   void init() override
   {

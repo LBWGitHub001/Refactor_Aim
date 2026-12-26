@@ -261,22 +261,23 @@ inline AimParams assemble_aim(const ParamTable & table)
   return out;
 }
 
-/// 按名组装能量机关瞄准参数。偏置从度换成弧度。
+/// 按名组装能量机关瞄准参数。偏置从度换成弧度；未配置时回退默认参数。
 inline BuffParams assemble_buff(const ParamTable & table)
 {
   BuffParams out;
-  out.yaw_offset = param<double>(table, "yaw_offset") * kDegToRad;
-  out.pitch_offset = param<double>(table, "pitch_offset") * kDegToRad;
-  out.fire_gap_time = param<double>(table, "fire_gap_time");
-  out.predict_time = param<double>(table, "predict_time");
+  out.yaw_offset = param_or<double>(table, "yaw_offset", 0.0) * kDegToRad;
+  out.pitch_offset = param_or<double>(table, "pitch_offset", 0.0) * kDegToRad;
+  out.fire_gap_time = param_or<double>(table, "fire_gap_time", 0.7);
+  out.predict_time = param_or<double>(table, "predict_time", 0.12);
   return out;
 }
 
-/// 按名取出能量机关模型路径，并换成工程根下的实际文件。
+/// 按名取出能量机关模型路径，并换成工程根下的实际文件；未配置时回退默认模型名。
 inline BuffModelParams assemble_buff_model(const ParamTable & table)
 {
   BuffModelParams out;
-  out.path = tools::sp_model_path(tools::project_path(param<std::string>(table, "model")));
+  out.path = tools::sp_model_path(
+    tools::project_path(param_or<std::string>(table, "model", "assets/yolo11_buff_int8.xml")));
   return out;
 }
 

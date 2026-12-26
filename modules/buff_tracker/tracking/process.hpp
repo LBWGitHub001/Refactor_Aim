@@ -11,10 +11,12 @@
 
 #include "Driver/serial_bus/protocol.hpp"
 #include "methods/detector/buff/buff_type.hpp"
+#ifdef AUTO_AIM_WITH_BUFF_RUNTIME
 #include "methods/planner/buff/buff_aimer.hpp"
 #include "methods/planner/trajectory.hpp"
 #include "methods/tracker/buff/buff_solver.hpp"
 #include "methods/tracker/buff/buff_target.hpp"
+#endif
 #include "modules/detector/buff_frame.hpp"
 #include "modules/tact.hpp"
 #include "modules/memory/serial_samples.hpp"
@@ -26,12 +28,11 @@
 namespace modules
 {
 
-struct BuffTracker;
-
 /// 解算、跟踪并瞄准。命令交给父模块的 OutPort，不在本过程写串口。
-struct BuffTrackingProcess : tact::Process<BuffTracker>
+template <typename Parent>
+struct BuffTrackingProcess : tact::Process<Parent>
 {
-  using Base = tact::Process<BuffTracker>;
+  using Base = tact::Process<Parent>;
 
   SerialSamples samples;
   tact::ParamReader params;
@@ -39,6 +40,7 @@ struct BuffTrackingProcess : tact::Process<BuffTracker>
   BuffParams aim;
   std::uint64_t generation = ~std::uint64_t{0};
 
+#ifdef AUTO_AIM_WITH_BUFF_RUNTIME
   struct State
   {
     BuffTrackingProcess & owner;
@@ -186,9 +188,10 @@ struct BuffTrackingProcess : tact::Process<BuffTracker>
   };
 
   std::unique_ptr<State> state;
+#endif
 
   /// @param parent 父跟踪 Module
-  explicit BuffTrackingProcess(BuffTracker & parent) : Base(parent) {}
+  explicit BuffTrackingProcess(Parent & parent) : Base(parent) {}
 
   void init() override
   {
@@ -197,12 +200,22 @@ struct BuffTrackingProcess : tact::Process<BuffTracker>
     calibration = assemble_calibration(params.value());
     aim = assemble_buff(params.value());
     generation = params.value().generation();
+#ifdef AUTO_AIM_WITH_BUFF_RUNTIME
     state = std::make_unique<State>(*this);
+#endif
   }
 
   /// @param frame 检测输出的能量机关观测
   /// @return 有云台姿态时带控制量；没有姿态则为空
-  std::optional<io::GimbalCommand> apply(const BuffFrame & frame) { return state->apply(frame); }
+  std::optional<io::GimbalCommand> apply(const BuffFrame & frame)
+  {
+#ifdef AUTO_AIM_WITH_BUFF_RUNTIME
+    return state->apply(frame);
+#else
+    (void)frame;
+    return std::nullopt;
+#endif
+  }
 };
 
 }  // namespace modules

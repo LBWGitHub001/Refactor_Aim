@@ -2,15 +2,6 @@
 
 namespace modules
 {
-void BuffTracker::run()
-{
-  const BuffFrame * frame = this->template get<"BuffObservations">();
-  if (frame == nullptr) {
-    return;
-  }
-  auto command = process.apply(*frame);
-  if (command.has_value()) {
-    this->template send<"AimCommand">(std::move(*command));
-  }
-}
+template struct BuffTracker<"AimCommand">;
+template struct BuffTracker<"BuffCommand">;
 }  // namespace modules

@@ -17,7 +17,7 @@ namespace auto_buff
 
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::BuffDetector, modules::BuffTracker>;
+  modules::BuffDetector<>, modules::BuffTracker<>>;
 
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。
 struct Application : AppBase

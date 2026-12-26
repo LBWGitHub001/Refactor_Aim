@@ -18,8 +18,6 @@
 namespace modules
 {
 
-struct PlannerModule;
-
 /// 统一开火门控：要求 control && fire（含 k-skip is_lock && fire_mpc），
 /// 并以 target_yaw / target_pitch（向上为负）与 gs.yaw / gs.pitch（向上为正）对比。
 inline bool command_fire(
@@ -39,10 +37,11 @@ struct PlanTick
   std::optional<io::GimbalCommand> command;
 };
 
-/// 规划过程。挂在 PlannerModule 上。不写串口，命令交给父模块的 OutPort。
-struct PlanProcess : tact::Process<PlannerModule>
+/// 规划过程。挂在规划 Module 上。不写串口，命令交给父模块的 OutPort。
+template <typename Parent>
+struct PlanProcess : tact::Process<Parent>
 {
-  using Base = tact::Process<PlannerModule>;
+  using Base = tact::Process<Parent>;
 
   SerialSamples samples;
   tact::ParamReader params;
@@ -66,7 +65,7 @@ struct PlanProcess : tact::Process<PlannerModule>
   int last_update_count = 0;
   auto_aim::Plan cached_plan{};
 
-  explicit PlanProcess(PlannerModule & parent) : Base(parent) {}
+  explicit PlanProcess(Parent & parent) : Base(parent) {}
 
   void update_schedule_params()
   {

@@ -19,7 +19,7 @@ namespace auto_aim
 
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::ArmorDetector, modules::ArmorTracker, modules::PlannerModule,
+  modules::ArmorDetector<>, modules::ArmorTracker, modules::PlannerModule<>,
   modules::DebugVizModule>;
 
 /// 参数服务器先注册，组件在 TacT 初始化阶段绑定参数并准备运行资源。

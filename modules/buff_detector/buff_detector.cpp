@@ -2,13 +2,6 @@
 
 namespace modules
 {
-void BuffDetector::run()
-{
-  const ImageFrame * frame = this->template get<"RawImage">();
-  if (frame == nullptr) {
-    return;
-  }
-  auto raw = yolo.apply(frame->img);
-  this->template send<"BuffObservations">(post.apply(*frame, raw));
-}
+template struct BuffDetector<"RawImage">;
+template struct BuffDetector<"BuffImage">;
 }  // namespace modules

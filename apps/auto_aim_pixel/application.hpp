@@ -22,7 +22,7 @@ namespace auto_aim_pixel
 /// 仅替换检测与跟踪模块为隔离的 PixelArmorDetector / PixelArmorTracker。
 using AppBase = tact::Application<
   modules::Parameters, modules::CameraDevice, modules::UartRxDevice, modules::UartTxModule,
-  modules::PixelArmorDetector, modules::PixelArmorTracker, modules::PlannerModule,
+  modules::PixelArmorDetector, modules::PixelArmorTracker, modules::PlannerModule<>,
   modules::DebugVizModule>;
 
 struct Application : AppBase
