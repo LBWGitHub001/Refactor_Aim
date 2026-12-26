@@ -62,7 +62,7 @@ Application
 apps → {modules, devices} → {contracts, methods, Driver / tools}
 ```
 
-UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `Driver/serial_bus/serialPro` 提供协议栈及 serialib。首次构建前运行 `git submodule update --init --recursive Driver/serial_bus/serialPro`。
+UART 通过独立的 `serial_bus` 库收发消息。其 Git 子模块 `library/serialPro` 提供协议栈及 serialib。首次构建前运行 `git submodule update --init --recursive library/serialPro`。
 
 ## 构建
 
