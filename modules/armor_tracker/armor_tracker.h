@@ -23,7 +23,7 @@ struct ArmorTracker
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
     tact::OutPort<TrackFrame, "TrackedTarget">>;
 
-  SelectProcess<ArmorTracker> select;
+  SelectProcess select;
   ArmorTrackingProcess tracker;
   tact::GlobalWrite<TrackVizFrame, "TrackViz"> track_viz_bus_;
   std::chrono::steady_clock::time_point last_q_time{};

@@ -16,13 +16,11 @@ void ArmorTracker::run()
     return;
   }
   ArmorFrame selected = select.apply(*obs);
+  const auto pose = tracker.samples.at(selected.image.timestamp);
   last_q_time = selected.image.timestamp;
-  last_q = Eigen::Quaterniond::Identity();
-  if (const auto pose = tracker.samples.at(selected.image.timestamp)) {
-    last_q = pose->q;
-  }
-  TrackFrame out = tracker.apply(selected);
-  if (track_viz_bus_.bound()) {
+  last_q = pose ? pose->q : Eigen::Quaterniond::Identity();
+  TrackFrame out = tracker.apply(selected, pose);
+  if (track_viz_bus_.bound() && pose.has_value()) {
     TrackVizFrame viz;
     viz.ref = FrameRef{
       static_cast<std::uint64_t>(selected.image.id),

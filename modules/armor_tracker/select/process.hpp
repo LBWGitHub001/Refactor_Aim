@@ -4,30 +4,29 @@
 
 #include "methods/params/target_params.hpp"
 #include "methods/target/target.hpp"
-#include "modules/armor_tracker/fsm_state.hpp"
 #include "modules/detector/frame.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
-#include "modules/topics.hpp"
 
 namespace modules
 {
 
-/// 排序和滤色只依赖本帧及选板参数，不跨线程读取 Tracker 的可变状态。
-template <typename Parent>
-struct SelectProcess : tact::Process<Parent>
-{
-  using Base = tact::Process<Parent>;
-  using Base::Base;
+struct ArmorTracker;
 
-  tact::LocalRead<TrackerFsmState, "TrackerState"> fsm_state;
+/// 排序和滤色只依赖本帧及选板参数，不跨线程读取跟踪可变状态。
+struct SelectProcess : tact::Process<ArmorTracker>
+{
+  using Base = tact::Process<ArmorTracker>;
+
   tact::ParamReader params;
   TargetParams target;
   std::uint64_t generation = ~std::uint64_t{0};
 
+  /// @param parent 父跟踪 Module
+  explicit SelectProcess(ArmorTracker & parent) : Base(parent) {}
+
   void init() override
   {
-    this->InitBus(fsm_state);
     this->initParam(params);
     target = assemble_target(params.value());
     generation = params.value().generation();
