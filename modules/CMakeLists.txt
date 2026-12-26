@@ -3,6 +3,7 @@ add_library(modules STATIC
   armor_detector/armor_detector.cpp
   armor_tracker/armor_tracker.cpp
   planner/planner.cpp
+  debug_viz/debug_viz.cpp
   sentry/sentry.cpp
 )
 add_library(auto_aim::modules ALIAS modules)

@@ -5,10 +5,6 @@
 #include "modules/detector/frame.hpp"
 #include "modules/tact.hpp"
 
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-#include <omniscope/omniscope.hpp>
-#endif
-
 namespace modules
 {
 

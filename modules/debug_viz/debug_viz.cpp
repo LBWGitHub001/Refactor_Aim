@@ -1,12 +1,9 @@
-#pragma once
-
-#include "debug_viz.h"
+#include "modules/debug_viz/debug_viz.h"
 
 namespace modules
 {
 
-template <typename App>
-void DebugVizModule<App>::run()
+void DebugVizModule::run()
 {
   render.apply();
 }

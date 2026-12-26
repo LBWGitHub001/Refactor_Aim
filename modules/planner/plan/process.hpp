@@ -9,12 +9,6 @@
 
 #include "Driver/serial_bus/protocol.hpp"
 #include "methods/planner/planner.hpp"
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-#include <nlohmann/json.hpp>
-#include <omniscope/omniscope.hpp>
-
-#include "methods/tracker/kalman_markers.hpp"
-#endif
 #include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
@@ -38,10 +32,10 @@ inline bool command_fire(
   return std::hypot(yaw_err, pitch_err) < fire_thresh;
 }
 
-/// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送。
+/// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送，`viz` 有值才写 `PlanViz` GSM。
 struct PlanTick
 {
-  AimDebug debug;
+  std::optional<PlanVizFrame> viz;
   std::optional<io::GimbalCommand> command;
 };
 
@@ -56,7 +50,7 @@ struct PlanProcess : tact::Process<PlannerModule>
   std::uint64_t generation = ~std::uint64_t{0};
   std::unique_ptr<auto_aim::Planner> planner;
   std::chrono::steady_clock::time_point t0{};
-  uint16_t last_bullet_count = 0;
+  bool published_active_viz = false;
 
   // 可配置双频调度（control_send_hz / mpc_solve_hz）与目标 epoch 状态
   int mpc_divisor = 5;
@@ -97,6 +91,7 @@ struct PlanProcess : tact::Process<PlannerModule>
     update_schedule_params();
     planner = std::make_unique<auto_aim::Planner>(planner_params);
     t0 = std::chrono::steady_clock::now();
+    published_active_viz = false;
     reset_cache();
   }
 
@@ -132,7 +127,9 @@ struct PlanProcess : tact::Process<PlannerModule>
     last_update_count = update_count;
   }
 
-  PlanTick apply(const TrackFrame & sample)
+  PlanTick apply(
+    const TrackFrame & sample,
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now())
   {
     if (params.value().advanced(generation)) {
       planner_params = assemble_planner(params.value());
@@ -143,12 +140,28 @@ struct PlanProcess : tact::Process<PlannerModule>
     PlanTick tick;
     const auto * current = samples.gimbal.latest();
     if (!current) {
+      if (published_active_viz) {
+        PlanVizFrame clear;
+        clear.timestamp = now;
+        clear.has_sample = false;
+        clear.control = false;
+        tick.viz = std::move(clear);
+        published_active_viz = false;
+      }
       return tick;
     }
     const auto gs = *current;
 
     update_epoch(sample.target);
     if (!sample.target.has_value()) {
+      if (published_active_viz) {
+        PlanVizFrame clear;
+        clear.timestamp = now;
+        clear.has_sample = false;
+        clear.control = false;
+        tick.viz = std::move(clear);
+        published_active_viz = false;
+      }
       return tick;
     }
 
@@ -157,7 +170,6 @@ struct PlanProcess : tact::Process<PlannerModule>
       reset_cache();
     }
 
-    const auto now = std::chrono::steady_clock::now();
     const double dt_since_mpc =
       has_mpc_time ? tools::delta_time(now, last_mpc_time) : mpc_period_s;
     const bool run_full_mpc =
@@ -168,8 +180,6 @@ struct PlanProcess : tact::Process<PlannerModule>
       has_mpc_time = true;
       tick_idx = 0;
       const auto plan = planner->plan_now(*sample.target, gs.bullet_speed);
-      tick.debug.xyza = planner->debug_xyza;
-      tick.debug.valid = plan.control;
       const double f_thresh = planner->fire_thresh(plan.dist);
       const bool fire = command_fire(plan, gs, f_thresh);
       if (plan.control) {
@@ -193,83 +203,78 @@ struct PlanProcess : tact::Process<PlannerModule>
         cached_epoch = 0;
       }
 
-#ifdef AUTO_AIM_WITH_OMNISCOPE
       const double yaw_err =
         tools::limit_rad(static_cast<double>(plan.target_yaw) - static_cast<double>(gs.yaw));
       const double pitch_err =
         static_cast<double>(plan.target_pitch) + static_cast<double>(gs.pitch);
-      const double yp_error = std::hypot(yaw_err, pitch_err);
 
-      nlohmann::json data;
-      data["t"] = tools::delta_time(std::chrono::steady_clock::now(), t0);
-      data["gimbal_yaw"] = gs.yaw;
-      data["gimbal_yaw_vel"] = gs.yaw_vel;
-      data["gimbal_pitch"] = gs.pitch;
-      data["gimbal_pitch_vel"] = gs.pitch_vel;
-      data["plan_yaw"] = plan.yaw;
-      data["plan_yaw_vel"] = plan.yaw_vel;
-      data["plan_yaw_acc"] = plan.yaw_acc;
-      data["plan_pitch"] = plan.pitch;
-      data["plan_pitch_vel"] = plan.pitch_vel;
-      data["plan_pitch_acc"] = plan.pitch_acc;
-      data["plan_pitch0"] = plan.pitch0;
-      data["plan_yaw0"] = plan.yaw0;
-      data["plan_target_yaw"] = plan.target_yaw;
-      data["k_skip"] = plan.k_skip;
-      data["is_lock"] = plan.is_lock ? 1 : 0;
-      data["fire_mpc"] = plan.fire_mpc ? 1 : 0;
-      data["yp_error"] = yp_error;
-      data["fire_thresh"] = f_thresh;
-      data["plan_dist"] = plan.dist;
-      data["plan_target_age"] = plan.target_age;
-      data["plan_delay_time"] = plan.delay_time;
-      data["plan_fly_time"] = plan.fly_time;
-      data["plan_hit_dt"] = plan.hit_dt;
-      data["fire"] = fire ? 1 : 0;
-      const bool fired = gs.bullet_count > last_bullet_count;
-      last_bullet_count = gs.bullet_count;
-      data["fired"] = fired ? 1 : 0;
+      PlanVizFrame viz;
+      viz.timestamp = now;
+      viz.t = tools::delta_time(now, t0);
+      viz.has_sample = true;
+      viz.control = plan.control;
+      viz.fire = fire;
+      viz.aim_debug.xyza = planner->debug_xyza;
+      viz.aim_debug.valid = plan.control;
+      viz.yp_error = Eigen::Vector2d{yaw_err, pitch_err};
+      viz.fire_thresh = f_thresh;
+
+      viz.gimbal_yaw = gs.yaw;
+      viz.gimbal_yaw_vel = gs.yaw_vel;
+      viz.gimbal_pitch = gs.pitch;
+      viz.gimbal_pitch_vel = gs.pitch_vel;
+      viz.bullet_count = gs.bullet_count;
+
+      viz.plan_yaw = plan.yaw;
+      viz.plan_yaw_vel = plan.yaw_vel;
+      viz.plan_yaw_acc = plan.yaw_acc;
+      viz.plan_pitch = plan.pitch;
+      viz.plan_pitch_vel = plan.pitch_vel;
+      viz.plan_pitch_acc = plan.pitch_acc;
+      viz.plan_pitch0 = plan.pitch0;
+      viz.plan_yaw0 = plan.yaw0;
+      viz.plan_target_yaw = plan.target_yaw;
+      viz.k_skip = plan.k_skip;
+      viz.is_lock = plan.is_lock;
+      viz.fire_mpc = plan.fire_mpc;
+      viz.plan_dist = plan.dist;
+      viz.plan_target_age = plan.target_age;
+      viz.plan_delay_time = plan.delay_time;
+      viz.plan_fly_time = plan.fly_time;
+      viz.plan_hit_dt = plan.hit_dt;
+
       const auto x = sample.target->ekf_x();
       if (x.size() >= 15) {
-        data["target_x"] = x[0];
-        data["target_vx"] = x[1];
-        data["target_y"] = x[2];
-        data["target_vy"] = x[3];
-        data["target_z"] = x[4];
-        data["target_vz"] = x[5];
-        data["target_yaw"] = x[6];
-        data["target_yaw_vel"] = x[7];
-        data["w"] = x[7];
-        omniscope::plot_markers(tools::viz::kalman_markers(*sample.target));
-      } else {
-        data["w"] = 0.0;
+        viz.ekf_state = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};
+        viz.has_ekf = true;
       }
       if (sample.target->imm_enabled()) {
         const auto diag = sample.target->imm_diagnostics();
-        data["mu_cv"] = diag.mu_cv;
-        data["mu_ca"] = diag.mu_ca;
+        viz.has_imm = true;
+        viz.mu_cv = diag.mu_cv;
+        viz.mu_ca = diag.mu_ca;
       }
       if (const auto * ch = samples.chassis.latest()) {
-        data["acc_x"] = ch->acc_x;
-        data["acc_y"] = ch->acc_y;
-        data["acc_z"] = ch->acc_z;
+        viz.has_chassis = true;
+        viz.acc_x = ch->acc_x;
+        viz.acc_y = ch->acc_y;
+        viz.acc_z = ch->acc_z;
       } else if (!sample.armors.empty()) {
         for (const auto & a : sample.armors) {
           if (a.name == sample.target->name && a.type == sample.target->armor_type) {
-            data["obs_yaw"] = a.ypd_in_world[0];
-            data["obs_pitch"] = a.ypd_in_world[1];
-            data["obs_dist"] = a.ypd_in_world[2];
-            data["obs_armor_yaw"] = a.ypr_in_world[0];
+            viz.has_obs = true;
+            viz.obs_yaw = a.ypd_in_world[0];
+            viz.obs_pitch = a.ypd_in_world[1];
+            viz.obs_dist = a.ypd_in_world[2];
+            viz.obs_armor_yaw = a.ypr_in_world[0];
             break;
           }
         }
       }
-      omniscope::plot(data);
-#endif
+      tick.viz = std::move(viz);
+      published_active_viz = plan.control;
     } else if (cached_plan.control && target_epoch == cached_epoch) {
       // 高频拍：沿上次 MPC 未来轨迹插值，并轻量刷新 locked plate (yaw0, pitch0, dist) 与开火门控
-      tick.debug.xyza = planner->debug_xyza;
-      tick.debug.valid = true;
       if (const auto aim = planner->plan_aim_now(*sample.target, gs.bullet_speed);
           aim.has_value()) {
         auto_aim::Plan live = auto_aim::Planner::interpolate_plan(cached_plan, dt_since_mpc);

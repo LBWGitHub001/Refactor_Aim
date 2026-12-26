@@ -10,7 +10,6 @@
 #include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
 #include "modules/topics.hpp"
-#include "tools/img_tools.hpp"
 
 namespace modules
 {
@@ -80,25 +79,6 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
       out.target = targets.front();
     }
     return out;
-  }
-
-  /// 把当前目标和规划瞄准点画回原图。
-  ///
-  /// @param img 本帧图像
-  /// @param target 当前跟踪状态
-  /// @param projection 规划瞄准点；空指针表示本拍不画红框
-  void draw(cv::Mat img, const auto_aim::TrackState & target, const Eigen::Vector4d * projection)
-  {
-    for (const auto & xyza : target.armor_xyza_list()) {
-      auto points =
-        solver->reproject_armor(xyza.head<3>(), xyza[3], target.armor_type, target.name);
-      tools::draw_points(img, points, {0, 255, 0});
-    }
-    if (projection) {
-      auto points = solver->reproject_armor(
-        projection->head<3>(), (*projection)[3], target.armor_type, target.name);
-      tools::draw_points(img, points, {0, 0, 255});
-    }
   }
 };
 

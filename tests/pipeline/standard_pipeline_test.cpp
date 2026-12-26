@@ -165,6 +165,7 @@ int main()
     expect(info.find("ArmorDetector") != std::string::npos, "struct_info ArmorDetector");
     expect(info.find("ArmorTracker") != std::string::npos, "struct_info ArmorTracker");
     expect(info.find("PlannerModule") != std::string::npos, "struct_info PlannerModule");
+    expect(info.find("DebugVizModule") != std::string::npos, "struct_info DebugVizModule");
   }
 
   {
@@ -230,6 +231,44 @@ int main()
       expect(tracker.last_q.angularDistance(mid->get()->q) < 1e-6, "tracker uses interpolated q");
     }
     expect(app.getComponent<modules::UartTxModule>().sent_log().empty(), "empty target does not send");
+  }
+
+  {
+    auto_aim::Application app(kTestYaml);
+    app.init();
+    const auto t_mid = std::chrono::steady_clock::now();
+    const Eigen::Quaterniond q_non_id =
+      Eigen::AngleAxisd(0.25, Eigen::Vector3d::UnitZ()) * Eigen::Quaterniond::Identity();
+    app.getComponent<modules::UartRxDevice>().inject_state(make_gs(0.25f, 0.0f, q_non_id), t_mid);
+
+    cv::Mat src(480, 640, CV_8UC3, cv::Scalar(10, 20, 30));
+    modules::ImageFrame frame;
+    frame.img = src;
+    frame.timestamp = t_mid;
+    frame.id = 11;
+    app.getComponent<modules::CameraDevice>().inject(frame);
+    app.spin_once();
+
+    auto & debug_viz = app.getComponent<modules::DebugVizModule>();
+    expect(debug_viz.render.last_drawn_frame_id_ == 11, "debug_viz draws frame 11");
+    expect(debug_viz.render.drawn_count_ == 1, "debug_viz drawn_count == 1");
+    expect(debug_viz.render.viz_drop_count_ == 0, "debug_viz viz_drop_count == 0");
+    expect(
+      src.at<cv::Vec3b>(0, 0) == cv::Vec3b(10, 20, 30), "debug_viz does not mutate original image");
+
+    debug_viz.spin_once();
+    expect(debug_viz.render.drawn_count_ == 1, "debug_viz deduplicates unchanged frame");
+    expect(debug_viz.render.viz_drop_count_ == 0, "debug_viz no drop on dedup");
+
+    modules::ImageFrame empty_frame;
+    empty_frame.timestamp = t_mid + std::chrono::milliseconds(10);
+    empty_frame.id = 12;
+    app.getComponent<modules::CameraDevice>().inject(empty_frame);
+    app.spin_once();
+    expect(debug_viz.render.viz_drop_count_ == 1, "debug_viz counts empty frame drop");
+
+    debug_viz.spin_once();
+    expect(debug_viz.render.viz_drop_count_ == 1, "debug_viz does not double-count same drop");
   }
 
 #ifdef AUTO_AIM_WITH_ALGO

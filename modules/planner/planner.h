@@ -11,16 +11,16 @@ namespace modules
 
 /// 可配置双频调度（RateTimer，默认 500Hz）：按 `mpc_solve_hz` 执行完整 k-skip MPC 与遥测，
 /// 其余高频拍沿 MPC 轨迹插值并轻量刷新 aim 与实时开火门控。
-/// 命令走 `AimCommand`，画点走 `AimDebugTopic`，不在本线程写串口。
+/// 命令走 `AimCommand`，调试快照写入 `PlanViz` GSM，不在本线程写串口。
 struct PlannerModule : tact::Module<
                          Host, RateTimer, tact::InPort<TrackFrame, "TrackedTarget">,
-                         tact::OutPort<AimDebug, "AimDebug">, CommandOutput>
+                         CommandOutput>
 {
   using Base = tact::Module<
-    Host, RateTimer, tact::InPort<TrackFrame, "TrackedTarget">,
-    tact::OutPort<AimDebug, "AimDebug">, CommandOutput>;
+    Host, RateTimer, tact::InPort<TrackFrame, "TrackedTarget">, CommandOutput>;
 
   PlanProcess plan;
+  tact::GlobalWrite<PlanVizFrame, "PlanViz"> plan_viz_bus_;
 
   explicit PlannerModule(Host & parent) : Base(parent), plan(*this) {}
 

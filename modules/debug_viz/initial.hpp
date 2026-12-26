@@ -3,6 +3,7 @@
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
+
 #include "modules/params/assemble.hpp"
 #endif
 #include "modules/params/param_table.hpp"
@@ -12,24 +13,21 @@ namespace modules
 {
 
 /// 独立的 OmniScope 调试遥测初始化组件。
-/// 从 `ParamsInitial` 剥离，确保 `ParamModule` 与 `DebugVizModule` 共享清晰的初始化生命周期，
-/// 非调试实车应用可按需裁剪。
-template <typename App>
-struct DebugInitial : tact::Initial<App>
+/// 注意：`modules::Parameters::init()` 已调用 `omniscope::init(...)`，
+/// 不要与 `modules::Parameters` 同时挂载，以免重复初始化。
+struct DebugInitial : tact::Initial<Host>
 {
-  using Base = tact::Initial<App>;
-  using typename Base::GlobalAccess;
-  using TableBus = tact::GlobalBus<ParamTable, ParamTableTopic>;
+  using Base = tact::Initial<Host>;
 
-  TableBus::ReadOnly table_;
+  tact::ParamReader params_;
 
-  explicit DebugInitial(App & parent) : Base(parent) {}
+  explicit DebugInitial(Host & parent) : Base(parent) {}
 
   void init() override
   {
-    CREATE_GLOBAL_BUS(table_);
+    this->initParam(params_);
 #if defined(AUTO_AIM_RUNTIME) && defined(AUTO_AIM_WITH_OMNISCOPE)
-    omniscope::init(assemble_logger(table_.value()));
+    omniscope::init(assemble_logger(params_.value()));
 #endif
   }
 };

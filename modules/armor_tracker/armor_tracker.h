@@ -10,27 +10,22 @@
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
 
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-#include <omniscope/omniscope.hpp>
-
-#include "methods/tracker/kalman_markers.hpp"
-#endif
-
 namespace modules
 {
 
-/// 检测观测触发选板与跟踪。规划画点走第二条 InPort，不当门铃。
+/// 检测观测触发选板与跟踪。调试快照写入 `TrackViz` GSM。
 struct ArmorTracker
 : tact::Module<
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
-    tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>
+    tact::OutPort<TrackFrame, "TrackedTarget">>
 {
   using Base = tact::Module<
     Host, tact::Listen<"ArmorObservations">, tact::InPort<ArmorFrame, "ArmorObservations">,
-    tact::InPort<AimDebug, "AimDebug">, tact::OutPort<TrackFrame, "TrackedTarget">>;
+    tact::OutPort<TrackFrame, "TrackedTarget">>;
 
   SelectProcess<ArmorTracker> select;
   ArmorTrackingProcess process;
+  tact::GlobalWrite<TrackVizFrame, "TrackViz"> track_viz_bus_;
   std::chrono::steady_clock::time_point last_q_time{};
   Eigen::Quaterniond last_q{Eigen::Quaterniond::Identity()};
 
@@ -40,6 +35,7 @@ struct ArmorTracker
   /// 测试用：直接往规划槽写一份目标，不经过检测。
   void inject(TrackFrame frame) { this->template send<"TrackedTarget">(std::move(frame)); }
 
+  void init() override;
   void run() override;
 };
 

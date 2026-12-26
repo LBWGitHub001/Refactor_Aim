@@ -1,7 +1,14 @@
 #include "modules/armor_tracker/armor_tracker.h"
 
+#include <cstdint>
+
 namespace modules
 {
+void ArmorTracker::init()
+{
+  this->InitBus(track_viz_bus_);
+}
+
 void ArmorTracker::run()
 {
   const ArmorFrame * obs = this->template get<"ArmorObservations">();
@@ -15,15 +22,17 @@ void ArmorTracker::run()
     last_q = pose->q;
   }
   TrackFrame out = process.apply(selected);
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-  if (out.target.has_value()) {
-    const AimDebug * aim = this->template get<"AimDebug">();
-    const Eigen::Vector4d * projection = (aim != nullptr && aim->valid) ? &aim->xyza : nullptr;
-    process.draw(selected.image.img, *out.target, projection);
-    omniscope::plot_markers(tools::viz::kalman_markers(*out.target));
+  if (track_viz_bus_.bound()) {
+    TrackVizFrame viz;
+    viz.ref = FrameRef{
+      static_cast<std::uint64_t>(selected.image.id),
+      selected.image.timestamp,
+      selected.image.fps};
+    viz.q_imu = last_q;
+    viz.armors = out.armors;
+    viz.target = out.target;
+    track_viz_bus_.put(to_ts(selected.image.timestamp), std::move(viz));
   }
-  omniscope::plot_image(selected.image.img, {{"name", "reprojection"}});
-#endif
   this->template send<"TrackedTarget">(std::move(out));
 }
 }  // namespace modules

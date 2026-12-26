@@ -43,14 +43,17 @@ if app in {"auto_aim", "waggle"}:
         for node in nodes.values()
         if node["layer"] == "Process"
     }
-    assert processes == {
+    expected_processes = {
         "modules::ArmorYOLOProcess",
         "modules::ArmorPostProcess",
         "modules::SelectProcess",
         "modules::ArmorTrackingProcess",
         "modules::PlanProcess",
         "modules::SendProcess",
-    }, processes
+    }
+    if app == "auto_aim":
+        expected_processes.add("modules::RenderProcess")
+    assert processes == expected_processes, processes
 
 topics = []
 for link in root["links"]:
@@ -96,5 +99,28 @@ else:
             n for n in nodes.values() if n["name"].startswith("modules::SelectProcess")
         ]
         assert len(selectors) == 1 and selectors[0] in tracker["children"]
-        expected.extend(['tact::Topic<"TrackedTarget">', 'tact::Topic<"AimDebug">'])
+        expected.append('tact::Topic<"TrackedTarget">')
+        if app == "auto_aim":
+            debug_viz = siblings["modules::DebugVizModule"]
+            assert debug_viz["ports"] == [], debug_viz["ports"]
+            (render,) = [
+                n for n in debug_viz["children"] if n["name"].startswith("modules::RenderProcess")
+            ]
+            (tracker_node,) = [
+                n for n in root["children"] if n["name"].startswith("modules::ArmorTracker")
+            ]
+            (planner_node,) = [
+                n for n in root["children"] if n["name"].startswith("modules::PlannerModule")
+            ]
+            (cam_node,) = [
+                n for n in root["children"] if n["name"].startswith("modules::CameraDevice")
+            ]
+            for topic, writer in (
+                ('tact::Topic<"ImageFrame">', cam_node),
+                ('tact::Topic<"TrackViz">', tracker_node),
+                ('tact::Topic<"PlanViz">', planner_node),
+            ):
+                assert topic in buses, (app, topic, buses.keys())
+                assert render["id"] in buses[topic]["clients"], (app, topic, buses[topic]["clients"])
+                assert writer["id"] in buses[topic]["clients"], (app, topic, buses[topic]["clients"])
 assert sorted(topics) == sorted(expected), topics

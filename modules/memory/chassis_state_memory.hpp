@@ -7,6 +7,31 @@
 #include "modules/uart/topics.hpp"
 #include "tact/memory/global_memory.hpp"
 
+// 让 TacT 应用级 GSM 的 `GlobalBus::at` 走带插值的时间表。
+namespace tact
+{
+template <>
+inline std::optional<DataHandle<io::ChassisState>>
+GlobalMemory<io::ChassisState, modules::ChassisState>::lookup(Timestamp t) const
+{
+  std::lock_guard<std::mutex> lock(this->mu_);
+  return modules::memory_detail::blend_samples<Sample, io::ChassisState>(
+    this->samples_, t, [](const io::ChassisState & a, const io::ChassisState & b, double k) {
+      io::ChassisState out;
+      out.acc_x = static_cast<float>(
+        static_cast<double>(a.acc_x) +
+        k * (static_cast<double>(b.acc_x) - static_cast<double>(a.acc_x)));
+      out.acc_y = static_cast<float>(
+        static_cast<double>(a.acc_y) +
+        k * (static_cast<double>(b.acc_y) - static_cast<double>(a.acc_y)));
+      out.acc_z = static_cast<float>(
+        static_cast<double>(a.acc_z) +
+        k * (static_cast<double>(b.acc_z) - static_cast<double>(a.acc_z)));
+      return out;
+    });
+}
+}  // namespace tact
+
 namespace modules
 {
 
@@ -26,21 +51,7 @@ public:
   /// @return 插值或夹取后的加速度；表空则空
   std::optional<tact::DataHandle<io::ChassisState>> at(tact::Timestamp t) const
   {
-    std::lock_guard<std::mutex> lock(this->mu_);
-    return memory_detail::blend_samples<Sample, io::ChassisState>(
-      this->samples_, t, [](const io::ChassisState & a, const io::ChassisState & b, double k) {
-        io::ChassisState out;
-        out.acc_x = static_cast<float>(
-          static_cast<double>(a.acc_x) +
-          k * (static_cast<double>(b.acc_x) - static_cast<double>(a.acc_x)));
-        out.acc_y = static_cast<float>(
-          static_cast<double>(a.acc_y) +
-          k * (static_cast<double>(b.acc_y) - static_cast<double>(a.acc_y)));
-        out.acc_z = static_cast<float>(
-          static_cast<double>(a.acc_z) +
-          k * (static_cast<double>(b.acc_z) - static_cast<double>(a.acc_z)));
-        return out;
-      });
+    return this->lookup(t);
   }
 };
 

@@ -7,6 +7,8 @@
 #include <thread>
 
 #include "Driver/serial_bus/protocol.hpp"
+#include "modules/memory/chassis_state_memory.hpp"
+#include "modules/memory/gimbal_state_memory.hpp"
 #include "modules/tact.hpp"
 #include "modules/uart/topics.hpp"
 

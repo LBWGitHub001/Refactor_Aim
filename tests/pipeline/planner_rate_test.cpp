@@ -169,20 +169,9 @@ private:
   modules::TrackFrame pending_{};
 };
 
-/// 消费 AimDebug，满足单出单入拓扑。
-struct DebugSinkModule
-: tact::Module<modules::Host, tact::Listen<"AimDebug">, tact::InPort<modules::AimDebug, "AimDebug">>
-{
-  using Base = tact::Module<
-    modules::Host, tact::Listen<"AimDebug">, tact::InPort<modules::AimDebug, "AimDebug">>;
-
-  explicit DebugSinkModule(modules::Host & parent) : Base(parent) {}
-  void run() override {}
-};
-
 using RateAppBase = tact::Application<
   modules::Parameters, modules::UartRxDevice, TrackFeederModule, modules::PlannerModule,
-  RecordingTxModule, DebugSinkModule>;
+  RecordingTxModule>;
 
 struct RateApp : RateAppBase
 {
