@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 #ifdef AUTO_AIM_WITH_IO
 #include "Driver/usbcamera/usbcamera.hpp"
@@ -45,6 +46,16 @@ struct MultiUsbCameraDevice : tact::Device<Host>
   io::USBCamera * camera(std::size_t index)
   {
     return index < kCameraCount ? impls_[index].get() : nullptr;
+  }
+
+  std::vector<io::USBCamera *> cameras()
+  {
+    std::vector<io::USBCamera *> out;
+    out.reserve(kCameraCount);
+    for (const auto & cam : impls_) {
+      if (cam) out.push_back(cam.get());
+    }
+    return out;
   }
 #endif
 
