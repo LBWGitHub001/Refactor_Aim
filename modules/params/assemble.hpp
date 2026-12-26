@@ -113,7 +113,6 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
   out.min_detect_count = param<int>(table, "min_detect_count");
   out.max_temp_lost_count = param<int>(table, "max_temp_lost_count");
   out.outpost_max_temp_lost_count = param<int>(table, "outpost_max_temp_lost_count");
-  out.ekf.q_xyz_acc_var = param<double>(table, "ekf.q_xyz_acc_var");
   out.ekf.q_yaw_acc_var = param<double>(table, "ekf.q_yaw_acc_var");
   out.ekf.r_yaw = param<double>(table, "ekf.r_yaw");
   out.ekf.r_pitch = param<double>(table, "ekf.r_pitch");
@@ -128,9 +127,11 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
     param_or<double>(table, "ekf.blur_dist_yaw_ratio", out.ekf.blur_dist_yaw_ratio);
   out.ekf.blur_ang_k = param_or<double>(table, "ekf.blur_ang_k", out.ekf.blur_ang_k);
 
-  out.ekf.imm_enabled = param_or<bool>(table, "ekf.imm.enabled", out.ekf.imm_enabled);
   out.ekf.imm_q_jerk = param_or<double>(table, "ekf.imm.q_jerk", out.ekf.imm_q_jerk);
   out.ekf.imm_q_xyz = param_or<double>(table, "ekf.imm.q_xyz", out.ekf.imm_q_xyz);
+  if (out.ekf.imm_q_xyz <= 0.0) {
+    out.ekf.imm_q_xyz = param_or<double>(table, "ekf.q_xyz_acc_var", 0.02);
+  }
   out.ekf.imm_q_yaw_ca = param_or<double>(table, "ekf.imm.q_yaw_ca", out.ekf.imm_q_yaw_ca);
   out.ekf.imm_pi_cv = param_or<double>(table, "ekf.imm.pi_cv", out.ekf.imm_pi_cv);
   out.ekf.imm_pi_ca = param_or<double>(table, "ekf.imm.pi_ca", out.ekf.imm_pi_ca);

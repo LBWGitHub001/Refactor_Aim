@@ -18,7 +18,6 @@ namespace auto_aim
 /// CV(15) + Singer-CA(18) IMM 参数，保留 Refactor_Aim 的 ego_acc 与前哨站定锚参数。
 struct EkfParams
 {
-  double q_xyz_acc_var = 15.0;  ///< 单模型回退(imm.enabled=false)的平移加速度方差
   double q_yaw_acc_var = 48.0;  ///< 角加速度方差
   double r_yaw = 3.0e-5;        ///< yaw 观测噪声方差
   double r_pitch = 3.0e-5;      ///< pitch 观测噪声方差
@@ -29,8 +28,7 @@ struct EkfParams
   double r_dist_k = -1.0;
   double r_yaw_adaptive_factor = 50.0;
 
-  // CV + Singer-CA IMM
-  bool imm_enabled = true;
+  // CV + Singer-CA IMM（始终启用）
   double imm_q_jerk = 170.0;
   double imm_q_xyz = 0.02;
   double imm_q_yaw_ca = 48.0;
@@ -128,7 +126,6 @@ public:
 
   Eigen::VectorXd ekf_x() const;
   const modules::math::ExtendedKalmanFilter & ekf() const;
-  bool imm_enabled() const { return imm_enabled_; }
   Eigen::Vector2d imm_mu() const { return imm_.mu(); }
   CvCaImm::Diagnostics imm_diagnostics() const { return imm_.diagnostics(); }
 
@@ -190,7 +187,6 @@ private:
 
   modules::math::ExtendedKalmanFilter ekf_;
   CvCaImm imm_;
-  bool imm_enabled_ = false;
   std::chrono::steady_clock::time_point t_{};
   EkfParams ekf_params_{};
   double gimbal_omega_yaw_ = 0.0;

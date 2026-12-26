@@ -130,14 +130,11 @@ TrackState::TrackState(
   };
 
   ekf_ = modules::math::ExtendedKalmanFilter(x0, P0, x_add);
-  imm_enabled_ = ekf_params_.imm_enabled;
-  if (imm_enabled_) {
-    imm_.init(
-      x0, p0_15, ekf_params_.imm_p0_accel, ekf_params_.imm_pi_cv, ekf_params_.imm_pi_ca,
-      ekf_params_.imm_mu_cv, ekf_params_.imm_ca_tau, ekf_params_.imm_huber_k,
-      ekf_params_.imm_accel_retention, ekf_params_.imm_ca_tau_pred);
-    publish_imm(nullptr);
-  }
+  imm_.init(
+    x0, p0_15, ekf_params_.imm_p0_accel, ekf_params_.imm_pi_cv, ekf_params_.imm_pi_ca,
+    ekf_params_.imm_mu_cv, ekf_params_.imm_ca_tau, ekf_params_.imm_huber_k,
+    ekf_params_.imm_accel_retention, ekf_params_.imm_ca_tau_pred);
+  publish_imm(nullptr);
 
   outpost_anchor_enabled_ = ekf_params_.outpost_anchor_enabled;
   outpost_anchor_min_count_ = std::max(2, ekf_params_.outpost_anchor_min_count);
@@ -173,6 +170,11 @@ TrackState::TrackState(double x, double vyaw, double radius, double h)
   };
 
   ekf_ = modules::math::ExtendedKalmanFilter(x0, P0, x_add);
+  imm_.init(
+    x0, P0_dig, ekf_params_.imm_p0_accel, ekf_params_.imm_pi_cv, ekf_params_.imm_pi_ca,
+    ekf_params_.imm_mu_cv, ekf_params_.imm_ca_tau, ekf_params_.imm_huber_k,
+    ekf_params_.imm_accel_retention, ekf_params_.imm_ca_tau_pred);
+  publish_imm(nullptr);
 }
 
 void TrackState::predict(std::chrono::steady_clock::time_point t) { predict(t, std::nullopt); }
@@ -197,73 +199,22 @@ void TrackState::predict_step(double dt, const std::optional<Eigen::Vector2d> & 
   // 前哨站转速特判
   if (this->convergened() && this->name == ArmorName::outpost && std::abs(this->ekf_.x[S_W]) > 2) {
     this->ekf_.x[S_W] = this->ekf_.x[S_W] > 0 ? 2.51 : -2.51;
-    if (imm_enabled_) imm_.set_yaw_rate(this->ekf_.x[S_W]);
+    imm_.set_yaw_rate(this->ekf_.x[S_W]);
   }
 
   const bool controlled =
     acc.has_value() && acc->allFinite() && dt > 0.0 && ekf_params_.enable_ego_acc;
   const std::optional<Eigen::Vector2d> eff_acc = controlled ? acc : std::nullopt;
 
-  if (imm_enabled_) {
-    const double q_xyz =
-      ekf_params_.imm_q_xyz > 0.0 ? ekf_params_.imm_q_xyz : ekf_params_.q_xyz_acc_var;
-    imm_.predict(
-      dt, q_xyz, ekf_params_.q_yaw_acc_var, ekf_params_.imm_q_jerk, ekf_params_.imm_q_yaw_ca,
-      eff_acc, ekf_params_.m_ax, ekf_params_.m_ay);
-    publish_imm(nullptr);
-    return;
-  }
-
-  // 15 维 CV 单模型回退
-  Eigen::MatrixXd F = Eigen::MatrixXd::Identity(kStateDimCv, kStateDimCv);
-  F(S_X, S_VX) = dt;
-  F(S_Y, S_VY) = dt;
-  F(S_Z, S_VZ) = dt;
-  F(S_YAW, S_W) = dt;
-
-  const double v1 = ekf_params_.q_xyz_acc_var;
-  const double v2 = ekf_params_.q_yaw_acc_var;
-  const double a = dt * dt * dt * dt / 4;
-  const double b = dt * dt * dt / 2;
-  const double c = dt * dt;
-  Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(kStateDimCv, kStateDimCv);
-  for (int k : {0, 2, 4}) {
-    Q(k, k) = a * v1;
-    Q(k, k + 1) = Q(k + 1, k) = b * v1;
-    Q(k + 1, k + 1) = c * v1;
-  }
-  Q(S_YAW, S_YAW) = a * v2;
-  Q(S_YAW, S_W) = Q(S_W, S_YAW) = b * v2;
-  Q(S_W, S_W) = c * v2;
-
-  if (controlled) {
-    Q.topLeftCorner(4, 4).setZero();
-  }
-
-  auto f = [&](const Eigen::VectorXd & x) -> Eigen::VectorXd {
-    Eigen::VectorXd x_prior = F * x;
-    x_prior[S_YAW] = tools::limit_rad(x_prior[S_YAW]);
-    return x_prior;
-  };
-
-  ekf_.predict(F, Q, f);
-  if (controlled) {
-    Eigen::MatrixXd B = Eigen::MatrixXd::Zero(kStateDimCv, 2);
-    B(S_X, 0) = B(S_Y, 1) = 0.5 * dt * dt;
-    B(S_VX, 0) = B(S_VY, 1) = dt;
-    const Eigen::Vector2d variances(ekf_params_.m_ax, ekf_params_.m_ay);
-    ekf_.control(B, *eff_acc, variances.asDiagonal());
-  }
+  imm_.predict(
+    dt, ekf_params_.imm_q_xyz, ekf_params_.q_yaw_acc_var, ekf_params_.imm_q_jerk,
+    ekf_params_.imm_q_yaw_ca, eff_acc, ekf_params_.m_ax, ekf_params_.m_ay);
+  publish_imm(nullptr);
 }
 
 Eigen::VectorXd TrackState::state_at(double dt) const
 {
-  if (imm_enabled_) return imm_.state_at(dt);
-
-  Eigen::VectorXd x = ekf_.x;
-  if (x.size() < kStateDimCv) return x;
-  CvCaImm::extrapolate(x, dt, false);
-  return x;
+  return imm_.state_at(dt);
 }
 
 std::pair<double, double> TrackState::bearing_noise_var() const
@@ -301,7 +252,7 @@ std::pair<double, double> TrackState::depth_noise_terms(double dist, double angl
 
 double TrackState::bearing_nis_ca(const Armor & armor, int id) const
 {
-  const auto & filt = imm_enabled_ ? imm_.ca() : ekf_;
+  const auto & filt = imm_.ca();
   if (filt.x.size() < kStateDimCv || filt.P.rows() < kStateDimCv || filt.P.cols() < kStateDimCv) {
     return 0.0;
   }
@@ -653,31 +604,24 @@ void TrackState::update_ypda(const Armor & armor, int id)
   const Eigen::VectorXd & ypr = armor.ypr_in_world;
   Eigen::VectorXd z{{ypd[0], ypd[1], ypd[2], ypr[0]}};
 
-  if (imm_enabled_) {
-    auto H_of = [&](const Eigen::VectorXd & x) {
-      Eigen::MatrixXd Hj = h_jacobian(x, id);
-      if (Hj.cols() == x.size()) return Hj;
-      Eigen::MatrixXd wide = Eigen::MatrixXd::Zero(Hj.rows(), x.size());
-      wide.leftCols(Hj.cols()) = Hj;
-      return wide;
-    };
-    auto clamp_fn = [this](Eigen::VectorXd & xv) { clamp_geometry(xv); };
-    Eigen::MatrixXd R_lik;
-    Eigen::MatrixXd * R_lik_ptr = nullptr;
-    if (ekf_params_.imm_use_lik_r) {
-      Eigen::VectorXd R_lik_dig(4);
-      R_lik_dig << 1.0e-4, 1.0e-4, 4.0e-4, 1.0e-4;
-      R_lik = R_lik_dig.asDiagonal();
-      R_lik_ptr = &R_lik;
-    }
-    imm_.update(z, R, H_of, h, z_subtract, R_lik_ptr, clamp_fn);
-    publish_imm(&imm_.dominant());
-    return;
+  auto H_of = [&](const Eigen::VectorXd & x) {
+    Eigen::MatrixXd Hj = h_jacobian(x, id);
+    if (Hj.cols() == x.size()) return Hj;
+    Eigen::MatrixXd wide = Eigen::MatrixXd::Zero(Hj.rows(), x.size());
+    wide.leftCols(Hj.cols()) = Hj;
+    return wide;
+  };
+  auto clamp_fn = [this](Eigen::VectorXd & xv) { clamp_geometry(xv); };
+  Eigen::MatrixXd R_lik;
+  Eigen::MatrixXd * R_lik_ptr = nullptr;
+  if (ekf_params_.imm_use_lik_r) {
+    Eigen::VectorXd R_lik_dig(4);
+    R_lik_dig << 1.0e-4, 1.0e-4, 4.0e-4, 1.0e-4;
+    R_lik = R_lik_dig.asDiagonal();
+    R_lik_ptr = &R_lik;
   }
-
-  Eigen::MatrixXd H = h_jacobian(ekf_.x, id);
-  ekf_.update(z, H, R, h, z_subtract);
-  clamp_geometry(ekf_.x);
+  imm_.update(z, R, H_of, h, z_subtract, R_lik_ptr, clamp_fn);
+  publish_imm(&imm_.dominant());
 }
 
 void TrackState::clamp_geometry(Eigen::VectorXd & x) const
@@ -760,15 +704,8 @@ void TrackState::update_outpost_level(const Armor & armor, int id)
       const double z_mid = outpost_slot_mean_[idx[1]];
       if (!SP_CHECK_FINITE(z_mid, "outpost: z_mid before lock")) return;
 
-      if (imm_enabled_) {
-        imm_.reset_z_state(z_mid);
-        publish_imm(nullptr);
-      } else {
-        ekf_.x[S_Z] = z_mid;
-        ekf_.x[S_VZ] = 0.0;
-        ekf_.P(S_Z, S_VZ) = 0.0;
-        ekf_.P(S_VZ, S_Z) = 0.0;
-      }
+      imm_.reset_z_state(z_mid);
+      publish_imm(nullptr);
       outpost_anchor_locked_ = true;
 
       SP_CHECK_FINITE(ekf_.x[S_Z], "outpost: x[S_Z] after lock");

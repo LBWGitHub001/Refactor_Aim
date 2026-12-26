@@ -248,12 +248,10 @@ struct PlanProcess : tact::Process<PlannerModule>
         viz.ekf_state = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};
         viz.has_ekf = true;
       }
-      if (sample.target->imm_enabled()) {
-        const auto diag = sample.target->imm_diagnostics();
-        viz.has_imm = true;
-        viz.mu_cv = diag.mu_cv;
-        viz.mu_ca = diag.mu_ca;
-      }
+      const auto diag = sample.target->imm_diagnostics();
+      viz.has_imm = true;
+      viz.mu_cv = diag.mu_cv;
+      viz.mu_ca = diag.mu_ca;
       if (const auto * ch = samples.chassis.latest()) {
         viz.has_chassis = true;
         viz.acc_x = ch->acc_x;
