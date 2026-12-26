@@ -16,6 +16,7 @@
 #include "modules/detector/frame.hpp"
 #include "modules/memory/serial_samples.hpp"
 #include "modules/params/assemble.hpp"
+#include "modules/tact.hpp"
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
 
@@ -44,25 +45,9 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
   std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
-  explicit ArmorTrackingProcess(ArmorTracker & parent) : Base(parent) {}
+  explicit ArmorTrackingProcess(ArmorTracker & parent);
 
-  void init() override
-  {
-    this->InitBus(samples.gimbal);
-    this->InitBus(samples.chassis);
-    this->InitBus(samples.reference);
-    this->InitBus(fsm_state);
-    this->initParam(params);
-    track_params = assemble_track(params.value());
-    generation = params.value().generation();
-    solver = std::make_unique<auto_aim::Solver>(track_params);
-    updater = std::make_unique<auto_aim::TargetUpdater>(track_params, *solver);
-    target.set_outpost_anchor_params(
-      track_params.ekf.outpost_anchor_enabled, track_params.ekf.outpost_anchor_min_count,
-      track_params.ekf.outpost_anchor_sigma_gate);
-    updater->reset();
-    fsm_state.put(TrackerFsmState{});
-  }
+  void init() override;
 
   TrackerFsm state() const
   {

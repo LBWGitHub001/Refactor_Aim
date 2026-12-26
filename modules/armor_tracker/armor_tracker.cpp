@@ -4,6 +4,35 @@
 
 namespace modules
 {
+FilterProcess::FilterProcess(ArmorTracker & parent) : Base(parent) {}
+
+void FilterProcess::init()
+{
+  this->initParam(params);
+  target = assemble_target(params.value());
+  generation = params.value().generation();
+}
+
+ArmorTrackingProcess::ArmorTrackingProcess(ArmorTracker & parent) : Base(parent) {}
+
+void ArmorTrackingProcess::init()
+{
+  this->InitBus(samples.gimbal);
+  this->InitBus(samples.chassis);
+  this->InitBus(samples.reference);
+  this->InitBus(fsm_state);
+  this->initParam(params);
+  track_params = assemble_track(params.value());
+  generation = params.value().generation();
+  solver = std::make_unique<auto_aim::Solver>(track_params);
+  updater = std::make_unique<auto_aim::TargetUpdater>(track_params, *solver);
+  target.set_outpost_anchor_params(
+    track_params.ekf.outpost_anchor_enabled, track_params.ekf.outpost_anchor_min_count,
+    track_params.ekf.outpost_anchor_sigma_gate);
+  updater->reset();
+  fsm_state.put(TrackerFsmState{});
+}
+
 void ArmorTracker::init()
 {
   this->InitBus(track_viz_bus_);

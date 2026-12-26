@@ -23,14 +23,9 @@ struct FilterProcess : tact::Process<ArmorTracker>
   std::uint64_t generation = ~std::uint64_t{0};
 
   /// @param parent 父跟踪 Module
-  explicit FilterProcess(ArmorTracker & parent) : Base(parent) {}
+  explicit FilterProcess(ArmorTracker & parent);
 
-  void init() override
-  {
-    this->initParam(params);
-    target = assemble_target(params.value());
-    generation = params.value().generation();
-  }
+  void init() override;
 
   ArmorFrame apply(ArmorFrame frame)
   {
