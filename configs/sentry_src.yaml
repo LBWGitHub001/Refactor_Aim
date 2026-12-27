@@ -145,7 +145,6 @@ max_pitch_acc: 100
 Q_pitch: [9e6, 0]
 R_pitch: [1]
 
-control_send_hz: 500.0    # 给下位机发送控制指令的频率 [Hz]（可自主设定，如 100~1000）
 mpc_solve_hz: 100.0       # 完整 k-skip MPC 求解频率 [Hz]
 yaw_tol_linear: 0.0675    # k-skip 代价函数中的横向容差 [m]
 k_skip_enabled: true

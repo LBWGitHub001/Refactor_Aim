@@ -218,13 +218,8 @@ inline auto_aim::PlannerParams assemble_planner(const ParamTable & table)
     param_or<double>(table, "k_skip_switch_penalty", out.k_skip_switch_penalty);
   out.yaw_tol_linear = param_or<double>(table, "yaw_tol_linear", out.yaw_tol_linear);
 
-  out.control_send_hz =
-    std::clamp(param_or<double>(table, "control_send_hz", out.control_send_hz), 10.0, 2000.0);
   out.mpc_solve_hz =
     std::clamp(param_or<double>(table, "mpc_solve_hz", out.mpc_solve_hz), 10.0, 500.0);
-  if (out.mpc_solve_hz > out.control_send_hz) {
-    out.mpc_solve_hz = out.control_send_hz;
-  }
 
   out.ballistics = assemble_ballistics(table);
   return out;

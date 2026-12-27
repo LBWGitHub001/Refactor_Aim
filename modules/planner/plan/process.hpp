@@ -58,7 +58,8 @@ struct PlanProcess : tact::Process<Parent>
   std::chrono::steady_clock::time_point t0{};
   bool published_active_viz = false;
 
-  // 可配置双频调度（control_send_hz / mpc_solve_hz）与目标 epoch 状态
+  // 固定 500Hz 发送 + 可配置 MPC 求解频率（mpc_solve_hz）与目标 epoch 状态
+  static constexpr double kControlSendHz = 500.0;
   int mpc_divisor = 5;
   double mpc_period_s = 0.01;
   std::chrono::steady_clock::time_point last_mpc_time{};
@@ -81,11 +82,9 @@ struct PlanProcess : tact::Process<Parent>
 
   void update_schedule_params()
   {
-    const double send_hz = std::clamp(planner_params.control_send_hz, 10.0, 2000.0);
-    const double mpc_hz = std::clamp(planner_params.mpc_solve_hz, 10.0, send_hz);
-    planner_params.control_send_hz = send_hz;
+    const double mpc_hz = std::clamp(planner_params.mpc_solve_hz, 10.0, kControlSendHz);
     planner_params.mpc_solve_hz = mpc_hz;
-    mpc_divisor = std::max(1, static_cast<int>(std::lround(send_hz / mpc_hz)));
+    mpc_divisor = std::max(1, static_cast<int>(std::lround(kControlSendHz / mpc_hz)));
     mpc_period_s = 1.0 / mpc_hz;
     if (tick_idx >= mpc_divisor) {
       tick_idx = 0;
@@ -95,7 +94,6 @@ struct PlanProcess : tact::Process<Parent>
   void init() override
   {
     this->InitBus(samples.gimbal);
-    this->InitBus(samples.chassis);
     this->initParam(params);
     planner_params = assemble_planner(params.value());
     generation = params.value().generation();
@@ -189,6 +187,10 @@ struct PlanProcess : tact::Process<Parent>
         data["gimbal_yaw_vel"] = gs.yaw_vel;
         data["gimbal_pitch"] = gs.pitch;
         data["gimbal_pitch_vel"] = gs.pitch_vel;
+        data["gimbal_qw"] = gs.q.w();
+        data["gimbal_qx"] = gs.q.x();
+        data["gimbal_qy"] = gs.q.y();
+        data["gimbal_qz"] = gs.q.z();
         data["bullet_speed"] = gs.bullet_speed;
         data["bullet_count"] = gs.bullet_count;
         data["gimbal_mode"] = static_cast<int>(gs.mode);
@@ -265,6 +267,10 @@ struct PlanProcess : tact::Process<Parent>
       data["gimbal_yaw_vel"] = gs.yaw_vel;
       data["gimbal_pitch"] = gs.pitch;
       data["gimbal_pitch_vel"] = gs.pitch_vel;
+      data["gimbal_qw"] = gs.q.w();
+      data["gimbal_qx"] = gs.q.x();
+      data["gimbal_qy"] = gs.q.y();
+      data["gimbal_qz"] = gs.q.z();
       data["bullet_speed"] = gs.bullet_speed;
       data["bullet_count"] = gs.bullet_count;
       data["gimbal_mode"] = static_cast<int>(gs.mode);

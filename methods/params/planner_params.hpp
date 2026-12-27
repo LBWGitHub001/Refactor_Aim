@@ -43,8 +43,7 @@ struct PlannerParams
   double k_skip_switch_penalty = 0.05;
   double yaw_tol_linear = 0.0675;
 
-  // 可配置控制指令发送频率与 MPC 求解频率
-  double control_send_hz = 500.0;  // 给下位机发送控制指令的频率 [Hz]
+  // MPC 求解频率（发送端固定 500 Hz，tact::Timer<2>）
   double mpc_solve_hz = 100.0;     // 完整 k-skip MPC 求解频率 [Hz]
 
   // 可选多项式弹道表（空或 "rk4" 表示内置解析解/RK4）
