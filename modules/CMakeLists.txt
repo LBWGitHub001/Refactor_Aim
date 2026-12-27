@@ -7,6 +7,7 @@ add_library(modules STATIC
   mode_router/mode_router.cpp
   command_arbiter/command_arbiter.cpp
   omni_nav/omni_nav.cpp
+  rlog_source/rlog_source.cpp
   planner/planner.cpp
   debug_viz/debug_viz.cpp
   sentry/sentry.cpp
