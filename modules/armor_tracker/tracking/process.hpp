@@ -6,7 +6,10 @@
 #include <optional>
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
+
+#include "methods/tracker/kalman_markers.hpp"
 #endif
 
 #include "methods/target/target.hpp"
@@ -43,6 +46,7 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
   tact::ParamReader params;
   auto_aim::TrackParams track_params;
   std::uint64_t generation = ~std::uint64_t{0};
+  bool kalman_marker_active_ = false;
 
   /// @param parent 父跟踪 Module
   explicit ArmorTrackingProcess(ArmorTracker & parent);
@@ -139,6 +143,113 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
       last_armor_name_ = target.name;
       out.target = target;
     }
+
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+    nlohmann::json data;
+    data["camera_fps"] = frame.image.fps;
+    data["tracker_state"] = static_cast<int>(fsm.state);
+    data["armor_num"] = static_cast<int>(out.armors.size());
+
+    // 1. Kalman 观测量（不与底盘加速度互斥）
+    if (!out.armors.empty()) {
+      const auto_aim::Armor * obs_armor = &out.armors.front();
+      if (out.target.has_value()) {
+        for (const auto & a : out.armors) {
+          if (a.name == out.target->name && a.type == out.target->armor_type) {
+            obs_armor = &a;
+            break;
+          }
+        }
+      }
+      data["obs_yaw"] = obs_armor->ypd_in_world[0];
+      data["obs_pitch"] = obs_armor->ypd_in_world[1];
+      data["obs_dist"] = obs_armor->ypd_in_world[2];
+      data["obs_armor_yaw"] = obs_armor->ypr_in_world[0];
+      data["obs_x"] = obs_armor->xyz_in_world[0];
+      data["obs_y"] = obs_armor->xyz_in_world[1];
+      data["obs_z"] = obs_armor->xyz_in_world[2];
+      data["measure_yaw"] = obs_armor->yaw_raw;
+    }
+
+    const auto ego_acc = updater ? updater->ego_acc() : std::nullopt;
+    data["ego_acc_valid"] = ego_acc.has_value() ? 1 : 0;
+    data["ego_acc_world_x"] = ego_acc.has_value() ? ego_acc->x() : 0.0;
+    data["ego_acc_world_y"] = ego_acc.has_value() ? ego_acc->y() : 0.0;
+    if (cs.has_value()) {
+      data["acc_x"] = cs->acc_x;
+      data["acc_y"] = cs->acc_y;
+      data["acc_z"] = cs->acc_z;
+    }
+
+    // 2. Kalman 状态量、IMM 与滤波诊断
+    if (out.target.has_value()) {
+      const auto & t = *out.target;
+      const auto x = t.ekf_x();
+      if (x.size() >= 8) {
+        data["target_x"] = x[0];
+        data["target_vx"] = x[1];
+        data["target_y"] = x[2];
+        data["target_vy"] = x[3];
+        data["target_z"] = x[4];
+        data["target_vz"] = x[5];
+        data["target_yaw"] = x[6];
+        data["target_yaw_vel"] = x[7];
+        data["w"] = x[7];
+      }
+      if (x.size() >= 15) {
+        data["target_r0"] = x[8];
+        data["target_r1"] = x[9];
+        data["target_r2"] = x[10];
+        data["target_r3"] = x[11];
+        data["target_h1"] = x[12];
+        data["target_h2"] = x[13];
+        data["target_h3"] = x[14];
+      }
+      if (x.size() >= 18) {
+        data["target_ax"] = x[15];
+        data["target_ay"] = x[16];
+        data["target_az"] = x[17];
+      }
+
+      const auto dbg = t.track_debug_state();
+      data["target_last_id"] = dbg.last_id;
+      data["target_converged"] = dbg.converged ? 1 : 0;
+      data["target_update_count"] = dbg.update_count;
+
+      const auto imm = t.imm_diagnostics();
+      data["mu_cv"] = imm.mu_cv;
+      data["mu_ca"] = imm.mu_ca;
+      data["imm_nis_cv"] = imm.nis_cv;
+      data["imm_nis_ca"] = imm.nis_ca;
+      data["imm_a_norm"] = imm.a_norm;
+
+      const auto & ekf_data = t.ekf().data;
+      auto copy_ekf = [&](const char * key) {
+        if (const auto it = ekf_data.find(key); it != ekf_data.end()) {
+          data[key] = it->second;
+        }
+      };
+      copy_ekf("residual_yaw");
+      copy_ekf("residual_pitch");
+      copy_ekf("residual_distance");
+      copy_ekf("residual_angle");
+      copy_ekf("nis");
+      copy_ekf("nees");
+      copy_ekf("nis_fail");
+      copy_ekf("nees_fail");
+      copy_ekf("recent_nis_failures");
+
+      omniscope::plot_markers(tools::viz::kalman_markers(t));
+      kalman_marker_active_ = true;
+    } else {
+      data["w"] = 0.0;
+      if (kalman_marker_active_) {
+        omniscope::plot_markers(tools::viz::kalman_markers_clear());
+        kalman_marker_active_ = false;
+      }
+    }
+    omniscope::plot(data);
+#endif
     return out;
   }
 

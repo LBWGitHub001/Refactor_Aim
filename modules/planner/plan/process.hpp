@@ -15,6 +15,13 @@
 #include "modules/topics.hpp"
 #include "tools/math_tools.hpp"
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <nlohmann/json.hpp>
+#include <omniscope/omniscope.hpp>
+
+#include "methods/tracker/kalman_markers.hpp"
+#endif
+
 namespace modules
 {
 
@@ -64,6 +71,11 @@ struct PlanProcess : tact::Process<Parent>
   auto_aim::ArmorType last_target_type = auto_aim::ArmorType::small;
   int last_update_count = 0;
   auto_aim::Plan cached_plan{};
+  std::uint16_t last_bullet_count = 0;
+  bool has_last_bullet_count = false;
+  bool ballistics_marker_active = false;
+  std::chrono::steady_clock::time_point last_idle_plot_time{};
+  bool has_idle_plot_time = false;
 
   explicit PlanProcess(Parent & parent) : Base(parent) {}
 
@@ -91,6 +103,11 @@ struct PlanProcess : tact::Process<Parent>
     planner = std::make_unique<auto_aim::Planner>(planner_params);
     t0 = std::chrono::steady_clock::now();
     published_active_viz = false;
+    last_bullet_count = 0;
+    has_last_bullet_count = false;
+    ballistics_marker_active = false;
+    last_idle_plot_time = {};
+    has_idle_plot_time = false;
     reset_cache();
   }
 
@@ -153,6 +170,34 @@ struct PlanProcess : tact::Process<Parent>
 
     update_epoch(sample.target);
     if (!sample.target.has_value()) {
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+      if (ballistics_marker_active) {
+        omniscope::plot_markers(tools::viz::ballistics_markers_clear());
+        ballistics_marker_active = false;
+      }
+      const double dt_idle =
+        has_idle_plot_time ? tools::delta_time(now, last_idle_plot_time) : mpc_period_s;
+      if (dt_idle >= mpc_period_s) {
+        last_idle_plot_time = now;
+        has_idle_plot_time = true;
+        const bool fired = has_last_bullet_count && (gs.bullet_count > last_bullet_count);
+        last_bullet_count = gs.bullet_count;
+        has_last_bullet_count = true;
+        nlohmann::json data;
+        data["t"] = tools::delta_time(now, t0);
+        data["gimbal_yaw"] = gs.yaw;
+        data["gimbal_yaw_vel"] = gs.yaw_vel;
+        data["gimbal_pitch"] = gs.pitch;
+        data["gimbal_pitch_vel"] = gs.pitch_vel;
+        data["bullet_speed"] = gs.bullet_speed;
+        data["bullet_count"] = gs.bullet_count;
+        data["gimbal_mode"] = static_cast<int>(gs.mode);
+        data["control"] = 0;
+        data["fire"] = 0;
+        data["fired"] = fired ? 1 : 0;
+        omniscope::plot(data);
+      }
+#endif
       if (published_active_viz) {
         PlanVizFrame clear;
         clear.timestamp = now;
@@ -207,67 +252,76 @@ struct PlanProcess : tact::Process<Parent>
       const double pitch_err =
         static_cast<double>(plan.target_pitch) + static_cast<double>(gs.pitch);
 
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+      const bool fired = has_last_bullet_count && (gs.bullet_count > last_bullet_count);
+      last_bullet_count = gs.bullet_count;
+      has_last_bullet_count = true;
+
+      nlohmann::json data;
+      data["t"] = tools::delta_time(now, t0);
+
+      // 云台位姿
+      data["gimbal_yaw"] = gs.yaw;
+      data["gimbal_yaw_vel"] = gs.yaw_vel;
+      data["gimbal_pitch"] = gs.pitch;
+      data["gimbal_pitch_vel"] = gs.pitch_vel;
+      data["bullet_speed"] = gs.bullet_speed;
+      data["bullet_count"] = gs.bullet_count;
+      data["gimbal_mode"] = static_cast<int>(gs.mode);
+
+      // 云台控制量
+      data["control"] = plan.control ? 1 : 0;
+      data["plan_yaw"] = plan.yaw;
+      data["plan_pitch"] = plan.pitch;
+      data["plan_yaw0"] = plan.yaw0;
+      data["plan_pitch0"] = plan.pitch0;
+      data["plan_target_yaw"] = plan.target_yaw;
+      data["plan_target_pitch"] = plan.target_pitch;
+      data["plan_dist"] = plan.dist;
+      data["plan_target_age"] = plan.target_age;
+      data["plan_delay_time"] = plan.delay_time;
+      data["plan_fly_time"] = plan.fly_time;
+      data["plan_hit_dt"] = plan.hit_dt;
+
+      // 云台前馈
+      data["plan_yaw_vel"] = plan.yaw_vel;
+      data["plan_yaw_acc"] = plan.yaw_acc;
+      data["plan_pitch_vel"] = plan.pitch_vel;
+      data["plan_pitch_acc"] = plan.pitch_acc;
+
+      // 开火状态
+      data["fire"] = fire ? 1 : 0;
+      data["fired"] = fired ? 1 : 0;
+      data["fire_mpc"] = plan.fire_mpc ? 1 : 0;
+      data["is_lock"] = plan.is_lock ? 1 : 0;
+      data["k_skip"] = plan.k_skip;
+      data["yp_error_yaw"] = yaw_err;
+      data["yp_error_pitch"] = pitch_err;
+      data["yp_error"] = std::hypot(yaw_err, pitch_err);
+      data["fire_thresh"] = f_thresh;
+
+      omniscope::plot(data);
+
+      // 三维弹道曲线与预测命中点 Marker（plan.pitch 抬头为正）
+      if (plan.control && plan.dist > 0.1) {
+        omniscope::plot_markers(tools::viz::ballistics_markers(
+          plan.yaw, plan.pitch, gs.bullet_speed, plan.dist, &planner->debug_xyza));
+        ballistics_marker_active = true;
+      } else if (ballistics_marker_active) {
+        omniscope::plot_markers(tools::viz::ballistics_markers_clear());
+        ballistics_marker_active = false;
+      }
+#else
+      (void)yaw_err;
+      (void)pitch_err;
+#endif
+
       PlanVizFrame viz;
       viz.timestamp = now;
-      viz.t = tools::delta_time(now, t0);
       viz.has_sample = true;
       viz.control = plan.control;
-      viz.fire = fire;
       viz.aim_debug.xyza = planner->debug_xyza;
       viz.aim_debug.valid = plan.control;
-      viz.yp_error = Eigen::Vector2d{yaw_err, pitch_err};
-      viz.fire_thresh = f_thresh;
-
-      viz.gimbal_yaw = gs.yaw;
-      viz.gimbal_yaw_vel = gs.yaw_vel;
-      viz.gimbal_pitch = gs.pitch;
-      viz.gimbal_pitch_vel = gs.pitch_vel;
-      viz.bullet_count = gs.bullet_count;
-
-      viz.plan_yaw = plan.yaw;
-      viz.plan_yaw_vel = plan.yaw_vel;
-      viz.plan_yaw_acc = plan.yaw_acc;
-      viz.plan_pitch = plan.pitch;
-      viz.plan_pitch_vel = plan.pitch_vel;
-      viz.plan_pitch_acc = plan.pitch_acc;
-      viz.plan_pitch0 = plan.pitch0;
-      viz.plan_yaw0 = plan.yaw0;
-      viz.plan_target_yaw = plan.target_yaw;
-      viz.k_skip = plan.k_skip;
-      viz.is_lock = plan.is_lock;
-      viz.fire_mpc = plan.fire_mpc;
-      viz.plan_dist = plan.dist;
-      viz.plan_target_age = plan.target_age;
-      viz.plan_delay_time = plan.delay_time;
-      viz.plan_fly_time = plan.fly_time;
-      viz.plan_hit_dt = plan.hit_dt;
-
-      const auto x = sample.target->ekf_x();
-      if (x.size() >= 15) {
-        viz.ekf_state = {x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]};
-        viz.has_ekf = true;
-      }
-      const auto diag = sample.target->imm_diagnostics();
-      viz.has_imm = true;
-      viz.mu_cv = diag.mu_cv;
-      viz.mu_ca = diag.mu_ca;
-      if (const auto * ch = samples.chassis.latest()) {
-        viz.has_chassis = true;
-        viz.acc_x = ch->acc_x;
-        viz.acc_y = ch->acc_y;
-        viz.acc_z = ch->acc_z;
-      } else if (!sample.armors.empty()) {
-        for (const auto & a : sample.armors) {
-          if (a.name == sample.target->name && a.type == sample.target->armor_type) {
-            viz.has_obs = true;
-            viz.obs_yaw = a.ypd_in_world[0];
-            viz.obs_pitch = a.ypd_in_world[1];
-            viz.obs_dist = a.ypd_in_world[2];
-            viz.obs_armor_yaw = a.ypr_in_world[0];
-            break;
-          }
-        }
-      }
       tick.viz = std::move(viz);
       published_active_viz = plan.control;
     } else if (cached_plan.control && target_epoch == cached_epoch) {

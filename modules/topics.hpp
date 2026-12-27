@@ -51,65 +51,13 @@ struct TrackVizFrame
   std::optional<auto_aim::TrackState> target;
 };
 
-/// 规划调试快照（写入 `PlanViz` GSM）。
+/// 规划调试快照（写入 `PlanViz` GSM），仅供 `DebugVizModule` 叠加 2D 预测瞄准红框。
 struct PlanVizFrame
 {
   std::chrono::steady_clock::time_point timestamp{};
-  double t = 0.0;
   bool has_sample = false;
   bool control = false;
-  bool fire = false;
   AimDebug aim_debug;
-  Eigen::Vector2d yp_error{0.0, 0.0};
-  double fire_thresh = 0.0;
-
-  // Gimbal state snapshot
-  float gimbal_yaw = 0.0f;
-  float gimbal_yaw_vel = 0.0f;
-  float gimbal_pitch = 0.0f;
-  float gimbal_pitch_vel = 0.0f;
-  std::uint16_t bullet_count = 0;
-
-  // Plan snapshot
-  float plan_yaw = 0.0f;
-  float plan_yaw_vel = 0.0f;
-  float plan_yaw_acc = 0.0f;
-  float plan_pitch = 0.0f;
-  float plan_pitch_vel = 0.0f;
-  float plan_pitch_acc = 0.0f;
-  double plan_pitch0 = 0.0;
-  double plan_yaw0 = 0.0;
-  float plan_target_yaw = 0.0f;
-  int k_skip = 1;
-  bool is_lock = true;
-  bool fire_mpc = false;
-  double plan_dist = 0.0;
-  double plan_target_age = 0.0;
-  double plan_delay_time = 0.0;
-  double plan_fly_time = 0.0;
-  double plan_hit_dt = 0.0;
-
-  // EKF 8-scalar summary (15-dim layout x[0..7])
-  std::array<double, 8> ekf_state{};
-  bool has_ekf = false;
-
-  // IMM diagnostics
-  bool has_imm = false;
-  double mu_cv = 0.0;
-  double mu_ca = 0.0;
-
-  // Chassis acceleration
-  bool has_chassis = false;
-  float acc_x = 0.0f;
-  float acc_y = 0.0f;
-  float acc_z = 0.0f;
-
-  // Matched armor observation
-  bool has_obs = false;
-  double obs_yaw = 0.0;
-  double obs_pitch = 0.0;
-  double obs_dist = 0.0;
-  double obs_armor_yaw = 0.0;
 };
 
 }  // namespace modules

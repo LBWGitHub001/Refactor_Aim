@@ -15,10 +15,7 @@
 #include "tools/img_tools.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-#include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
-
-#include "methods/tracker/kalman_markers.hpp"
 #endif
 
 namespace modules
@@ -43,9 +40,6 @@ struct RenderProcess : tact::Process<DebugVizModule>
   std::uint64_t last_drawn_frame_id_ = 0;
   std::uint64_t viz_drop_count_ = 0;
   std::uint64_t drawn_count_ = 0;
-  std::uint64_t telemetry_count_ = 0;
-  std::uint16_t last_bullet_count_ = 0;
-  bool has_last_bullet_count_ = false;
 
   explicit RenderProcess(DebugVizModule & parent) : Base(parent) {}
 
@@ -80,86 +74,7 @@ struct RenderProcess : tact::Process<DebugVizModule>
     const PlanVizFrame empty_plan{};
     const PlanVizFrame & plan_viz = has_plan ? **plan_handle : empty_plan;
 
-#ifdef AUTO_AIM_WITH_OMNISCOPE
-    // 3. 标量遥测单次上报。
-    nlohmann::json data;
-    data["camera_fps"] = track_viz.ref.camera_fps;
-    data["viz_drop_count"] = viz_drop_count_;
-    if (has_plan && plan_viz.has_sample) {
-      data["t"] = plan_viz.t;
-      data["gimbal_yaw"] = plan_viz.gimbal_yaw;
-      data["gimbal_yaw_vel"] = plan_viz.gimbal_yaw_vel;
-      data["gimbal_pitch"] = plan_viz.gimbal_pitch;
-      data["gimbal_pitch_vel"] = plan_viz.gimbal_pitch_vel;
-      data["plan_yaw"] = plan_viz.plan_yaw;
-      data["plan_yaw_vel"] = plan_viz.plan_yaw_vel;
-      data["plan_yaw_acc"] = plan_viz.plan_yaw_acc;
-      data["plan_pitch"] = plan_viz.plan_pitch;
-      data["plan_pitch_vel"] = plan_viz.plan_pitch_vel;
-      data["plan_pitch_acc"] = plan_viz.plan_pitch_acc;
-      data["plan_pitch0"] = plan_viz.plan_pitch0;
-      data["plan_yaw0"] = plan_viz.plan_yaw0;
-      data["plan_target_yaw"] = plan_viz.plan_target_yaw;
-      data["k_skip"] = plan_viz.k_skip;
-      data["is_lock"] = plan_viz.is_lock ? 1 : 0;
-      data["fire_mpc"] = plan_viz.fire_mpc ? 1 : 0;
-      data["yp_error_yaw"] = plan_viz.yp_error[0];
-      data["yp_error_pitch"] = plan_viz.yp_error[1];
-      data["yp_error"] = std::hypot(plan_viz.yp_error[0], plan_viz.yp_error[1]);
-      data["fire_thresh"] = plan_viz.fire_thresh;
-      data["plan_dist"] = plan_viz.plan_dist;
-      data["plan_target_age"] = plan_viz.plan_target_age;
-      data["plan_delay_time"] = plan_viz.plan_delay_time;
-      data["plan_fly_time"] = plan_viz.plan_fly_time;
-      data["plan_hit_dt"] = plan_viz.plan_hit_dt;
-      data["fire"] = plan_viz.fire ? 1 : 0;
-      const bool fired =
-        has_last_bullet_count_ && (plan_viz.bullet_count > last_bullet_count_);
-      last_bullet_count_ = plan_viz.bullet_count;
-      has_last_bullet_count_ = true;
-      data["fired"] = fired ? 1 : 0;
-      if (plan_viz.has_ekf) {
-        data["target_x"] = plan_viz.ekf_state[0];
-        data["target_vx"] = plan_viz.ekf_state[1];
-        data["target_y"] = plan_viz.ekf_state[2];
-        data["target_vy"] = plan_viz.ekf_state[3];
-        data["target_z"] = plan_viz.ekf_state[4];
-        data["target_vz"] = plan_viz.ekf_state[5];
-        data["target_yaw"] = plan_viz.ekf_state[6];
-        data["target_yaw_vel"] = plan_viz.ekf_state[7];
-        data["w"] = plan_viz.ekf_state[7];
-      } else {
-        data["w"] = 0.0;
-      }
-      if (plan_viz.has_imm) {
-        data["mu_cv"] = plan_viz.mu_cv;
-        data["mu_ca"] = plan_viz.mu_ca;
-      }
-      if (plan_viz.has_chassis) {
-        data["acc_x"] = plan_viz.acc_x;
-        data["acc_y"] = plan_viz.acc_y;
-        data["acc_z"] = plan_viz.acc_z;
-      } else if (plan_viz.has_obs) {
-        data["obs_yaw"] = plan_viz.obs_yaw;
-        data["obs_pitch"] = plan_viz.obs_pitch;
-        data["obs_dist"] = plan_viz.obs_dist;
-        data["obs_armor_yaw"] = plan_viz.obs_armor_yaw;
-      }
-    } else if (has_plan) {
-      data["fire"] = 0;
-    }
-    omniscope::plot(data);
-    ++telemetry_count_;
-
-    if (track_viz.target.has_value()) {
-      auto markers = tools::viz::kalman_markers(*track_viz.target);
-      if (!markers.empty()) {
-        omniscope::plot_markers(markers);
-      }
-    }
-#endif
-
-    // 4. 图像去重 + 强校验 frame_id + 强制 clone() + 位姿一致重投影。
+    // 3. 图像去重 + 强校验 frame_id + 强制 clone() + 位姿一致重投影。
     if (track_viz.ref.frame_id == 0 || track_viz.ref.frame_id == last_processed_frame_id_) {
       return;
     }
