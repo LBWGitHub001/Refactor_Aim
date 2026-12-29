@@ -416,8 +416,9 @@ struct RlogReplayProcess : tact::Process<RlogSource>
 private:
   static Eigen::Quaterniond euler_rad_to_q(double roll_rad, double pitch_rad, double yaw_rad)
   {
+    // 与 UartPort::euler_deg_to_q / auto_aim_ 一致：pitch 抬头为负，直接作为绕 Y 轴转角。
     Eigen::AngleAxisd roll_aa(roll_rad, Eigen::Vector3d::UnitX());
-    Eigen::AngleAxisd pitch_aa(-pitch_rad, Eigen::Vector3d::UnitY());
+    Eigen::AngleAxisd pitch_aa(pitch_rad, Eigen::Vector3d::UnitY());
     Eigen::AngleAxisd yaw_aa(yaw_rad, Eigen::Vector3d::UnitZ());
     return (yaw_aa * pitch_aa * roll_aa).normalized();
   }

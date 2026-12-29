@@ -33,7 +33,7 @@ public:
   bool write_command(const GimbalCommand & command);
 
   /// 由 `GimbalToVision` 欧拉角（度）得到云台到世界的四元数。
-  /// 与源程序相同：`yaw * (-pitch) * roll`。
+  /// 与 `auto_aim_` 一致：`yaw * pitch * roll`（C 板上报 pitch 抬头为负）。
   static Eigen::Quaterniond euler_deg_to_q(float roll_deg, float pitch_deg, float yaw_deg);
 
   /// 把度制云台帧换成弧度 `GimbalState`。

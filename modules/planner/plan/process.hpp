@@ -26,14 +26,14 @@ namespace modules
 {
 
 /// 统一开火门控：要求 control && fire（含 k-skip is_lock && fire_mpc），
-/// 并以 target_yaw / target_pitch（向上为负）与 gs.yaw / gs.pitch（向上为正）对比。
+/// 并以 target_yaw / target_pitch（抬头为负）与 gs.yaw / gs.pitch（抬头为负）对比，取差。
 inline bool command_fire(
   const auto_aim::Plan & plan, const io::GimbalState & gs, double fire_thresh)
 {
   if (!plan.control || !plan.fire) return false;
   const double yaw_err =
     tools::limit_rad(static_cast<double>(plan.target_yaw) - static_cast<double>(gs.yaw));
-  const double pitch_err = static_cast<double>(plan.target_pitch) + static_cast<double>(gs.pitch);
+  const double pitch_err = static_cast<double>(plan.target_pitch) - static_cast<double>(gs.pitch);
   return std::hypot(yaw_err, pitch_err) < fire_thresh;
 }
 
@@ -252,7 +252,7 @@ struct PlanProcess : tact::Process<Parent>
       const double yaw_err =
         tools::limit_rad(static_cast<double>(plan.target_yaw) - static_cast<double>(gs.yaw));
       const double pitch_err =
-        static_cast<double>(plan.target_pitch) + static_cast<double>(gs.pitch);
+        static_cast<double>(plan.target_pitch) - static_cast<double>(gs.pitch);
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
       const bool fired = has_last_bullet_count && (gs.bullet_count > last_bullet_count);

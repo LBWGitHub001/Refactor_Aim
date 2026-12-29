@@ -21,9 +21,14 @@ UartPort::UartPort()
       static_cast<int>(sizeof(FrameHead)) + payload_size +
       static_cast<int>(sizeof(FrameTail)));
   });
-  registerChecker([](const FrameHead & h) -> int { return h.header == 0xFF ? 0 : 1; });
-  // 空 checker 时 Listener 结果未初始化。恒返回 0，与源 SerialBus 一样不是 CRC。
-  registerChecker([](const FrameTail &, const uint8_t *, int) -> int { return 0; });
+  registerChecker([](const FrameHead & h) -> int {
+    constexpr auto min_len = sizeof(FrameHead) + sizeof(FrameTail);
+    return (h.header == 0xFF && h.length > min_len) ? 0 : 1;
+  });
+  // 与 auto_aim_ 一致：校验固定帧尾 0x0d（非 CRC）。
+  registerChecker([](const FrameTail & t, const uint8_t *, int) -> int {
+    return t.crc8 == 0x0d ? 0 : 1;
+  });
   setGetId([](const FrameHead & h) { return static_cast<int>(h.id); });
   setGetLength([](const FrameHead & h) -> size_t {
     const auto min_len = sizeof(FrameHead) + sizeof(FrameTail);
@@ -70,12 +75,12 @@ bool UartPort::write_command(const GimbalCommand & command)
   msg.success = control ? (fire ? 2 : 1) : 0;
   msg.yaw = yaw * RAD2DEG;
   msg.pitch = pitch * RAD2DEG;
-  msg.distance = (distance > 0.0f) ? distance : 3.0f;
+  msg.distance = distance;
   msg.w_yaw = yaw_vel * RAD2DEG;
   msg.w_pitch = pitch_vel * RAD2DEG;
-  msg.jmp_time = 0.0f;
-  msg.target_rate = 20;
-  msg.target_number = 0;
+  msg.jmp_time = yaw0 * RAD2DEG;
+  msg.target_rate = 40;
+  msg.target_number = 1;
 
   FrameHead head;
   head.header = 0xFF;
@@ -97,8 +102,9 @@ Eigen::Quaterniond UartPort::euler_deg_to_q(float roll_deg, float pitch_deg, flo
   const double roll_rad = static_cast<double>(roll_deg) * DEG2RAD;
   const double pitch_rad = static_cast<double>(pitch_deg) * DEG2RAD;
   const double yaw_rad = static_cast<double>(yaw_deg) * DEG2RAD;
+  // 与 auto_aim_ 一致：C 板上报的 pitch 已按抬头为负给出，直接作为绕 Y 轴的转角，不再取负。
   Eigen::AngleAxisd roll_aa(roll_rad, Eigen::Vector3d::UnitX());
-  Eigen::AngleAxisd pitch_aa(-pitch_rad, Eigen::Vector3d::UnitY());
+  Eigen::AngleAxisd pitch_aa(pitch_rad, Eigen::Vector3d::UnitY());
   Eigen::AngleAxisd yaw_aa(yaw_rad, Eigen::Vector3d::UnitZ());
   return (yaw_aa * pitch_aa * roll_aa).normalized();
 }

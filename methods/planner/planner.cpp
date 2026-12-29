@@ -80,8 +80,8 @@ bool Planner::can_fire(const Plan & plan, double gimbal_yaw, double gimbal_pitch
 {
   if (!plan.control || !plan.fire) return false;
   const double yaw_err = tools::limit_rad(static_cast<double>(plan.target_yaw) - gimbal_yaw);
-  // target_pitch 向上为负，gimbal_pitch 向上为正
-  const double pitch_err = static_cast<double>(plan.target_pitch) + gimbal_pitch;
+  // target_pitch 与 gimbal_pitch 均抬头为负，俯仰误差取差
+  const double pitch_err = static_cast<double>(plan.target_pitch) - gimbal_pitch;
   return std::hypot(yaw_err, pitch_err) < fire_thresh(plan.dist);
 }
 

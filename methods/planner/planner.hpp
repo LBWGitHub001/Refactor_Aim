@@ -35,7 +35,7 @@ struct Plan
   float yaw = 0.0f;
   float yaw_vel = 0.0f;
   float yaw_acc = 0.0f;
-  float pitch = 0.0f;         // 向上为正（与 gs.pitch 同号）
+  float pitch = 0.0f;         // 向上为正（发给下位机；gs.pitch 向上为负）
   float pitch_vel = 0.0f;
   float pitch_acc = 0.0f;
   double yaw0 = 0.0;          // 最近板理想瞄准 yaw
@@ -105,7 +105,7 @@ public:
   }
 
   /// 统一开火门控：要求 control && fire（含 is_lock && fire_mpc），
-  /// 并使用 Refactor_Aim 约定（target_pitch 向上为负，gimbal_pitch 向上为正）。
+  /// 并与 auto_aim_ 一致（target_pitch 与 gimbal_pitch 均抬头为负，取差）。
   bool can_fire(const Plan & plan, double gimbal_yaw, double gimbal_pitch) const;
 
   void reset_k_skip();

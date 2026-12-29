@@ -105,7 +105,7 @@ struct ChassisState
 };
 
 /// 发给云台的指令。单位是弧度和弧度每秒；加速度字段协议里没有，发送时忽略。
-/// 保留 VisionToGimbal 27 字节帧结构不变，distance/yaw0 用于有限性校验与测距下发。
+/// 保留 VisionToGimbal 27 字节帧结构不变，distance 下发到 distance 字段，yaw0（转度）下发到 jmp_time 字段。
 struct GimbalCommand
 {
   bool control = false;
