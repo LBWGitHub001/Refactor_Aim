@@ -1,0 +1,14 @@
+# 标定结果（SAVE 写回；棋盘格参数也在此修改）
+# 仅内参：camera_matrix / distort_coeffs；车上直接 ./build/calibration/calibrate
+# 手眼标定：./build/calibration/calibrate --handeye --config=configs/sentry.yaml
+# 用法见 calibration.md
+
+pattern_cols: 11
+pattern_rows: 8
+square_size_mm: 40
+
+# 相机（可选；缺省海康 exposure_ms=10 gain=16）
+camera_name: hikCamera
+exposure_ms: 10
+gain: 16.0
+vid_pid: 2bdf:0001

@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.16)
+
+add_library(calibrator STATIC calibrator.cpp)
+target_include_directories(calibrator PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(calibrator PUBLIC tools yaml-cpp Eigen3::Eigen ${OpenCV_LIBS} fmt::fmt)
+
+if(TARGET OmniScope::Cpp)
+  add_executable(calibrate calibrate.cpp)
+  target_include_directories(calibrate PRIVATE ${CMAKE_SOURCE_DIR})
+  target_link_libraries(calibrate PRIVATE calibrator OmniScope::Cpp tools fmt::fmt yaml-cpp ${OpenCV_LIBS})
+  if(TARGET nlohmann_json::nlohmann_json)
+    target_link_libraries(calibrate PRIVATE nlohmann_json::nlohmann_json)
+  endif()
+  if(AUTO_AIM_WITH_IO)
+    target_link_libraries(calibrate PRIVATE auto_aim::io)
+    target_compile_definitions(calibrate PRIVATE AUTO_AIM_WITH_IO=1)
+  endif()
+endif()
+
+add_executable(split_video split_video.cpp)
+target_include_directories(split_video PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(split_video PRIVATE tools fmt::fmt ${OpenCV_LIBS})
