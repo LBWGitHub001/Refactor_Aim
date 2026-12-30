@@ -60,16 +60,16 @@ inline std::string project_path(const std::string & path)
   return project_root() + "/" + rel;
 }
 
-/// 默认单车固定参数文件路径（`~/.config/auto_aim/robot.yaml`）。
+/// 默认单车固定参数文件路径（`~/.config/ckyf_auto_aim/robot.yaml`）。
 inline std::string default_robot_config_path()
 {
-  return expand_home("~/.config/auto_aim/robot.yaml");
+  return expand_home("~/.config/ckyf_auto_aim/robot.yaml");
 }
 
-/// 默认单车参数备份目录（`~/.config/auto_aim/backups`）。
+/// 默认单车参数备份目录（`~/.config/ckyf_auto_aim/backups`）。
 inline std::string default_robot_backup_dir()
 {
-  return expand_home("~/.config/auto_aim/backups");
+  return expand_home("~/.config/ckyf_auto_aim/backups");
 }
 
 /// 默认仓库唯一规范模板路径（`configs/robot.template.yaml`）。

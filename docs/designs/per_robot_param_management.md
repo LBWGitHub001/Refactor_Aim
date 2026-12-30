@@ -41,7 +41,7 @@
 
 当前无未决问题：
 
-*   ~~Question 1（车端固定路径选型）~~：作者已确认采用用户级路径 `~/.config/auto_aim/robot.yaml`（备份目录 `~/.config/auto_aim/backups/`），免 `sudo` 安装，C++ 侧显式展开 `$HOME`，与 `stayon-sliver` 同属同一图形会话用户。
+*   ~~Question 1（车端固定路径选型）~~：作者已确认采用用户级路径 `~/.config/ckyf_auto_aim/robot.yaml`（备份目录 `~/.config/ckyf_auto_aim/backups/`），免 `sudo` 安装，C++ 侧显式展开 `$HOME`，与 `stayon-sliver` 同属同一图形会话用户。
 *   ~~Question 2（热调参落盘触发策略）~~：作者已确认采用 **500ms 异步防抖自动落盘**（内存立即生效，后台独立线程合并写入）。
 
 ## Critical User Journeys (CUJs)
@@ -86,7 +86,7 @@
                 | init / sync / validate             | link / invoke
                 v                                    v
 +-------------------------------+     +-----------------------------------+
-|  ~/.config/auto_aim/          |     |  library/OmniScope (通用子模块)   |
+|  ~/.config/ckyf_auto_aim/          |     |  library/OmniScope (通用子模块)   |
 |    robot.yaml  (单车唯一文件) |<----+  install.sh -> ~/.local/bin/      |
 |    robot.yaml.lock  (flock)   |     |    omniscope (Host + -p + param)  |
 |    backups/                   |     |  stayon/stayon-sliver (常驻运维)  |
@@ -107,8 +107,8 @@
 *   **路径优先级（在线 App）**：
     1. 显式命令行参数：`--config <path>` / `-c <path>`（兼容现有位置参数 `<path>`）。
     2. 环境变量：`AUTO_AIM_CONFIG`。
-    3. 固定车端路径：`~/.config/auto_aim/robot.yaml`（C++ 侧显式展开 `$HOME`，不依赖 shell 展开）。
-*   **离线开发与测试隔离**：`offline_debug` 与单元测试保持默认读取仓库模板或测试夹具路径，不强依赖本机存在 `~/.config/auto_aim/robot.yaml`。
+    3. 固定车端路径：`~/.config/ckyf_auto_aim/robot.yaml`（C++ 侧显式展开 `$HOME`，不依赖 shell 展开）。
+*   **离线开发与测试隔离**：`offline_debug` 与单元测试保持默认读取仓库模板或测试夹具路径，不强依赖本机存在 `~/.config/ckyf_auto_aim/robot.yaml`。
 *   **启动日志**：所有 App 启动时打印解析后的配置**绝对路径**。
 
 ### 2. 严格零兜底校验器（`param_store` + `param_check`）
@@ -125,12 +125,12 @@
 
 所有写端（`calibration/calibrate` 直写、热调参 500ms 异步防抖、`stayon-sliver` 远程修改、`omniscope -p` 编辑）共用同一套写盘协议：
 
-1. **排他文件锁**：对 `~/.config/auto_aim/robot.yaml.lock` 加 `flock(LOCK_EX)`，串行化跨进程/跨线程写入。
+1. **排他文件锁**：对 `~/.config/ckyf_auto_aim/robot.yaml.lock` 加 `flock(LOCK_EX)`，串行化跨进程/跨线程写入。
 2. **局部保注释修改**：
    * 更新已有键（热调参、标定直写、远程单键修改）：按行定位目标键并仅替换其值部分，保留行尾单位注释、分段标题注释与单行矩阵格式（`[...]`）。
    * 同步模板新键（`sync`）：保留原文件全部内容不动，仅将模板中新增键及其关联注释追加到文件末尾的 `# === Synced from template (YYYY-MM-DD) ===` 分段。
 3. **临时文件 + 校验**：写入同目录临时文件 `robot.yaml.tmp.<pid>` 并执行 `param_check` 严格校验；校验失败则删除临时文件并返回错误，绝不改动现网文件。
-4. **备份 + 原子替换**：将现网文件复制到 `~/.config/auto_aim/backups/robot.YYYYMMDD_HHMMSS.yaml`（默认保留最近 20 份），再通过 `fsync` + `rename`/`os.replace` 原子覆盖 `~/.config/auto_aim/robot.yaml`。
+4. **备份 + 原子替换**：将现网文件复制到 `~/.config/ckyf_auto_aim/backups/robot.YYYYMMDD_HHMMSS.yaml`（默认保留最近 20 份），再通过 `fsync` + `rename`/`os.replace` 原子覆盖 `~/.config/ckyf_auto_aim/robot.yaml`。
 
 ### 4. 运行期热调参 500ms 异步防抖持久化
 
@@ -188,7 +188,7 @@
 
 *   **Pros**: 全机唯一路径，即使混用 `root` 级 `systemd` 与普通用户也不会读错文件。
 *   **Cons**: `install.sh` 需要一次 `sudo` 权限设置目录属主/属组。
-*   **Reason for Rejection**: Rejected by author: 选择用户级路径 `~/.config/auto_aim/robot.yaml`，免 `sudo` 安装且与 `~/.config/stayon/stayon.json` 目录习惯一致。
+*   **Reason for Rejection**: Rejected by author: 选择用户级路径 `~/.config/ckyf_auto_aim/robot.yaml`，免 `sudo` 安装且与 `~/.config/stayon/stayon.json` 目录习惯一致。
 
 ### Alternative E: 按 App 拆分成多份单车 YAML 文件
 
@@ -200,7 +200,7 @@
 
 *   **Pros**: 实现最简单，不涉及文件锁、局部保注释替换与异步防抖写盘。
 *   **Cons**: 标定后需人工复制粘贴容易出错；热调参重启即丢失。
-*   **Reason for Rejection**: Rejected by author: 标定程序与运行期热调参都必须直接持久化写回 `~/.config/auto_aim/robot.yaml`。
+*   **Reason for Rejection**: Rejected by author: 标定程序与运行期热调参都必须直接持久化写回 `~/.config/ckyf_auto_aim/robot.yaml`。
 
 ### Alternative G: 运行期热调参改为显式点击保存
 
@@ -228,14 +228,14 @@
 #### 2. `tools/yaml.hpp` (Modify)
 
 *   **Type / Scope**: C++ 基础路径解析工具
-*   **Proposed Changes**: 新增 `expand_home(const std::string & path)` 显式展开前导 `~/`（读取 `$HOME`）；`tools::project_path()` 对 `~/` 开头路径先展开再原样返回。新增 `default_robot_config_path()` 返回展开后的 `~/.config/auto_aim/robot.yaml`。
+*   **Proposed Changes**: 新增 `expand_home(const std::string & path)` 显式展开前导 `~/`（读取 `$HOME`）；`tools::project_path()` 对 `~/` 开头路径先展开再原样返回。新增 `default_robot_config_path()` 返回展开后的 `~/.config/ckyf_auto_aim/robot.yaml`。
 
 #### 3. `modules/params/param_store.hpp` 与 `modules/params/param_store.cpp` (Create)
 
 *   **Type / Scope**: C++ 单车参数校验与安全写盘核心库
 *   **Proposed Changes**:
     *   `validate_against_template(target_path, template_path)`：解析两者为点分键集合，严格校验文件存在性、YAML 语法、缺失键（零兜底）、未知/废弃键（防拼写错误）、类型兼容性（`int` 可赋给 `double`）以及 `assemble_*` 矩阵维度约束；返回结构化 `ValidationReport`（含 `ok`、`missing_keys`、`unknown_keys`、`type_errors`、`assembly_error`）。
-    *   `patch_keys_safely(target_path, template_path, updates, backup_dir, max_backups)`：对 `<target_path>.lock` 加 `flock(LOCK_EX)`，按行局部替换已有键值（保留行尾注释与单行 `[...]` 格式），写入同目录临时文件并调用 `validate_against_template()`，通过后备份现网文件至 `~/.config/auto_aim/backups/robot.YYYYMMDD_HHMMSS.yaml`（保留最近 20 份），再 `fsync` + `rename` 原子替换。
+    *   `patch_keys_safely(target_path, template_path, updates, backup_dir, max_backups)`：对 `<target_path>.lock` 加 `flock(LOCK_EX)`，按行局部替换已有键值（保留行尾注释与单行 `[...]` 格式），写入同目录临时文件并调用 `validate_against_template()`，通过后备份现网文件至 `~/.config/ckyf_auto_aim/backups/robot.YYYYMMDD_HHMMSS.yaml`（保留最近 20 份），再 `fsync` + `rename` 原子替换。
     *   `sync_missing_keys_safely(target_path, template_path, backup_dir, max_backups)`：保留原文件全部内容，仅提取模板中缺失键及其关联注释追加到文件末尾 `# === Synced from template (YYYY-MM-DD) ===` 分段，经过同样的校验、备份与原子替换链路。
 
 #### 4. `tools/param_check.cpp` 与 `tools/CMakeLists.txt` (Create / Modify)
@@ -253,12 +253,12 @@
 #### 6. `apps/*/main.cpp` (Modify)
 
 *   **Type / Scope**: 在线 App 启动入口（`sentry`、`infantry`、`auto_aim`、`auto_aim_pixel`、`auto_buff`、`waggle`）
-*   **Proposed Changes**: 统一配置路径解析优先级为：**CLI `--config` / `-c`（兼容位置参数） > 环境变量 `AUTO_AIM_CONFIG` > `~/.config/auto_aim/robot.yaml`**。`apps/offline_debug/main.cpp` 保持默认读仓库配置 `configs/robot.template.yaml`（可用 `--config` 覆盖），避免开发机无车端文件时失败。
+*   **Proposed Changes**: 统一配置路径解析优先级为：**CLI `--config` / `-c`（兼容位置参数） > 环境变量 `AUTO_AIM_CONFIG` > `~/.config/ckyf_auto_aim/robot.yaml`**。`apps/offline_debug/main.cpp` 保持默认读仓库配置 `configs/robot.template.yaml`（可用 `--config` 覆盖），避免开发机无车端文件时失败。
 
 #### 7. `calibration/calibrate.cpp` 与 `calibration/calibrator.cpp` (Modify)
 
 *   **Type / Scope**: 相机内参与手眼外参标定程序
-*   **Proposed Changes**: 未显式传 `--config` 时默认读取 `~/.config/auto_aim/robot.yaml`（`--test` 模式仍可使用仓库模板）。点击 **CALIBRATE** 解算完成后，调用 `patch_keys_safely()` 将 `camera_matrix`、`distort_coeffs`、`R_camera2gimbal`、`t_camera2gimbal` 直接持久化写回 `~/.config/auto_aim/robot.yaml`（保留原有注释与其他参数）。
+*   **Proposed Changes**: 未显式传 `--config` 时默认读取 `~/.config/ckyf_auto_aim/robot.yaml`（`--test` 模式仍可使用仓库模板）。点击 **CALIBRATE** 解算完成后，调用 `patch_keys_safely()` 将 `camera_matrix`、`distort_coeffs`、`R_camera2gimbal`、`t_camera2gimbal` 直接持久化写回 `~/.config/ckyf_auto_aim/robot.yaml`（保留原有注释与其他参数）。
 
 #### 8. `library/OmniScope/install.sh` (Create)
 
@@ -289,7 +289,7 @@
 *   **Unit Tests**: `ctest --test-dir cmake-build-debug --output-on-failure`（包含新增 `test_param_store`）。
 *   **E2E / Manual Checks**:
     1. 执行 `./library/OmniScope/install.sh` 后在新终端验证 `omniscope --help` 与 `omniscope param check`。
-    2. 临时移走 `~/.config/auto_aim/robot.yaml`，确认在线主程序直接报错退出且打印明确初始化提示；随后通过 `stayon-sliver` 远程 `/params/init` 初始化并拉起 `recipe`。
+    2. 临时移走 `~/.config/ckyf_auto_aim/robot.yaml`，确认在线主程序直接报错退出且打印明确初始化提示；随后通过 `stayon-sliver` 远程 `/params/init` 初始化并拉起 `recipe`。
     3. 向模板新增一个测试键，确认主程序报错退出并列出缺失键名；执行 `omniscope param sync` 验证原有注释与单行矩阵格式完整保留。
     4. 运行 `omniscope -p` 故意写入语法错误/拼错键，确认被校验拦截且现网文件未被破坏。
     5. 运行期热调参后等待 1s 并重启程序，确认修改值已持久化且无注释丢失。
