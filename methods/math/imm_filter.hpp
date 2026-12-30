@@ -317,6 +317,22 @@ public:
     return mu_[0] >= mu_[1] ? cv_ : ca_;
   }
   const Diagnostics & diagnostics() const { return diag_; }
+
+  Eigen::Vector3d ca_accel() const
+  {
+    if (ca_.x.size() >= kCaDim) {
+      return ca_.x.segment<3>(kAccStart);
+    }
+    return Eigen::Vector3d::Zero();
+  }
+
+  Eigen::Vector3d ca_accel_var() const
+  {
+    if (ca_.P.rows() >= kCaDim && ca_.P.cols() >= kCaDim) {
+      return ca_.P.diagonal().segment<3>(kAccStart);
+    }
+    return Eigen::Vector3d::Zero();
+  }
   double ca_tau() const { return ca_tau_; }
   void set_ca_tau(double tau) { ca_tau_ = tau; }
 

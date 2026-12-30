@@ -21,6 +21,7 @@
 #include "modules/params/assemble.hpp"
 #include "modules/tact.hpp"
 #include "modules/topics.hpp"
+#include "modules/tracker_telemetry.hpp"
 #include "tools/math_tools.hpp"
 
 namespace modules
@@ -181,63 +182,10 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
       data["acc_z"] = cs->acc_z;
     }
 
-    // 2. Kalman 状态量、IMM 与滤波诊断
+    // 2. Kalman 状态量、协方差对角线、CA 加速度、IMM 与滤波诊断
     if (out.target.has_value()) {
       const auto & t = *out.target;
-      const auto x = t.ekf_x();
-      if (x.size() >= 8) {
-        data["target_x"] = x[0];
-        data["target_vx"] = x[1];
-        data["target_y"] = x[2];
-        data["target_vy"] = x[3];
-        data["target_z"] = x[4];
-        data["target_vz"] = x[5];
-        data["target_yaw"] = x[6];
-        data["target_yaw_vel"] = x[7];
-        data["w"] = x[7];
-      }
-      if (x.size() >= 15) {
-        data["target_r0"] = x[8];
-        data["target_r1"] = x[9];
-        data["target_r2"] = x[10];
-        data["target_r3"] = x[11];
-        data["target_h1"] = x[12];
-        data["target_h2"] = x[13];
-        data["target_h3"] = x[14];
-      }
-      if (x.size() >= 18) {
-        data["target_ax"] = x[15];
-        data["target_ay"] = x[16];
-        data["target_az"] = x[17];
-      }
-
-      const auto dbg = t.track_debug_state();
-      data["target_last_id"] = dbg.last_id;
-      data["target_converged"] = dbg.converged ? 1 : 0;
-      data["target_update_count"] = dbg.update_count;
-
-      const auto imm = t.imm_diagnostics();
-      data["mu_cv"] = imm.mu_cv;
-      data["mu_ca"] = imm.mu_ca;
-      data["imm_nis_cv"] = imm.nis_cv;
-      data["imm_nis_ca"] = imm.nis_ca;
-      data["imm_a_norm"] = imm.a_norm;
-
-      const auto & ekf_data = t.ekf().data;
-      auto copy_ekf = [&](const char * key) {
-        if (const auto it = ekf_data.find(key); it != ekf_data.end()) {
-          data[key] = it->second;
-        }
-      };
-      copy_ekf("residual_yaw");
-      copy_ekf("residual_pitch");
-      copy_ekf("residual_distance");
-      copy_ekf("residual_angle");
-      copy_ekf("nis");
-      copy_ekf("nees");
-      copy_ekf("nis_fail");
-      copy_ekf("nees_fail");
-      copy_ekf("recent_nis_failures");
+      append_ekf_telemetry(data, t);
 
       omniscope::plot_markers(tools::viz::kalman_markers(t));
       kalman_marker_active_ = true;

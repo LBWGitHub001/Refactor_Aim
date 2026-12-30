@@ -10,6 +10,14 @@
 #include "modules/pixel_auto_aim/params.hpp"
 #include "modules/pixel_auto_aim/topics.hpp"
 #include "modules/topics.hpp"
+#include "modules/tracker_telemetry.hpp"
+
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <nlohmann/json.hpp>
+#include <omniscope/omniscope.hpp>
+
+#include "methods/tracker/kalman_markers.hpp"
+#endif
 
 namespace modules
 {
@@ -66,6 +74,18 @@ struct PixelTrackingProcess : tact::Process<PixelArmorTracker>
     auto res = multi_tracker->step(
       frame.armors, frame.lightbars, frame.image.timestamp, *cam, lock_intent);
     out.target = std::move(res.target);
+#ifdef AUTO_AIM_WITH_OMNISCOPE
+    nlohmann::json data;
+    data["camera_fps"] = frame.image.fps;
+    data["armor_num"] = static_cast<int>(out.armors.size());
+    if (out.target.has_value()) {
+      append_ekf_telemetry(data, *out.target);
+      omniscope::plot_markers(tools::viz::kalman_markers(*out.target));
+    } else {
+      data["w"] = 0.0;
+    }
+    omniscope::plot(data);
+#endif
     return out;
   }
 

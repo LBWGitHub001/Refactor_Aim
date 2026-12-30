@@ -19,7 +19,10 @@
 #include <Eigen/Dense>
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
+#include <nlohmann/json.hpp>
 #include <omniscope/omniscope.hpp>
+
+#include "modules/tracker_telemetry.hpp"
 #endif
 #include <opencv2/opencv.hpp>
 
@@ -540,9 +543,15 @@ struct SentryProcess : tact::Process<Parent>
       auto [switch_target, targets] = track_with_omniperception(detection_queue, armors, timestamp);
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
+      nlohmann::json data;
+      data["armor_num"] = static_cast<int>(armors.size());
       if (!targets.empty()) {
+        append_ekf_telemetry(data, targets.front());
         omniscope::plot_markers(tools::viz::kalman_markers(targets.front()));
+      } else {
+        data["w"] = 0.0;
       }
+      omniscope::plot(data);
 #endif
 
       io::Command command{false, false, 0, 0};

@@ -128,6 +128,8 @@ public:
   const modules::math::ExtendedKalmanFilter & ekf() const;
   Eigen::Vector2d imm_mu() const { return imm_.mu(); }
   CvCaImm::Diagnostics imm_diagnostics() const { return imm_.diagnostics(); }
+  Eigen::Vector3d imm_accel() const { return imm_.ca_accel(); }
+  Eigen::Vector3d imm_accel_var() const { return imm_.ca_accel_var(); }
 
   std::vector<Eigen::Vector4d> armor_xyza_list() const;
   std::vector<Eigen::Vector4d> armor_xyza(const Eigen::VectorXd & x) const;
