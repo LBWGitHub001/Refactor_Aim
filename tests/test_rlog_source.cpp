@@ -147,7 +147,7 @@ void test_offline_debug_app_e2e(const std::filesystem::path & path)
   opts.has_speed_override = true;
   opts.has_loop_override = true;
 
-  offline_debug::Application app("configs/sentry_src.yaml", opts);
+  offline_debug::Application app("configs/robot.template.yaml", opts);
   app.init();
   app.spin();
 

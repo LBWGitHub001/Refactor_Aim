@@ -139,6 +139,11 @@ if(AUTO_AIM_WITH_ALGO)
   target_link_libraries(test_param_store PRIVATE tools)
   add_test(NAME test_param_store COMMAND test_param_store)
 
+  add_executable(test_planner_kskip tests/test_planner_kskip.cpp)
+  target_include_directories(test_planner_kskip PRIVATE ${CMAKE_SOURCE_DIR})
+  target_link_libraries(test_planner_kskip PRIVATE auto_aim::modules)
+  add_test(NAME test_planner_kskip COMMAND test_planner_kskip)
+
   if(TARGET calibrator)
     add_executable(test_calibrate tests/test_calibrate.cpp)
     target_include_directories(test_calibrate PRIVATE ${CMAKE_SOURCE_DIR})

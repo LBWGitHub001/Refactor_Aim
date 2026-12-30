@@ -37,7 +37,7 @@ using namespace std::chrono_literals;
 const std::string keys =
   "{help h usage ? |        | 输出命令行参数说明}"
   "{handeye e      |        | 开启手眼标定（接入云台四元数，标定板需保持静止）}"
-  "{config c       |        | 机器人配置文件路径（如 configs/sentry.yaml；--handeye 时默认 configs/sentry.yaml）}"
+  "{config c       |        | 机器人配置文件路径（默认 ~/.config/ckyf_auto_aim/robot.yaml）}"
   "{imu            | gimbal | 云台四元数来源: gimbal (串口 io::UartPort)}"
   "{recalib-cam    |        | 手眼模式下强制重标内参（默认复用 config 中已有内参）}"
   "{@config-path   |        | 可选位置参数：机器人配置文件路径（同 --config）}"

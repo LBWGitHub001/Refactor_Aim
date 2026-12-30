@@ -39,17 +39,17 @@ cmake --build build --target calibrate -j$(nproc)
 ### 模式 B：手眼外参标定（`--handeye`）
 
 ```bash
-# 默认复用 configs/sentry.yaml 中的内参与 R_gimbal2imubody，通过串口 io::UartPort 读四元数
-./build/calibration/calibrate --handeye --config=configs/sentry.yaml
+# 默认复用 ~/.config/ckyf_auto_aim/robot.yaml 中的内参与 R_gimbal2imubody，通过串口 io::UartPort 读四元数
+./build/calibration/calibrate --handeye --config=~/.config/ckyf_auto_aim/robot.yaml
 
 # 如需同时重新标定内参（至少 20 组样本）
-./build/calibration/calibrate --handeye --config=configs/sentry.yaml --recalib-cam
+./build/calibration/calibrate --handeye --config=~/.config/ckyf_auto_aim/robot.yaml --recalib-cam
 ```
 
 | 参数 | 说明 |
 |------|------|
 | `--handeye` / `-e` | 开启手眼标定（接入云台四元数，启用静止门控） |
-| `--config` / `-c` | 机器人 YAML 配置路径（`--handeye` 时默认 `configs/sentry.yaml`） |
+| `--config` / `-c` | 机器人 YAML 配置路径（`--handeye` 时默认 `~/.config/ckyf_auto_aim/robot.yaml`） |
 | `--imu` | 四元数来源：仅支持 `gimbal`（串口 `io::UartPort`） |
 | `--recalib-cam` | 手眼模式下强制重标内参（默认直接复用 config 中已有内参） |
 | `--test` | 无相机/无云台联调假数据源 |

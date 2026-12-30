@@ -23,8 +23,7 @@ struct __attribute__((packed)) FrameTail
 enum Recv_ID
 {
   GimbalMsg = 0x14,
-  ChassisMsg = 0x86,  // 旧固件的底盘加速度
-  ChassisAccMsg = 0x87,
+  ChassisAccMsg = 0x18,
   ReferenceMsg = 0x2F,
 };
 

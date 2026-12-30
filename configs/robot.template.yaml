@@ -137,7 +137,7 @@ fire_thresh_min: 0.003
 fire_thresh_max: 0.06
 
 max_yaw_acc: 50
-Q_yaw: [9e6, 0]
+Q_yaw: [5e5, 0]   # 适度刚度（ωn≈26.6 rad/s），抑制切板时刻预测时间微抖被放大为剧烈加速度跳变
 R_yaw: [1]
 
 max_pitch_acc: 100

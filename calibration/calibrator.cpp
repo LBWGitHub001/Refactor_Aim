@@ -655,7 +655,7 @@ bool Calibrator::write_yaml(const std::string & path) const
   std::ostringstream out;
   out << "# 标定结果（SAVE 写回；棋盘格参数也在此修改）\n";
   out << "# 仅内参：./build/calibrate\n";
-  out << "# 手眼标定：./build/calibrate --handeye --config=configs/sentry.yaml\n";
+  out << "# 手眼标定：./build/calibrate --handeye --config=~/.config/ckyf_auto_aim/robot.yaml\n";
   out << "# 用法见 calibration.md\n\n";
   out << "pattern_cols: " << pattern_size_.width << "\n";
   out << "pattern_rows: " << pattern_size_.height << "\n";

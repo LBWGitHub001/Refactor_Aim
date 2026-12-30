@@ -152,6 +152,22 @@ private:
     KSkipYawRef ref;
   };
 
+  struct SolverWorkSnapshot
+  {
+    Eigen::MatrixXd x;
+    Eigen::MatrixXd u;
+    Eigen::MatrixXd v;
+    Eigen::MatrixXd vnew;
+    Eigen::MatrixXd z;
+    Eigen::MatrixXd znew;
+    Eigen::MatrixXd g;
+    Eigen::MatrixXd y;
+
+    bool valid() const { return x.size() > 0; }
+    static SolverWorkSnapshot capture(const TinySolver * solver);
+    void restore(TinySolver * solver) const;
+  };
+
   double yaw_offset_ = 0.0;
   double pitch_offset_ = 0.0;
   double fire_thresh_ = 0.0035;
@@ -177,6 +193,7 @@ private:
   bool anchor_is_future_ = false;
   int prev_k_ = 1;
   double w_filt_ = 0.0;
+  bool k_skip_active_ = false;
   int shot_seq_ = 0;
   double lock_vyaw_sign_ = 0.0;
 
@@ -186,6 +203,7 @@ private:
   void setup_yaw_solver(const PlannerParams & params);
   void setup_pitch_solver(const PlannerParams & params);
   void clear_lock_state();
+  bool update_k_skip_active(int armor_num, double vyaw_eff);
   static void reset_solver_work(TinySolver * solver);
 
   double compute_base_dt(
@@ -203,6 +221,9 @@ private:
     Eigen::Matrix<double, 1, HORIZON - 1> & u_out, bool reset_work);
   KSkipEvalResult select_k_via_mpc(
     const ArmorTrajTable & table, const KSkipAnchor & anchor, double ref_base, double min_dist);
+  KSkipEvalResult solve_kskip_yaw(
+    const ArmorTrajTable & table, double vyaw_est, double ref_base, int closest_now,
+    double target_dist);
   Eigen::Matrix<double, 2, HORIZON> build_pitch_ref(
     const ArmorTrajTable & table, const std::vector<int> & active_plates,
     const std::vector<bool> & in_hold, double bullet_speed) const;

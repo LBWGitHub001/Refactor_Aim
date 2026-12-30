@@ -362,7 +362,7 @@ bool test_outlier_nis_gate()
 
 bool test_tact_assembly()
 {
-  const std::string cfg_path = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/auto_aim_pixel.yaml";
+  const std::string cfg_path = std::string(AUTO_AIM_SOURCE_DIR) + "/configs/robot.template.yaml";
   auto_aim_pixel::Application app(cfg_path);
   app.init();
   const std::string json = app.struct_for_view();

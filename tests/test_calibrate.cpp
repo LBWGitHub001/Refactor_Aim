@@ -351,12 +351,12 @@ int main()
     expect(preset_calib.size() == 0, "reset empties preset_calib samples");
   }
 
-  // 6. load_config_yaml 加载 configs/sentry.yaml
+  // 6. load_config_yaml 加载 configs/robot.template.yaml
   {
     sp_calibration::Calibrator cfg_calib;
     expect(
-      cfg_calib.load_config_yaml("configs/sentry.yaml", true),
-      "load_config_yaml loads configs/sentry.yaml");
+      cfg_calib.load_config_yaml("configs/robot.template.yaml", true),
+      "load_config_yaml loads configs/robot.template.yaml");
     expect(cfg_calib.has_preset_camera(), "load_config_yaml sets preset camera");
     expect(
       std::abs(cfg_calib.R_gimbal2imubody().determinant() - 1.0) < 1e-6,

@@ -70,7 +70,6 @@ struct UartRxDevice : tact::Device<Host>
     const auto chassis = [this](const io::ChassisToVision & msg) {
       inject_chassis(io::UartPort::make_chassis_state(msg));
     };
-    receiver.registerCallback(io::ChassisMsg, chassis);
     receiver.registerCallback(io::ChassisAccMsg, chassis);
     receiver.registerCallback(io::ReferenceMsg, [this](const io::ReferenceToVision & msg) {
       reference_bus.put(

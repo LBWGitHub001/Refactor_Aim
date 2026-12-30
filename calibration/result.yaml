@@ -1,6 +1,6 @@
 # 标定结果（SAVE 写回；棋盘格参数也在此修改）
 # 仅内参：camera_matrix / distort_coeffs；车上直接 ./build/calibration/calibrate
-# 手眼标定：./build/calibration/calibrate --handeye --config=configs/sentry.yaml
+# 手眼标定：./build/calibration/calibrate --handeye --config=~/.config/ckyf_auto_aim/robot.yaml
 # 用法见 calibration.md
 
 pattern_cols: 11

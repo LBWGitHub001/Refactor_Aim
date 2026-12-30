@@ -20,6 +20,31 @@ namespace auto_aim
 namespace
 {
 constexpr int kShootOffset = 2;
+constexpr int kLocalVelWindow = 3;
+constexpr int kYawWarmMaxIter = 50;
+constexpr int kYawColdMaxIter = 60;
+constexpr int kPitchMaxIter = 30;
+constexpr double kKSkipEnterWFilt = 3.5;
+constexpr double kKSkipEnterVyaw = 3.0;
+constexpr double kKSkipExitWFilt = 2.5;
+constexpr double kKSkipExitVyaw = 2.0;
+
+int wrap_plate_id(int id, int armor_num) { return ((id % armor_num) + armor_num) % armor_num; }
+
+struct SubstepBlend
+{
+  int idx = 0;
+  double weight = 0.0;
+};
+
+SubstepBlend compute_substep_blend(int i, double frac)
+{
+  const double f = std::clamp(frac, 0.0, 1.0);
+  if (f < 0.5) {
+    return {i - 1, 0.5 - f};
+  }
+  return {i, 1.5 - f};
+}
 
 double median_value(std::vector<double> & vals)
 {
@@ -32,9 +57,10 @@ double median_value(std::vector<double> & vals)
 template <typename RefRow>
 double compute_v0_median(const RefRow & ref, bool wrap_rad)
 {
+  const int n_local = std::min(kLocalVelWindow, HORIZON - 1);
   std::vector<double> steps;
-  steps.reserve(HORIZON - 1);
-  for (int i = 0; i < HORIZON - 1; ++i) {
+  steps.reserve(n_local);
+  for (int i = 0; i < n_local; ++i) {
     const double diff = ref(0, i + 1) - ref(0, i);
     steps.push_back((wrap_rad ? tools::limit_rad(diff) : diff) / DT);
   }
@@ -97,7 +123,48 @@ void Planner::reset_k_skip()
   clear_lock_state();
   prev_k_ = 1;
   w_filt_ = 0.0;
+  k_skip_active_ = false;
   lock_vyaw_sign_ = 0.0;
+}
+
+Planner::SolverWorkSnapshot Planner::SolverWorkSnapshot::capture(const TinySolver * solver)
+{
+  SolverWorkSnapshot snap;
+  if (!solver || !solver->work) return snap;
+  snap.x = solver->work->x;
+  snap.u = solver->work->u;
+  snap.v = solver->work->v;
+  snap.vnew = solver->work->vnew;
+  snap.z = solver->work->z;
+  snap.znew = solver->work->znew;
+  snap.g = solver->work->g;
+  snap.y = solver->work->y;
+  return snap;
+}
+
+void Planner::SolverWorkSnapshot::restore(TinySolver * solver) const
+{
+  if (!solver || !solver->work || !valid()) return;
+  solver->work->x = x;
+  solver->work->u = u;
+  solver->work->v = v;
+  solver->work->vnew = vnew;
+  solver->work->z = z;
+  solver->work->znew = znew;
+  solver->work->g = g;
+  solver->work->y = y;
+}
+
+bool Planner::update_k_skip_active(int armor_num, double vyaw_eff)
+{
+  if (!k_skip_enabled_ || armor_num <= 1) {
+    k_skip_active_ = false;
+  } else if (!k_skip_active_ && w_filt_ >= kKSkipEnterWFilt && std::abs(vyaw_eff) >= kKSkipEnterVyaw) {
+    k_skip_active_ = true;
+  } else if (k_skip_active_ && (w_filt_ <= kKSkipExitWFilt || std::abs(vyaw_eff) <= kKSkipExitVyaw)) {
+    k_skip_active_ = false;
+  }
+  return k_skip_active_;
 }
 
 void Planner::reset_solver_work(TinySolver * solver)
@@ -264,6 +331,21 @@ Planner::KSkipYawRef Planner::build_kskip_yaw_ref(
       out.lock_mask[i] = std::abs(table.alpha[p][i]) <= lock_alpha_rad_;
       out.active_plates[i] = p;
     }
+    // 亚步长切板防混叠（CELL W=1）：在最近板切换采样点处按连续交点分数线性混合
+    for (int i = 1; i < HORIZON; ++i) {
+      if (table.closest_id[i] != table.closest_id[i - 1]) {
+        const int p0 = table.closest_id[i - 1];
+        const int p1 = table.closest_id[i];
+        const double g0 = table.dist[p0][i - 1] - table.dist[p1][i - 1];
+        const double g1 = table.dist[p0][i] - table.dist[p1][i];
+        const double denom = g1 - g0;
+        const double frac = (denom > 1e-12) ? (-g0 / denom) : 0.5;
+        const SubstepBlend b = compute_substep_blend(i, frac);
+        const double y0 = tools::limit_rad(table.azim[p0][b.idx] - ref_base);
+        const double y1 = tools::limit_rad(table.azim[p1][b.idx] - ref_base);
+        out.yaw_ref(0, b.idx) = y0 + b.weight * tools::limit_rad(y1 - y0);
+      }
+    }
     return out;
   }
 
@@ -287,38 +369,64 @@ Planner::KSkipYawRef Planner::build_kskip_yaw_ref(
     t_center_prev = -alpha_prev_u / w_eff;
   }
 
+  struct CycleSample
+  {
+    int plate_id = 0;
+    double yaw_rel = 0.0;
+    bool lock = false;
+    bool hold = false;
+  };
+
+  auto eval_cycle_sample = [&](int idx, int m_val) -> CycleSample {
+    const double t_i = (idx - HALF_HORIZON) * DT;
+    const bool use_prev = (m_val == -1 && anchor.prev_plate_id.has_value());
+    const int p_m = use_prev ? *anchor.prev_plate_id
+                             : wrap_plate_id(anchor.plate_id + m_val * step, armor_num);
+    const double t_c_m = use_prev ? t_center_prev : (t_center_0 + m_val * t_cycle);
+    const double alpha_m = w_eff * (t_i - t_c_m);
+
+    if (std::abs(alpha_m) <= 0.5 * M_PI) {
+      return {
+        p_m, tools::limit_rad(table.azim[p_m][idx] - ref_base),
+        std::abs(table.alpha[p_m][idx]) <= lock_alpha_rad_, false};
+    }
+
+    const double alpha_clamp = (alpha_m > 0.0) ? (0.5 * M_PI) : (-0.5 * M_PI);
+    const double los_i = table.center_azim[idx];
+    const double cx = table.center_xyz[idx].x();
+    const double cy = table.center_xyz[idx].y();
+    const double r_p = table.r_plate[p_m];
+    const double tx = cx - r_p * std::cos(los_i + alpha_clamp);
+    const double ty = cy - r_p * std::sin(los_i + alpha_clamp);
+    const double az = tools::limit_rad(std::atan2(ty, tx) + yaw_offset_);
+    return {p_m, tools::limit_rad(az - ref_base), false, true};
+  };
+
+  std::array<int, HORIZON> m_arr{};
   for (int i = 0; i < HORIZON; ++i) {
     const double t_i = (i - HALF_HORIZON) * DT;
     const int m = static_cast<int>(std::llround((t_i - t_center_0) / t_cycle));
-    int p_m = 0;
-    double t_c_m = 0.0;
-    if (m == -1 && anchor.prev_plate_id.has_value()) {
-      p_m = *anchor.prev_plate_id;
-      t_c_m = t_center_prev;
-    } else {
-      p_m = ((anchor.plate_id + m * step) % armor_num + armor_num) % armor_num;
-      t_c_m = t_center_0 + m * t_cycle;
-    }
+    m_arr[i] = m;
+    const CycleSample s = eval_cycle_sample(i, m);
+    out.active_plates[i] = s.plate_id;
+    out.yaw_ref(0, i) = s.yaw_rel;
+    out.lock_mask[i] = s.lock;
+    out.in_hold[i] = s.hold;
+  }
 
-    const double alpha_m = w_eff * (t_i - t_c_m);
-    out.active_plates[i] = p_m;
-    double az = 0.0;
-    if (std::abs(alpha_m) <= 0.5 * M_PI) {
-      az = table.azim[p_m][i];
-      out.lock_mask[i] = std::abs(table.alpha[p_m][i]) <= lock_alpha_rad_;
-    } else {
-      const double alpha_clamp = (alpha_m > 0.0) ? (0.5 * M_PI) : (-0.5 * M_PI);
-      const double los_i = table.center_azim[i];
-      const double cx = table.center_xyz[i].x();
-      const double cy = table.center_xyz[i].y();
-      const double r_p = table.r_plate[p_m];
-      const double tx = cx - r_p * std::cos(los_i + alpha_clamp);
-      const double ty = cy - r_p * std::sin(los_i + alpha_clamp);
-      az = tools::limit_rad(std::atan2(ty, tx) + yaw_offset_);
-      out.lock_mask[i] = false;
-      out.in_hold[i] = true;
+  // 亚步长切板防混叠（CELL W=1）：在周期边界切换采样点处按连续相位交点分数线性混合
+  for (int i = 1; i < HORIZON; ++i) {
+    if (std::abs(m_arr[i] - m_arr[i - 1]) == 1) {
+      const double u0 = (((i - 1) - HALF_HORIZON) * DT - t_center_0) / t_cycle;
+      const double u1 = ((i - HALF_HORIZON) * DT - t_center_0) / t_cycle;
+      const double m_mid = 0.5 * (m_arr[i - 1] + m_arr[i]);
+      const double du = u1 - u0;
+      const double frac = (std::abs(du) > 1e-12) ? ((m_mid - u0) / du) : 0.5;
+      const SubstepBlend b = compute_substep_blend(i, frac);
+      const double y0 = eval_cycle_sample(b.idx, m_arr[i - 1]).yaw_rel;
+      const double y1 = eval_cycle_sample(b.idx, m_arr[i]).yaw_rel;
+      out.yaw_ref(0, b.idx) = y0 + b.weight * tools::limit_rad(y1 - y0);
     }
-    out.yaw_ref(0, i) = tools::limit_rad(az - ref_base);
   }
   return out;
 }
@@ -337,6 +445,7 @@ void Planner::solve_yaw_for_ref(
 
   yaw_solver_->work->Xref.row(0) = yaw_ref;
   yaw_solver_->work->Xref.row(1).setZero();
+  yaw_solver_->settings->max_iter = reset_work ? kYawColdMaxIter : kYawWarmMaxIter;
   tiny_solve(yaw_solver_);
 
   x_out = yaw_solver_->work->x;
@@ -355,6 +464,8 @@ Planner::KSkipEvalResult Planner::select_k_via_mpc(
   double best_cost = 1e18;
   KSkipEvalResult best;
   KSkipEvalResult fallback_k1;
+  SolverWorkSnapshot best_work;
+  SolverWorkSnapshot fallback_k1_work;
 
   for (int k = 1; k <= armor_num; ++k) {
     KSkipEvalResult cand;
@@ -363,6 +474,7 @@ Planner::KSkipEvalResult Planner::select_k_via_mpc(
     solve_yaw_for_ref(cand.ref.yaw_ref, cand.x_yaw, cand.u_yaw, true);
     if (k == 1) {
       fallback_k1 = cand;
+      fallback_k1_work = SolverWorkSnapshot::capture(yaw_solver_);
     }
 
     std::vector<int> s_idx;
@@ -401,10 +513,102 @@ Planner::KSkipEvalResult Planner::select_k_via_mpc(
       has_best = true;
       best_cost = cost;
       best = std::move(cand);
+      best_work = SolverWorkSnapshot::capture(yaw_solver_);
     }
   }
 
-  return has_best ? best : fallback_k1;
+  if (has_best) {
+    best_work.restore(yaw_solver_);
+    return best;
+  }
+  fallback_k1_work.restore(yaw_solver_);
+  return fallback_k1;
+}
+
+Planner::KSkipEvalResult Planner::solve_kskip_yaw(
+  const ArmorTrajTable & table, double vyaw_est, double ref_base, int closest_now,
+  double target_dist)
+{
+  const int armor_num = table.armor_num;
+  KSkipEvalResult yaw_res;
+
+  if (!update_k_skip_active(armor_num, table.vyaw_eff)) {
+    clear_lock_state();
+    prev_k_ = 1;
+    yaw_res.k_skip = 1;
+    yaw_res.ref = build_kskip_yaw_ref(table, 1, {closest_now, std::nullopt, false}, ref_base);
+    solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
+    return yaw_res;
+  }
+
+  if (locked_plate_id_.has_value() && lock_vyaw_sign_ * vyaw_est < -1.0) {
+    clear_lock_state();
+  }
+
+  bool solved_here = false;
+  bool boundary_triggered = false;
+
+  if (!locked_plate_id_.has_value() || *locked_plate_id_ >= armor_num) {
+    locked_plate_id_ = closest_now;
+    prev_plate_id_.reset();
+    anchor_is_future_ = false;
+    lock_vyaw_sign_ = (vyaw_est >= 0.0) ? 1.0 : -1.0;
+    shot_seq_++;
+    boundary_triggered = true;
+  } else {
+    const double cur_alpha = table.alpha[*locked_plate_id_][HALF_HORIZON];
+    if (anchor_is_future_ && std::abs(cur_alpha) <= 0.5 * M_PI) {
+      anchor_is_future_ = false;
+    }
+    if (prev_plate_id_.has_value() && std::abs(cur_alpha) <= 0.5 * M_PI) {
+      prev_plate_id_.reset();
+    }
+
+    if (
+      !anchor_is_future_ &&
+      ((vyaw_est > 0.0 && cur_alpha > lock_alpha_rad_) ||
+       (vyaw_est < 0.0 && cur_alpha < -lock_alpha_rad_))) {
+      const int exiting_plate = *locked_plate_id_;
+      yaw_res =
+        select_k_via_mpc(table, {exiting_plate, std::nullopt, false}, ref_base, target_dist);
+      prev_k_ = yaw_res.k_skip;
+      if (yaw_res.k_skip > 1) {
+        const int step = (vyaw_est > 0.0) ? -yaw_res.k_skip : yaw_res.k_skip;
+        prev_plate_id_ = exiting_plate;
+        locked_plate_id_ = wrap_plate_id(exiting_plate + step, armor_num);
+        anchor_is_future_ = true;
+        shot_seq_++;
+      } else {
+        // 保持锁板状态并推进到下一块迎面而来的装甲板，避免 k=1 时每帧 reset 触发冷启动死循环
+        const int step_1 = (vyaw_est > 0.0) ? -1 : 1;
+        locked_plate_id_ = wrap_plate_id(exiting_plate + step_1, armor_num);
+        prev_plate_id_.reset();
+        anchor_is_future_ = false;
+        shot_seq_++;
+      }
+      solved_here = true;
+    }
+  }
+
+  if (boundary_triggered) {
+    yaw_res = select_k_via_mpc(
+      table, {*locked_plate_id_, prev_plate_id_, anchor_is_future_}, ref_base, target_dist);
+    prev_k_ = yaw_res.k_skip;
+    if (yaw_res.k_skip <= 1) {
+      // 保持当前板锁定，避免每帧重新进入 boundary_triggered
+      locked_plate_id_ = closest_now;
+      prev_plate_id_.reset();
+      anchor_is_future_ = false;
+    }
+  } else if (!solved_here) {
+    yaw_res.k_skip = prev_k_;
+    const int anchor_id = locked_plate_id_.value_or(closest_now);
+    yaw_res.ref = build_kskip_yaw_ref(
+      table, yaw_res.k_skip, {anchor_id, prev_plate_id_, anchor_is_future_}, ref_base);
+    solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
+  }
+
+  return yaw_res;
 }
 
 Eigen::Matrix<double, 2, HORIZON> Planner::build_pitch_ref(
@@ -528,73 +732,8 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
     return {false};
   }
 
-  KSkipEvalResult yaw_res;
-  if (!k_skip_enabled_ || armor_num <= 1 || w_filt_ < 1.5 || std::abs(table.vyaw_eff) < 1.5) {
-    clear_lock_state();
-    prev_k_ = 1;
-    yaw_res.k_skip = 1;
-    yaw_res.ref = build_kskip_yaw_ref(table, 1, {closest_now, std::nullopt, false}, ref_base);
-    solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
-  } else {
-    if (locked_plate_id_.has_value() && lock_vyaw_sign_ * vyaw_est < -1.0) {
-      clear_lock_state();
-    }
-
-    bool solved_here = false;
-    bool boundary_triggered = false;
-
-    if (!locked_plate_id_.has_value() || *locked_plate_id_ >= armor_num) {
-      locked_plate_id_ = closest_now;
-      prev_plate_id_.reset();
-      anchor_is_future_ = false;
-      lock_vyaw_sign_ = (vyaw_est >= 0.0) ? 1.0 : -1.0;
-      shot_seq_++;
-      boundary_triggered = true;
-    } else {
-      const double cur_alpha = table.alpha[*locked_plate_id_][HALF_HORIZON];
-      if (anchor_is_future_ && std::abs(cur_alpha) <= 0.5 * M_PI) {
-        anchor_is_future_ = false;
-      }
-      if (prev_plate_id_.has_value() && std::abs(cur_alpha) <= 0.5 * M_PI) {
-        prev_plate_id_.reset();
-      }
-
-      if (
-        !anchor_is_future_ &&
-        ((vyaw_est > 0.0 && cur_alpha > lock_alpha_rad_) ||
-         (vyaw_est < 0.0 && cur_alpha < -lock_alpha_rad_))) {
-        const int exiting_plate = *locked_plate_id_;
-        yaw_res =
-          select_k_via_mpc(table, {exiting_plate, std::nullopt, false}, ref_base, target_dist);
-        prev_k_ = yaw_res.k_skip;
-        if (yaw_res.k_skip > 1) {
-          const int step = (vyaw_est > 0.0) ? -yaw_res.k_skip : yaw_res.k_skip;
-          prev_plate_id_ = exiting_plate;
-          locked_plate_id_ = ((exiting_plate + step) % armor_num + armor_num) % armor_num;
-          anchor_is_future_ = true;
-          shot_seq_++;
-        } else {
-          clear_lock_state();
-        }
-        solved_here = true;
-      }
-    }
-
-    if (boundary_triggered) {
-      yaw_res = select_k_via_mpc(
-        table, {*locked_plate_id_, prev_plate_id_, anchor_is_future_}, ref_base, target_dist);
-      prev_k_ = yaw_res.k_skip;
-      if (yaw_res.k_skip <= 1) {
-        clear_lock_state();
-      }
-    } else if (!solved_here) {
-      yaw_res.k_skip = prev_k_;
-      const int anchor_id = locked_plate_id_.value_or(closest_now);
-      yaw_res.ref = build_kskip_yaw_ref(
-        table, yaw_res.k_skip, {anchor_id, prev_plate_id_, anchor_is_future_}, ref_base);
-      solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
-    }
-  }
+  const KSkipEvalResult yaw_res =
+    solve_kskip_yaw(table, vyaw_est, ref_base, closest_now, target_dist);
 
   Eigen::Matrix<double, 2, HORIZON> pitch_ref;
   try {
@@ -794,7 +933,7 @@ void Planner::setup_yaw_solver(const PlannerParams & params)
   Eigen::MatrixXd u_max = Eigen::MatrixXd::Constant(1, HORIZON - 1, max_yaw_acc);
   tiny_set_bound_constraints(yaw_solver_, x_min, x_max, u_min, u_max);
 
-  yaw_solver_->settings->max_iter = 25;
+  yaw_solver_->settings->max_iter = kYawWarmMaxIter;
 }
 
 void Planner::setup_pitch_solver(const PlannerParams & params)
@@ -813,7 +952,7 @@ void Planner::setup_pitch_solver(const PlannerParams & params)
   Eigen::MatrixXd u_max = Eigen::MatrixXd::Constant(1, HORIZON - 1, max_pitch_acc);
   tiny_set_bound_constraints(pitch_solver_, x_min, x_max, u_min, u_max);
 
-  pitch_solver_->settings->max_iter = 10;
+  pitch_solver_->settings->max_iter = kPitchMaxIter;
 }
 
 Eigen::Matrix<double, 2, 1> Planner::compute_aim(

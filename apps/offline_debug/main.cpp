@@ -39,7 +39,7 @@ bool parse_resize(const std::string & spec, int & w, int & h)
 
 int main(int argc, char ** argv)
 {
-  std::string config_path = "configs/sentry_src.yaml";
+  std::string config_path = "configs/robot.template.yaml";
   modules::RlogReplayOptions replay;
   int positional = 0;
 

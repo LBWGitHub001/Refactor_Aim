@@ -26,7 +26,7 @@ using AppBase = tact::Application<
 struct Application : AppBase
 {
   /// @param path 配置文件路径，或带换行的 YAML 文本
-  explicit Application(std::string path = "configs/sentry_src.yaml")
+  explicit Application(std::string path = "configs/robot.template.yaml")
   : AppBase(tact::componentArgs<modules::Parameters>(std::move(path)))
   {
   }
