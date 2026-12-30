@@ -49,11 +49,6 @@ void ArmorTracker::run()
   last_q_time = filtered.image.timestamp;
   last_q = pose ? pose->q : Eigen::Quaterniond::Identity();
   TrackFrame out = tracker.apply(filtered, pose);
-  nlohmann::json debug;
-  debug["ekf_x"] = out.target.value().ekf().x[0];
-  debug["ekf_y"] = out.target.value().ekf().x[1];
-  debug["ekf_z"] = out.target.value().ekf().x[2];
-  omniscope::plot(debug);
   if (track_viz_bus_.bound() && pose.has_value()) {
     TrackVizFrame viz;
     viz.ref = FrameRef{
