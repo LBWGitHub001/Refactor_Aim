@@ -12,6 +12,7 @@ void PixelArmorDetector::run()
   auto raw = yolo.apply(frame->img);
   auto armors = post.apply(yolo.model.get(), std::move(raw), frame->id);
   PixelArmorFrame out = frontend.apply(*frame, std::move(armors));
+  out.detect_fps = update_detect_fps();
   this->template send<"PixelArmorObservations">(std::move(out));
 }
 

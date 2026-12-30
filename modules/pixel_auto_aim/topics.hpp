@@ -21,6 +21,7 @@ struct PixelArmorFrame
   std::list<auto_aim::Armor> raw_armors;
   std::vector<pixel_auto_aim::PixelArmor2d> armors;
   std::vector<pixel_auto_aim::PixelLightbar2d> lightbars;
+  double detect_fps = 0.0;
 };
 
 }  // namespace modules

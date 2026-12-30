@@ -18,6 +18,7 @@ struct ArmorFrame
 {
   ImageFrame image;
   std::list<auto_aim::Armor> armors;
+  double detect_fps = 0.0;
 };
 
 }  // namespace modules
