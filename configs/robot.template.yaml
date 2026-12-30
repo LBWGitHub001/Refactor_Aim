@@ -1,8 +1,8 @@
-#enemy_color: "red"
-enemy_color: "blue"
+enemy_color: "red"
+#enemy_color: "blue"
 
 #####-----神经网络参数-----#####
-yolo_name: tup
+yolo_name: yolov5
 classify_model: assets/tiny_resnet.onnx
 yolo11_model_path: assets/yolo11.xml
 yolov8_model_path: assets/yolov8.xml
@@ -34,7 +34,7 @@ max_rectangular_error: 25 # degree
 
 #####-----tracker参数-----#####
 min_detect_count: 5
-max_temp_lost_count: 15
+max_temp_lost_count: 20
 outpost_max_temp_lost_count: 75
 
 #####-----EKF参数-----#####
@@ -42,31 +42,29 @@ ekf:
   enable_ego_acc: true  # 仅传入底盘数据的 waggle 使用
   m_ax: 10.0  # 世界系水平补偿方差 (m/s²)²
   m_ay: 10.0
-  q_xyz_acc_var: 15.0
-  q_yaw_acc_var: 48.0
-  r_yaw: 3.0e-5
-  r_pitch: 3.0e-5
-  r_dist_base: 1.4e-1
-  r_angle_base: 1.4e-1
-  blur_dist_k: 24.0
-  blur_dist_yaw_ratio: 0.50
-  blur_ang_k: 0.0055
-  r_dist_k: 1.334e-4
-  r_yaw_adaptive_factor: 50.0
+  q_yaw_acc_var: 48.0    # 角加速度方差（兼顾高加速变速小陀螺响应与平稳期抑制）
+  r_yaw: 1.2e-5          # 平稳期视线 yaw 观测噪声方差 [rad^2]（快扫期由 blur_ang_k 动态抬升）
+  r_pitch: 3.0e-5        # 平稳期视线 pitch 观测噪声方差 [rad^2]（快扫期由 blur_ang_k 动态抬升）
+  r_dist_base: 1.5e-1    # 1.5m 正对距离观测基准方差 [m^2]（随 d^2、斜视角与运动模糊自适应放大）
+  r_angle_base: 5.0e-2   # 装甲板朝向角观测基准方差 [rad^2]
+  blur_dist_k: 24.0      # 云台快扫测距退化系数（blur_d = k * d^2 * T_exp * omega_eff，与装甲板尺寸无关）
+  blur_dist_yaw_ratio: 0.50  # yaw 角速度对测距模糊的等效权重（相对 pitch）
+  blur_ang_k: 0.0055     # 云台快扫视线角观测退化系数 [s]（omega_yaw / omega_pitch 越大越降权）
+
+  # CV + Singer-CA 交互多模型
   imm:
-    enabled: true
-    q_xyz: 0.02
-    q_jerk: 170.0
-    q_yaw_ca: 48.0
-    pi_cv: 0.96
-    pi_ca: 0.955
-    mu_cv: 0.6
-    p0_accel: 20.0
-    ca_tau: 0.30
-    ca_tau_pred: 0.10
-    use_lik_r: false
-    huber_k: 2.7
-    accel_retention: 1.0
+    q_xyz: 0.02          # CV 稳态过程噪声（稳住静止/匀速，并拉开折返瞬间与 CA 的似然对比度）
+    q_jerk: 170.0        # Singer-CA 机动支路加加速度方差 [m^2/s^5]
+    q_yaw_ca: 48.0       # CA 支路角加速度方差
+    pi_cv: 0.96          # 80Hz 名义自保留概率（对称先验，防止 5m 大 R 下静止靶卡死在 CA）
+    pi_ca: 0.955         # 80Hz 机动自保留概率（适度驻留，折返结束更快回归 CV）
+    mu_cv: 0.6           # 初始稳态先验权重
+    p0_accel: 20.0       # CV->CA 切入机动时的水平加速度先验方差 [(m/s^2)^2]
+    ca_tau: 0.30         # 滤波内 Singer 加速度相关时间常数 [s]
+    ca_tau_pred: 0.10    # 提前量外推阻尼时间常数 [s]（抑制急停/折返过冲）
+    use_lik_r: false     # 保持 false（当前硬编码 R_lik=1e-4 过大）
+    huber_k: 2.7         # 逐分量 Huber 离群阈值 [sigma]（测距/朝向采用重降权抑制多帧连续模糊）
+    accel_retention: 1.0 # CV->CA 混合加速度保留系数
 
   outpost:
     radius: 0.2765
@@ -83,58 +81,55 @@ ekf:
     armor_num: 4
     p0: [0.25, 16, 0.25, 16, 0.25, 16, 0.4, 100, 0.004, 0.004, 0.004, 0.004, 0.010, 0.010, 0.010]
 
+  # 前哨站 3 档统计定锚参数
   outpost_jump:
     enabled: true
     anchor_min_count: 5
     anchor_sigma_gate: 3.0
 
 #####-----aimer参数-----#####
-yaw_offset: 0 # degree -2.5
-pitch_offset: 1 # degree 2
+yaw_offset: 0.1 # degree -2.5
+pitch_offset: 0.83 # degree
 comming_angle: 55 # degree
 leaving_angle: 20 # degree
 decision_speed: 7 # rad/s
-high_speed_delay_time: 0.04 # s
+high_speed_delay_time: 0.02 # s
 low_speed_delay_time: 0.04 # s planner use this value
-feeder_delay_time: 0.04 # s 拨弹盘响应延迟
+feeder_delay_time: 0.00 # s 拨弹盘响应延迟（加到 planner 的飞行时间中）
 
 #####-----shooter参数-----#####
 first_tolerance: 3 # 近距离射击容差，degree
 second_tolerance: 2 # 远距离射击容差，degree
-judge_distance: 2 #距离判断阈值
+judge_distance: 2 # 距离判断阈值
 auto_fire: true # 是否由自瞄控制射击
 
 camera_name: "hikCamera"
-exposure_ms: 4
-gain: 10
+exposure_ms: 6
+gain: 16
 vid_pid: "2bdf:0001"
 
-#  1  0  0
-#  0  1  0
-#  0  0  1
 #####-----工业相机标定参数-----#####
 R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
-# 重投影误差: 0.1833px
-camera_matrix: [1818.2616078589235, 0.0, 703.8607727723271, 0.0, 1816.5751262244844, 570.2397898080102, 0.0, 0.0, 1.0]
+camera_matrix: [3575.787734526443, 0.0, 682.9407442870572, 0.0, 3570.966976015051, 549.4718958231554, 0.0, 0.0, 1.0]
 
-distort_coeffs: [-0.08283172203391537, 0.1751866754713143, -0.0003758661939308277, 3.2330374061035256e-05, 0.0]
-# 相机同理想情况的偏角: yaw-1.11 pitch0.01 roll-0.06 degree
-# 标定板到世界坐标系原点的水平距离: 1.20 m
-# 标定板同竖直摆放时的偏角: yaw123.89 pitch14.05 roll-0.86 degree
-R_camera2gimbal: [0,0,1,-1,0,0,0,-1,0]
-t_camera2gimbal: [0.18089617453251859, 0.0038468007459533785, 0.094139945222010288]
+distort_coeffs: [-0.04626343767442081, 0.06208929773249781, -0.00015203519997432995, -0.0020424694254222745, 0.0]
+
+# 基于 immTest/newlogs 全部 12 份实车 log 的 2D 4-DOF BA 外参反演:
+R_camera2gimbal: [0.00038061, -0.04234054, 0.99910316, -0.99995960, -0.00898901, 0.00000000, 0.00898094, -0.99906280, -0.04234225]
+t_camera2gimbal: [0.12412617453251859, -0.0338468007459533785, 0.03759945222010288]
 
 #####-----UART 参数-----#####
 com_port: "/dev/ttyACM0"
 baud_rate: 115200
+imu_fixed_offset_ms: 3.71       # 硬件链路固定延迟 [ms]（不含半曝光）
+imu_auto_half_exposure: true    # 自动叠加 0.5 * exposure_ms（换曝光时间无需重标）
 
 #####-----planner-----#####
-fire_thresh: 0.0035
-fire_thresh_linear: 0.04
-fire_dist_min: 0.5
+fire_thresh_linear: 0.050
+fire_dist_min: 1.0
 fire_thresh_min: 0.003
-fire_thresh_max: 0.06
+fire_thresh_max: 0.08
 
 max_yaw_acc: 50
 Q_yaw: [5e5, 0]   # 适度刚度（ωn≈26.6 rad/s），抑制切板时刻预测时间微抖被放大为剧烈加速度跳变

@@ -119,7 +119,7 @@ int main()
       target.string(), tpl.string(), baks.back(), backups.string(), 3);
     assert(res.ok);
     const std::string restored = read_all(target);
-    assert(restored.find("yaw_offset: 0 # degree -2.5") != std::string::npos);
+    assert(restored.find("yaw_offset: 0.1 # degree -2.5") != std::string::npos);
     std::printf("[PASS] restore backup works\n");
   }
 

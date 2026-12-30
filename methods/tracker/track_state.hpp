@@ -24,10 +24,6 @@ struct EkfParams
   double r_dist_base = 1.4e-1;  ///< 1.5m 正对距离观测基准方差
   double r_angle_base = 1.4e-1; ///< 装甲板朝向角观测基准方差
 
-  // 兼容旧配置的字段（新自适应噪声由 blur_* 与 r_dist_base/r_angle_base 驱动）
-  double r_dist_k = -1.0;
-  double r_yaw_adaptive_factor = 50.0;
-
   // CV + Singer-CA IMM（始终启用）
   double imm_q_jerk = 170.0;
   double imm_q_xyz = 0.02;

@@ -118,8 +118,6 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
   out.ekf.r_pitch = param<double>(table, "ekf.r_pitch");
   out.ekf.r_dist_base = param<double>(table, "ekf.r_dist_base");
   out.ekf.r_angle_base = param_or<double>(table, "ekf.r_angle_base", out.ekf.r_angle_base);
-  out.ekf.r_dist_k = param_or<double>(table, "ekf.r_dist_k", -1.0);
-  out.ekf.r_yaw_adaptive_factor = param_or<double>(table, "ekf.r_yaw_adaptive_factor", 50.0);
 
   out.ekf.blur_exposure_s = param_or<double>(table, "exposure_ms", 4.0) * 1e-3;
   out.ekf.blur_dist_k = param_or<double>(table, "ekf.blur_dist_k", out.ekf.blur_dist_k);
@@ -129,9 +127,6 @@ inline auto_aim::TrackParams assemble_track(const ParamTable & table)
 
   out.ekf.imm_q_jerk = param_or<double>(table, "ekf.imm.q_jerk", out.ekf.imm_q_jerk);
   out.ekf.imm_q_xyz = param_or<double>(table, "ekf.imm.q_xyz", out.ekf.imm_q_xyz);
-  if (out.ekf.imm_q_xyz <= 0.0) {
-    out.ekf.imm_q_xyz = param_or<double>(table, "ekf.q_xyz_acc_var", 0.02);
-  }
   out.ekf.imm_q_yaw_ca = param_or<double>(table, "ekf.imm.q_yaw_ca", out.ekf.imm_q_yaw_ca);
   out.ekf.imm_pi_cv = param_or<double>(table, "ekf.imm.pi_cv", out.ekf.imm_pi_cv);
   out.ekf.imm_pi_ca = param_or<double>(table, "ekf.imm.pi_ca", out.ekf.imm_pi_ca);
