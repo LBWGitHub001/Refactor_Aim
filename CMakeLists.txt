@@ -134,6 +134,11 @@ if(AUTO_AIM_WITH_ALGO)
   target_compile_definitions(test_rlog_source PRIVATE AUTO_AIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_test(NAME test_rlog_source COMMAND test_rlog_source)
 
+  add_executable(test_param_store tests/test_param_store.cpp)
+  target_include_directories(test_param_store PRIVATE ${CMAKE_SOURCE_DIR})
+  target_link_libraries(test_param_store PRIVATE tools)
+  add_test(NAME test_param_store COMMAND test_param_store)
+
   if(TARGET calibrator)
     add_executable(test_calibrate tests/test_calibrate.cpp)
     target_include_directories(test_calibrate PRIVATE ${CMAKE_SOURCE_DIR})

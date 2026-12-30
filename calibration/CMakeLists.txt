@@ -16,7 +16,3 @@ if(TARGET OmniScope::Cpp)
     target_compile_definitions(calibrate PRIVATE AUTO_AIM_WITH_IO=1)
   endif()
 endif()
-
-add_executable(split_video split_video.cpp)
-target_include_directories(split_video PRIVATE ${CMAKE_SOURCE_DIR})
-target_link_libraries(split_video PRIVATE tools fmt::fmt ${OpenCV_LIBS})

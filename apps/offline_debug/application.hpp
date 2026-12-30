@@ -62,10 +62,10 @@ using AppBase = tact::Application<
 struct Application : AppBase
 {
   explicit Application(
-    std::string config_path = "configs/sentry_src.yaml",
+    std::string config_path = "configs/robot.template.yaml",
     modules::RlogReplayOptions replay = {})
   : AppBase(
-      tact::componentArgs<modules::Parameters>(std::move(config_path)),
+      tact::componentArgs<modules::Parameters>(std::move(config_path), false),
       tact::componentArgs<modules::RlogSource>(std::move(replay)))
   {
   }

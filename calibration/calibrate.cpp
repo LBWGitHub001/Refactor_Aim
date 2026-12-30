@@ -23,6 +23,7 @@
 #include "calibration/calibrator.hpp"
 #include "calibration/exiter.hpp"
 #include "calibration/test_feed.hpp"
+#include "modules/params/param_store.hpp"
 #include "tools/math_tools.hpp"
 #include "tools/yaml.hpp"
 
@@ -400,9 +401,14 @@ int main(int argc, char * argv[])
   const bool recalib_cam = cli.has("recalib-cam");
   std::string config_path = cli.get<std::string>("config");
   if (config_path.empty()) config_path = cli.get<std::string>("@config-path");
-  if (config_path.empty() && handeye_mode) config_path = "configs/sentry.yaml";
-  const std::string imu_source = cli.get<std::string>("imu");
   const bool test_feed = cli.has("test");
+  const std::string imu_source = cli.get<std::string>("imu");
+  if (config_path.empty()) {
+    config_path =
+      test_feed ? tools::default_template_path() : tools::default_robot_config_path();
+  } else {
+    config_path = tools::expand_home(config_path);
+  }
 
   init_remote_logger(test_feed);
   tools::Exiter exiter;
@@ -549,7 +555,42 @@ int main(int argc, char * argv[])
     if (!host_time.empty()) calib.set_calibrated_at(host_time);
 
     const bool saved = calib.save_yaml();
-    if (saved) {
+    bool wrote_robot_cfg = false;
+    if (!test_feed && !config_path.empty() && calib.has_camera()) {
+      auto format_flow = [](const cv::Mat & m) {
+        std::string s = "[";
+        const int total = m.rows * m.cols;
+        const double * ptr = m.ptr<double>();
+        for (int i = 0; i < total; ++i) {
+          if (i > 0) s += ", ";
+          s += fmt::format("{:.16g}", ptr[i]);
+        }
+        s += "]";
+        return s;
+      };
+      std::vector<std::pair<std::string, std::string>> updates = {
+        {"camera_matrix", format_flow(calib.camera().camera_matrix)},
+        {"distort_coeffs", format_flow(calib.camera().distort_coeffs)},
+      };
+      if (handeye_mode && calib.has_handeye()) {
+        updates.emplace_back("R_camera2gimbal", format_flow(calib.handeye().R_camera2gimbal));
+        updates.emplace_back("t_camera2gimbal", format_flow(calib.handeye().t_camera2gimbal));
+      }
+      const auto patch_res = modules::param_store::patch_keys_safely(
+        tools::project_path(config_path), tools::default_template_path(), updates,
+        tools::default_robot_backup_dir(), 20);
+      wrote_robot_cfg = patch_res.ok;
+      if (!patch_res.ok) {
+        omniscope::log(
+          "ERROR", "direct writeback to '{}' failed: {}", config_path, patch_res.error);
+      } else {
+        omniscope::log("INFO", "direct writeback to '{}' succeeded", config_path);
+      }
+    }
+    if (wrote_robot_cfg) {
+      hint = fmt::format("saved to {} ({})", config_path, calib.calibrated_at());
+      omniscope::log("INFO", "{}", hint);
+    } else if (saved) {
       hint = fmt::format("saved {} ({})", calib.result_path(), calib.calibrated_at());
       omniscope::log("INFO", "{}", hint);
     } else {

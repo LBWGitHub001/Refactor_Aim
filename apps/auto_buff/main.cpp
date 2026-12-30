@@ -1,5 +1,5 @@
 #include "application.hpp"
-#include "tact/component/config_path.hpp"
+#include "tools/yaml.hpp"
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
 #include <omniscope/omniscope.hpp>
@@ -7,7 +7,7 @@
 
 int main(int argc, char ** argv)
 {
-  const auto path = tact::config_path(argc, argv, "");
+  const auto path = tools::resolve_app_config_path(argc, argv, tools::default_robot_config_path());
   if (path.empty()) return 0;
 
   {
