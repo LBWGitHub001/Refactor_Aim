@@ -181,23 +181,27 @@ struct PlanProcess : tact::Process<Parent>
         const bool fired = has_last_bullet_count && (gs.bullet_count > last_bullet_count);
         last_bullet_count = gs.bullet_count;
         has_last_bullet_count = true;
-        nlohmann::json data;
-        data["t"] = tools::delta_time(now, t0);
-        data["gimbal_yaw"] = gs.yaw;
-        data["gimbal_yaw_vel"] = gs.yaw_vel;
-        data["gimbal_pitch"] = gs.pitch;
-        data["gimbal_pitch_vel"] = gs.pitch_vel;
-        data["gimbal_qw"] = gs.q.w();
-        data["gimbal_qx"] = gs.q.x();
-        data["gimbal_qy"] = gs.q.y();
-        data["gimbal_qz"] = gs.q.z();
-        data["bullet_speed"] = gs.bullet_speed;
-        data["bullet_count"] = gs.bullet_count;
-        data["gimbal_mode"] = static_cast<int>(gs.mode);
-        data["control"] = 0;
-        data["fire"] = 0;
-        data["fired"] = fired ? 1 : 0;
-        omniscope::plot(data);
+        nlohmann::json plot_data;
+        plot_data["gimbal_yaw"] = gs.yaw;
+        plot_data["gimbal_pitch"] = gs.pitch;
+        plot_data["fire"] = 0;
+        omniscope::plot(plot_data);
+
+        nlohmann::json cache_data;
+        cache_data["t"] = tools::delta_time(now, t0);
+        cache_data["gimbal_yaw"] = gs.yaw;
+        cache_data["gimbal_pitch"] = gs.pitch;
+        cache_data["gimbal_yaw_vel"] = gs.yaw_vel;
+        cache_data["gimbal_pitch_vel"] = gs.pitch_vel;
+        cache_data["gimbal_qw"] = gs.q.w();
+        cache_data["gimbal_qx"] = gs.q.x();
+        cache_data["gimbal_qy"] = gs.q.y();
+        cache_data["gimbal_qz"] = gs.q.z();
+        cache_data["bullet_speed"] = gs.bullet_speed;
+        cache_data["bullet_count"] = gs.bullet_count;
+        cache_data["gimbal_mode"] = static_cast<int>(gs.mode);
+        cache_data["fired"] = fired ? 1 : 0;
+        omniscope::cache(cache_data);
       }
 #endif
       if (published_active_viz) {
@@ -259,54 +263,49 @@ struct PlanProcess : tact::Process<Parent>
       last_bullet_count = gs.bullet_count;
       has_last_bullet_count = true;
 
-      nlohmann::json data;
-      data["t"] = tools::delta_time(now, t0);
+      nlohmann::json plot_data;
+      plot_data["gimbal_yaw"] = gs.yaw;
+      plot_data["gimbal_pitch"] = gs.pitch;
+      plot_data["plan_yaw"] = plan.yaw;
+      plot_data["plan_pitch"] = plan.pitch;
+      plot_data["plan_yaw_vel"] = plan.yaw_vel;
+      plot_data["plan_pitch_vel"] = plan.pitch_vel;
+      plot_data["plan_yaw_acc"] = plan.yaw_acc;
+      plot_data["plan_pitch_acc"] = plan.pitch_acc;
+      plot_data["plan_yaw0"] = plan.yaw0;
+      plot_data["plan_pitch0"] = plan.pitch0;
+      plot_data["plan_dist"] = plan.dist;
+      plot_data["fire"] = fire ? 1 : 0;
+      plot_data["yp_error"] = std::hypot(yaw_err, pitch_err);
+      plot_data["fire_thresh"] = f_thresh;
+      omniscope::plot(plot_data);
 
-      // 云台位姿
-      data["gimbal_yaw"] = gs.yaw;
-      data["gimbal_yaw_vel"] = gs.yaw_vel;
-      data["gimbal_pitch"] = gs.pitch;
-      data["gimbal_pitch_vel"] = gs.pitch_vel;
-      data["gimbal_qw"] = gs.q.w();
-      data["gimbal_qx"] = gs.q.x();
-      data["gimbal_qy"] = gs.q.y();
-      data["gimbal_qz"] = gs.q.z();
-      data["bullet_speed"] = gs.bullet_speed;
-      data["bullet_count"] = gs.bullet_count;
-      data["gimbal_mode"] = static_cast<int>(gs.mode);
-
-      // 云台控制量
-      data["control"] = plan.control ? 1 : 0;
-      data["plan_yaw"] = plan.yaw;
-      data["plan_pitch"] = plan.pitch;
-      data["plan_yaw0"] = plan.yaw0;
-      data["plan_pitch0"] = plan.pitch0;
-      data["plan_target_yaw"] = plan.target_yaw;
-      data["plan_target_pitch"] = plan.target_pitch;
-      data["plan_dist"] = plan.dist;
-      data["plan_target_age"] = plan.target_age;
-      data["plan_delay_time"] = plan.delay_time;
-      data["plan_fly_time"] = plan.fly_time;
-      data["plan_hit_dt"] = plan.hit_dt;
-
-      // 云台前馈
-      data["plan_yaw_vel"] = plan.yaw_vel;
-      data["plan_yaw_acc"] = plan.yaw_acc;
-      data["plan_pitch_vel"] = plan.pitch_vel;
-      data["plan_pitch_acc"] = plan.pitch_acc;
-
-      // 开火状态
-      data["fire"] = fire ? 1 : 0;
-      data["fired"] = fired ? 1 : 0;
-      data["fire_mpc"] = plan.fire_mpc ? 1 : 0;
-      data["is_lock"] = plan.is_lock ? 1 : 0;
-      data["k_skip"] = plan.k_skip;
-      data["yp_error_yaw"] = yaw_err;
-      data["yp_error_pitch"] = pitch_err;
-      data["yp_error"] = std::hypot(yaw_err, pitch_err);
-      data["fire_thresh"] = f_thresh;
-
-      omniscope::plot(data);
+      nlohmann::json cache_data;
+      cache_data["t"] = tools::delta_time(now, t0);
+      cache_data["gimbal_yaw"] = gs.yaw;
+      cache_data["gimbal_pitch"] = gs.pitch;
+      cache_data["gimbal_yaw_vel"] = gs.yaw_vel;
+      cache_data["gimbal_pitch_vel"] = gs.pitch_vel;
+      cache_data["gimbal_qw"] = gs.q.w();
+      cache_data["gimbal_qx"] = gs.q.x();
+      cache_data["gimbal_qy"] = gs.q.y();
+      cache_data["gimbal_qz"] = gs.q.z();
+      cache_data["bullet_speed"] = gs.bullet_speed;
+      cache_data["bullet_count"] = gs.bullet_count;
+      cache_data["gimbal_mode"] = static_cast<int>(gs.mode);
+      cache_data["plan_target_yaw"] = plan.target_yaw;
+      cache_data["plan_target_pitch"] = plan.target_pitch;
+      cache_data["plan_target_age"] = plan.target_age;
+      cache_data["plan_delay_time"] = plan.delay_time;
+      cache_data["plan_fly_time"] = plan.fly_time;
+      cache_data["plan_hit_dt"] = plan.hit_dt;
+      cache_data["fired"] = fired ? 1 : 0;
+      cache_data["k_skip"] = plan.k_skip;
+      cache_data["is_lock"] = plan.is_lock ? 1 : 0;
+      cache_data["fire_mpc"] = plan.fire_mpc ? 1 : 0;
+      cache_data["yp_error_yaw"] = yaw_err;
+      cache_data["yp_error_pitch"] = pitch_err;
+      omniscope::cache(cache_data);
 
       // 三维弹道曲线与预测命中点 Marker（plan.pitch 抬头为正）
       if (plan.control && plan.dist > 0.1) {

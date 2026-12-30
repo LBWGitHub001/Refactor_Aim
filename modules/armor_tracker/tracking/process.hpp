@@ -146,12 +146,14 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
     }
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-    nlohmann::json data;
-    data["camera_fps"] = frame.image.fps;
-    data["tracker_state"] = static_cast<int>(fsm.state);
-    data["armor_num"] = static_cast<int>(out.armors.size());
+    nlohmann::json plot_data;
+    nlohmann::json cache_data;
+    plot_data["camera_fps"] = frame.image.fps;
+    plot_data["detect_fps"] = frame.detect_fps;
+    plot_data["tracker_state"] = static_cast<int>(fsm.state);
+    plot_data["armor_num"] = static_cast<int>(out.armors.size());
 
-    // 1. Kalman 观测量（不与底盘加速度互斥）
+    // 1. Kalman 观测量（核心角度/距离实时画曲线，直角坐标与原始角入 cache）
     if (!out.armors.empty()) {
       const auto_aim::Armor * obs_armor = &out.armors.front();
       if (out.target.has_value()) {
@@ -162,41 +164,45 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
           }
         }
       }
-      data["obs_yaw"] = obs_armor->ypd_in_world[0];
-      data["obs_pitch"] = obs_armor->ypd_in_world[1];
-      data["obs_dist"] = obs_armor->ypd_in_world[2];
-      data["obs_armor_yaw"] = obs_armor->ypr_in_world[0];
-      data["obs_x"] = obs_armor->xyz_in_world[0];
-      data["obs_y"] = obs_armor->xyz_in_world[1];
-      data["obs_z"] = obs_armor->xyz_in_world[2];
-      data["measure_yaw"] = obs_armor->yaw_raw;
+      plot_data["obs_yaw"] = obs_armor->ypd_in_world[0];
+      plot_data["obs_pitch"] = obs_armor->ypd_in_world[1];
+      plot_data["obs_dist"] = obs_armor->ypd_in_world[2];
+      plot_data["obs_armor_yaw"] = obs_armor->ypr_in_world[0];
+      cache_data["obs_x"] = obs_armor->xyz_in_world[0];
+      cache_data["obs_y"] = obs_armor->xyz_in_world[1];
+      cache_data["obs_z"] = obs_armor->xyz_in_world[2];
+      cache_data["measure_yaw"] = obs_armor->yaw_raw;
     }
 
     const auto ego_acc = updater ? updater->ego_acc() : std::nullopt;
-    data["ego_acc_valid"] = ego_acc.has_value() ? 1 : 0;
-    data["ego_acc_world_x"] = ego_acc.has_value() ? ego_acc->x() : 0.0;
-    data["ego_acc_world_y"] = ego_acc.has_value() ? ego_acc->y() : 0.0;
+    cache_data["ego_acc_valid"] = ego_acc.has_value() ? 1 : 0;
+    cache_data["ego_acc_world_x"] = ego_acc.has_value() ? ego_acc->x() : 0.0;
+    cache_data["ego_acc_world_y"] = ego_acc.has_value() ? ego_acc->y() : 0.0;
     if (cs.has_value()) {
-      data["acc_x"] = cs->acc_x;
-      data["acc_y"] = cs->acc_y;
-      data["acc_z"] = cs->acc_z;
+      cache_data["acc_x"] = cs->acc_x;
+      cache_data["acc_y"] = cs->acc_y;
+      cache_data["acc_z"] = cs->acc_z;
     }
 
-    // 2. Kalman 状态量、协方差对角线、CA 加速度、IMM 与滤波诊断
+    // 2. Kalman 状态量（plot 精简曲线；协方差/加速度/IMM 诊断/卡方入 cache）
     if (out.target.has_value()) {
       const auto & t = *out.target;
-      append_ekf_telemetry(data, t);
+      append_ekf_plot(plot_data, t);
+      append_ekf_cache(cache_data, t);
 
       omniscope::plot_markers(tools::viz::kalman_markers(t));
       kalman_marker_active_ = true;
     } else {
-      data["w"] = 0.0;
+      plot_data["target_yaw_vel"] = 0.0;
       if (kalman_marker_active_) {
         omniscope::plot_markers(tools::viz::kalman_markers_clear());
         kalman_marker_active_ = false;
       }
     }
-    omniscope::plot(data);
+    omniscope::plot(plot_data);
+    if (!cache_data.empty()) {
+      omniscope::cache(cache_data);
+    }
 #endif
     return out;
   }

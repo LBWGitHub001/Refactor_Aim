@@ -543,15 +543,21 @@ struct SentryProcess : tact::Process<Parent>
       auto [switch_target, targets] = track_with_omniperception(detection_queue, armors, timestamp);
 
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-      nlohmann::json data;
-      data["armor_num"] = static_cast<int>(armors.size());
+      nlohmann::json plot_data;
+      nlohmann::json cache_data;
+      plot_data["detect_fps"] = frame.detect_fps;
+      plot_data["armor_num"] = static_cast<int>(armors.size());
       if (!targets.empty()) {
-        append_ekf_telemetry(data, targets.front());
+        append_ekf_plot(plot_data, targets.front());
+        append_ekf_cache(cache_data, targets.front());
         omniscope::plot_markers(tools::viz::kalman_markers(targets.front()));
       } else {
-        data["w"] = 0.0;
+        plot_data["target_yaw_vel"] = 0.0;
       }
-      omniscope::plot(data);
+      omniscope::plot(plot_data);
+      if (!cache_data.empty()) {
+        omniscope::cache(cache_data);
+      }
 #endif
 
       io::Command command{false, false, 0, 0};

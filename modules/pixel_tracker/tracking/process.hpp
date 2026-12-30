@@ -75,16 +75,22 @@ struct PixelTrackingProcess : tact::Process<PixelArmorTracker>
       frame.armors, frame.lightbars, frame.image.timestamp, *cam, lock_intent);
     out.target = std::move(res.target);
 #ifdef AUTO_AIM_WITH_OMNISCOPE
-    nlohmann::json data;
-    data["camera_fps"] = frame.image.fps;
-    data["armor_num"] = static_cast<int>(out.armors.size());
+    nlohmann::json plot_data;
+    nlohmann::json cache_data;
+    plot_data["camera_fps"] = frame.image.fps;
+    plot_data["detect_fps"] = frame.detect_fps;
+    plot_data["armor_num"] = static_cast<int>(out.armors.size());
     if (out.target.has_value()) {
-      append_ekf_telemetry(data, *out.target);
+      append_ekf_plot(plot_data, *out.target);
+      append_ekf_cache(cache_data, *out.target);
       omniscope::plot_markers(tools::viz::kalman_markers(*out.target));
     } else {
-      data["w"] = 0.0;
+      plot_data["target_yaw_vel"] = 0.0;
     }
-    omniscope::plot(data);
+    omniscope::plot(plot_data);
+    if (!cache_data.empty()) {
+      omniscope::cache(cache_data);
+    }
 #endif
     return out;
   }

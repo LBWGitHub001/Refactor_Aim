@@ -10,9 +10,8 @@
 namespace modules
 {
 
-/// 将 TrackState 的全部 EKF 状态量、协方差对角线、CA 加速度、IMM 诊断、
-/// 卡方/残差与前哨站定锚状态统一写入 OmniScope JSON。
-inline void append_ekf_telemetry(nlohmann::json & data, const auto_aim::TrackState & t)
+/// 精简实时曲线：仅保留核心运动学状态与 IMM 模式权重。
+inline void append_ekf_plot(nlohmann::json & data, const auto_aim::TrackState & t)
 {
   const auto x = t.ekf_x();
   if (x.size() >= 8) {
@@ -24,8 +23,17 @@ inline void append_ekf_telemetry(nlohmann::json & data, const auto_aim::TrackSta
     data["target_vz"] = x[5];
     data["target_yaw"] = x[6];
     data["target_yaw_vel"] = x[7];
-    data["w"] = x[7];
   }
+  const auto imm = t.imm_diagnostics();
+  data["mu_cv"] = imm.mu_cv;
+  data["mu_ca"] = imm.mu_ca;
+}
+
+/// 离线缓存（写入 .rlog 但不画曲线）：几何参数、加速度、协方差对角线、IMM 诊断、
+/// 卡方/残差与前哨站定锚状态。
+inline void append_ekf_cache(nlohmann::json & data, const auto_aim::TrackState & t)
+{
+  const auto x = t.ekf_x();
   if (x.size() >= 15) {
     data["target_r0"] = x[8];
     data["target_r1"] = x[9];
@@ -86,8 +94,6 @@ inline void append_ekf_telemetry(nlohmann::json & data, const auto_aim::TrackSta
   data["target_jumped"] = t.jumped ? 1 : 0;
 
   const auto imm = t.imm_diagnostics();
-  data["mu_cv"] = imm.mu_cv;
-  data["mu_ca"] = imm.mu_ca;
   data["imm_loglik_cv"] = imm.loglik_cv;
   data["imm_loglik_ca"] = imm.loglik_ca;
   data["imm_loglik_diff"] = imm.loglik_diff;
@@ -120,6 +126,6 @@ inline void append_ekf_telemetry(nlohmann::json & data, const auto_aim::TrackSta
 }
 
 }  // namespace modules
-#endif
+#endif  // AUTO_AIM_WITH_OMNISCOPE
 
 #endif  // MODULES_TRACKER_TELEMETRY_HPP
