@@ -25,16 +25,17 @@
 namespace modules
 {
 
-/// 统一开火门控：要求 control && fire（含 k-skip is_lock && fire_mpc），
-/// 并以 target_yaw / target_pitch（抬头为负）与 gs.yaw / gs.pitch（抬头为负）对比，取差。
+/// 统一开火门控：要求 control && is_lock（防止 SLEW 回拉期误开火），
+/// 并以 target_yaw / target_pitch（抬头为负）与 gs.yaw / gs.pitch（抬头为负）做独立矩形判定，
+/// 避免 pitch 轻微静差挤压 yaw 容差。
 inline bool command_fire(
   const auto_aim::Plan & plan, const io::GimbalState & gs, double fire_thresh)
 {
-  if (!plan.control || !plan.fire) return false;
+  if (!plan.control || !plan.is_lock) return false;
   const double yaw_err =
     tools::limit_rad(static_cast<double>(plan.target_yaw) - static_cast<double>(gs.yaw));
   const double pitch_err = static_cast<double>(plan.target_pitch) - static_cast<double>(gs.pitch);
-  return std::hypot(yaw_err, pitch_err) < fire_thresh;
+  return std::abs(yaw_err) <= fire_thresh && std::abs(pitch_err) <= fire_thresh * 1.5;
 }
 
 /// 一拍规划结果。`command` 有值才让父 Module 往 UART 端口送，`viz` 有值才写 `PlanViz` GSM。
