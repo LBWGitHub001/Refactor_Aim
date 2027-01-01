@@ -5,7 +5,7 @@ set -euo pipefail
 # - Non-Ubuntu (e.g. macOS): installs OmniScope CLI only.
 # - Ubuntu: builds param_check (if missing), installs OmniScope CLI + stayon-sliver,
 #           writes ~/.config/omniscope/binding.json, initializes ~/.config/ckyf_auto_aim/robot.yaml
-#           (if missing), and enables/starts stayon-sliver as a systemd boot service.
+#           (if missing), and configures stayon-sliver desktop autostart (XDG autostart).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OMNISCOPE_INSTALL="${SCRIPT_DIR}/library/OmniScope/install.sh"
@@ -75,43 +75,45 @@ if [[ "${ENABLE_STAYON_SERVICE}" -eq 1 ]] && command -v stayon-sliver >/dev/null
   fi
 
   SERVICE_FILE="/etc/systemd/system/stayon-sliver.service"
-  echo "[install] Configuring systemd autostart service: ${SERVICE_FILE}"
-  "${SUDO_CMD[@]}" tee "${SERVICE_FILE}" >/dev/null <<EOF
-[Unit]
-Description=Stayon Sliver Daemon (OmniScope robot agent)
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=${RUN_USER}
-Group=${RUN_GROUP}
-Environment=HOME=${RUN_HOME}
-Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${RUN_HOME}/.local/bin
-Environment=QT_QPA_PLATFORM=offscreen
-WorkingDirectory=${RUN_HOME}
-ExecStart=${STAYON_BIN}
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-  # Remove XDG desktop autostart entry to avoid launching a duplicate instance on login.
-  if [[ -f /etc/xdg/autostart/stayon.desktop ]]; then
-    echo "[install] Removing /etc/xdg/autostart/stayon.desktop to avoid duplicate launch..."
-    "${SUDO_CMD[@]}" rm -f /etc/xdg/autostart/stayon.desktop
+  if [[ -f "${SERVICE_FILE}" ]]; then
+    echo "[install] Removing legacy headless systemd service: ${SERVICE_FILE}"
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      "${SUDO_CMD[@]}" systemctl disable --now stayon-sliver.service 2>/dev/null || true
+    fi
+    "${SUDO_CMD[@]}" rm -f "${SERVICE_FILE}"
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      "${SUDO_CMD[@]}" systemctl daemon-reload 2>/dev/null || true
+    fi
   fi
 
-  if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
-    pkill -x stayon-sliver 2>/dev/null || true
-    "${SUDO_CMD[@]}" systemctl daemon-reload
-    "${SUDO_CMD[@]}" systemctl enable stayon-sliver.service
-    "${SUDO_CMD[@]}" systemctl restart stayon-sliver.service
-    echo "[install] stayon-sliver.service enabled and started."
+  AUTOSTART_DIR="${RUN_HOME}/.config/autostart"
+  AUTOSTART_FILE="${AUTOSTART_DIR}/stayon.desktop"
+  mkdir -p "${AUTOSTART_DIR}"
+  cat > "${AUTOSTART_FILE}" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Stayon
+Comment=NUC 机器值守：休眠 / 唤起与白名单配方
+Exec=${STAYON_BIN}
+Icon=stayon
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false
+Hidden=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-UsesNotifications=true
+EOF
+  if [[ -n "${SUDO_USER:-}" ]]; then
+    chown "${RUN_USER}:${RUN_GROUP}" "${AUTOSTART_DIR}" "${AUTOSTART_FILE}"
+  fi
+  echo "[install] Configured desktop autostart: ${AUTOSTART_FILE}"
+
+  pkill -x stayon-sliver 2>/dev/null || true
+  if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    nohup "${STAYON_BIN}" >/dev/null 2>&1 &
+    echo "[install] stayon-sliver desktop autostart enabled and started."
   else
-    echo "[install] Wrote ${SERVICE_FILE}. Run 'systemctl enable --now stayon-sliver.service' in a systemd environment."
+    echo "[install] stayon-sliver desktop autostart enabled (will launch automatically on desktop login)."
   fi
 fi
 
