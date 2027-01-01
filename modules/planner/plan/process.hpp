@@ -142,16 +142,21 @@ struct PlanProcess : tact::Process<Parent>
     last_update_count = update_count;
   }
 
+  /// 规划单拍入口（由上层 500Hz 定时器驱动）。
+  /// 在 `mpc_solve_hz` 节拍执行完整 k-skip MPC、更新缓存与 OmniScope 遥测；
+  /// 其余高频拍沿上次 MPC 轨迹插值并轻量刷新锁定板瞄准角与开火门控。
   PlanTick apply(
     const TrackFrame & sample,
     std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now())
   {
+    // 1. 热调参同步：参数表 generation 递增时刷新调度分频与规划器标量参数
     if (params.value().advanced(generation)) {
       planner_params = assemble_planner(params.value());
       update_schedule_params();
       planner->apply_params(planner_params);
     }
 
+    // 2. 读取最新云台位姿；尚未收到下位机数据时清空已有可视化快照并直接返回
     PlanTick tick;
     const auto * current = samples.gimbal.latest();
     if (!current) {
@@ -167,6 +172,7 @@ struct PlanProcess : tact::Process<Parent>
     }
     const auto gs = *current;
 
+    // 3. 目标丢失/空闲分支：清空 3D 弹道 Marker，按 mpc_period_s 节流上报云台基础遥测与离线快照
     update_epoch(sample.target);
     if (!sample.target.has_value()) {
 #ifdef AUTO_AIM_WITH_OMNISCOPE
@@ -216,7 +222,7 @@ struct PlanProcess : tact::Process<Parent>
       return tick;
     }
 
-    // 目标切换：立即重置 k-skip 与旧缓存，本拍强制执行完整 MPC
+    // 4. 双频调度判定：目标切换时清空旧缓存并强制触发完整 MPC；否则按 tick_idx / 经过时间决定是否重解
     if (cached_plan.control && target_epoch != cached_epoch) {
       reset_cache();
     }
@@ -227,6 +233,7 @@ struct PlanProcess : tact::Process<Parent>
       !cached_plan.control || tick_idx == 0 || dt_since_mpc >= mpc_period_s;
 
     if (run_full_mpc) {
+      // 4a. 完整 MPC 拍：执行 plan_now -> 开火门控 -> 组装 GimbalCommand -> 上报 plot/cache/3D 弹道 -> 更新 PlanViz
       last_mpc_time = now;
       has_mpc_time = true;
       tick_idx = 0;
@@ -331,7 +338,7 @@ struct PlanProcess : tact::Process<Parent>
       tick.viz = std::move(viz);
       published_active_viz = plan.control;
     } else if (cached_plan.control && target_epoch == cached_epoch) {
-      // 高频拍：沿上次 MPC 未来轨迹插值，并轻量刷新 locked plate (yaw0, pitch0, dist) 与开火门控
+      // 4b. 高频插值拍：沿上次完整 MPC 的未来轨迹插值，并轻量刷新锁定板 (yaw0, pitch0, dist) 与实时开火门控
       if (const auto aim = planner->plan_aim_now(*sample.target, gs.bullet_speed);
           aim.has_value()) {
         auto_aim::Plan live = auto_aim::Planner::interpolate_plan(cached_plan, dt_since_mpc);
@@ -357,6 +364,7 @@ struct PlanProcess : tact::Process<Parent>
       }
     }
 
+    // 5. 推进 500Hz -> mpc_solve_hz 的分频计数器
     tick_idx = (tick_idx + 1) % mpc_divisor;
     return tick;
   }
