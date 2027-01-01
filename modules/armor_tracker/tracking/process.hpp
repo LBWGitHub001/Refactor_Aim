@@ -168,20 +168,20 @@ struct ArmorTrackingProcess : tact::Process<ArmorTracker>
       plot_data["obs_pitch"] = obs_armor->ypd_in_world[1];
       plot_data["obs_dist"] = obs_armor->ypd_in_world[2];
       plot_data["obs_armor_yaw"] = obs_armor->ypr_in_world[0];
-      cache_data["obs_x"] = obs_armor->xyz_in_world[0];
-      cache_data["obs_y"] = obs_armor->xyz_in_world[1];
-      cache_data["obs_z"] = obs_armor->xyz_in_world[2];
-      cache_data["measure_yaw"] = obs_armor->yaw_raw;
+      plot_data["obs_x"] = obs_armor->xyz_in_world[0];
+      plot_data["obs_y"] = obs_armor->xyz_in_world[1];
+      plot_data["obs_z"] = obs_armor->xyz_in_world[2];
+      plot_data["measure_yaw"] = obs_armor->yaw_raw;
     }
 
     const auto ego_acc = updater ? updater->ego_acc() : std::nullopt;
-    cache_data["ego_acc_valid"] = ego_acc.has_value() ? 1 : 0;
-    cache_data["ego_acc_world_x"] = ego_acc.has_value() ? ego_acc->x() : 0.0;
-    cache_data["ego_acc_world_y"] = ego_acc.has_value() ? ego_acc->y() : 0.0;
+    plot_data["ego_acc_valid"] = ego_acc.has_value() ? 1 : 0;
+    plot_data["ego_acc_world_x"] = ego_acc.has_value() ? ego_acc->x() : 0.0;
+    plot_data["ego_acc_world_y"] = ego_acc.has_value() ? ego_acc->y() : 0.0;
     if (cs.has_value()) {
-      cache_data["acc_x"] = cs->acc_x;
-      cache_data["acc_y"] = cs->acc_y;
-      cache_data["acc_z"] = cs->acc_z;
+      plot_data["acc_x"] = cs->acc_x;
+      plot_data["acc_y"] = cs->acc_y;
+      plot_data["acc_z"] = cs->acc_z;
     }
 
     // 2. Kalman 状态量（plot 精简曲线；协方差/加速度/IMM 诊断/卡方入 cache）
