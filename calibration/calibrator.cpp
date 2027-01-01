@@ -239,7 +239,7 @@ bool Calibrator::load_config_yaml(const std::string & config_path, bool load_int
 
 bool Calibrator::detect(
   const cv::Mat & img, std::vector<cv::Point2f> & corners, SampleParams & params,
-  bool refine) const
+  bool refine, bool allow_full_fallback) const
 {
   corners.clear();
   if (img.empty()) return false;
@@ -250,8 +250,8 @@ bool Calibrator::detect(
   else
     gray = img;
 
-  // 工业相机全分辨率找棋盘格很慢：适度缩小检测再还原坐标
-  constexpr int kDetectMaxW = 1280;
+  // 工业相机全分辨率找棋盘格很慢：适度缩小粗检再还原坐标（入库精修仍在原图执行）
+  constexpr int kDetectMaxW = 640;
   double scale = 1.0;
   cv::Mat detect_gray = gray;
   if (gray.cols > kDetectMaxW) {
@@ -259,13 +259,15 @@ bool Calibrator::detect(
     cv::resize(gray, detect_gray, cv::Size(), scale, scale, cv::INTER_AREA);
   }
 
-  // 先快检；失败再关 FAST_CHECK 并开归一化（暗/反光场景更稳）
+  // 先快检；仅在允许时回退关 FAST_CHECK 的全图搜索（避免无板帧每帧阻塞）
   const int flags_fast =
     cv::CALIB_CB_ADAPTIVE_THRESH | cv::CALIB_CB_NORMALIZE_IMAGE | cv::CALIB_CB_FAST_CHECK;
   const int flags_full = cv::CALIB_CB_ADAPTIVE_THRESH | cv::CALIB_CB_NORMALIZE_IMAGE;
-  if (!cv::findChessboardCorners(detect_gray, pattern_size_, corners, flags_fast) &&
-      !cv::findChessboardCorners(detect_gray, pattern_size_, corners, flags_full))
-    return false;
+  bool ok = cv::findChessboardCorners(detect_gray, pattern_size_, corners, flags_fast);
+  if (!ok && allow_full_fallback) {
+    ok = cv::findChessboardCorners(detect_gray, pattern_size_, corners, flags_full);
+  }
+  if (!ok) return false;
 
   if (scale != 1.0) {
     const float inv = static_cast<float>(1.0 / scale);

@@ -62,7 +62,7 @@ public:
   /// refine=false：缩小快速检测（预览）；true：再 cornerSubPix（入库）
   bool detect(
     const cv::Mat & img, std::vector<cv::Point2f> & corners, SampleParams & params,
-    bool refine = true) const;
+    bool refine = true, bool allow_full_fallback = true) const;
 
   void refine_corners(const cv::Mat & img, std::vector<cv::Point2f> & corners) const;
   SampleParams sample_params(const std::vector<cv::Point2f> & corners, cv::Size img_size) const;

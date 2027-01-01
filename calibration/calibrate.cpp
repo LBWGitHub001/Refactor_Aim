@@ -46,7 +46,9 @@ const std::string keys =
 namespace
 {
 constexpr auto kAutoAddGap = std::chrono::milliseconds(250);
-constexpr auto kUiGap = std::chrono::milliseconds(66);  // ~15fps 推流
+constexpr auto kUiGap = std::chrono::milliseconds(33);              // ~30fps 推流
+constexpr auto kDetectGap = std::chrono::milliseconds(66);          // ~15Hz 常规棋盘格粗检
+constexpr auto kFullFallbackGap = std::chrono::milliseconds(600);   // 慢速全搜兜底间隔
 constexpr int kPreviewW = 480;
 
 struct CamParams
@@ -658,6 +660,10 @@ int main(int argc, char * argv[])
 
   cv::Mat img;
   std::chrono::steady_clock::time_point stamp;
+  auto last_detect = std::chrono::steady_clock::now() - kDetectGap;
+  auto last_full_fallback = std::chrono::steady_clock::now() - kFullFallbackGap;
+  std::vector<cv::Point2f> last_corners;
+  bool last_found = false;
 
   while (!exiter.exit() && !quit_cmd) {
     nlohmann::json remote;
@@ -703,63 +709,72 @@ int main(int argc, char * argv[])
       has_prev_q = true;
     }
 
-    std::vector<cv::Point2f> corners;
-    sp_calibration::SampleParams params;
-    const bool found = calib.detect(img, corners, params, /*refine=*/false);
-
     const auto now = std::chrono::steady_clock::now();
-    const bool cooled = now - last_add >= kAutoAddGap;
-    if (found && cooled) {
-      if (!handeye_mode) {
-        if (want_add || calib.is_good_sample(params)) {
-          auto refined = corners;
-          calib.refine_corners(img, refined);
-          const auto refined_params = calib.sample_params(refined, img.size());
-          if (calib.add_sample(refined, refined_params, img.size(), nullptr)) {
-            last_add = now;
-            flash_until = now + std::chrono::milliseconds(180);
-            hint = fmt::format("added #{}", calib.size());
-            omniscope::log("INFO", "sample {} added", calib.size());
-          } else if (want_add) {
-            hint = "sample too similar, move the board";
+    const bool do_detect = want_add || (now - last_detect >= kDetectGap);
+    if (do_detect) {
+      last_detect = now;
+      const bool allow_full = want_add || (now - last_full_fallback >= kFullFallbackGap);
+      if (allow_full) last_full_fallback = now;
+
+      std::vector<cv::Point2f> corners;
+      sp_calibration::SampleParams params;
+      const bool found = calib.detect(img, corners, params, /*refine=*/false, allow_full);
+      last_corners = corners;
+      last_found = found;
+
+      const bool cooled = now - last_add >= kAutoAddGap;
+      if (found && cooled) {
+        if (!handeye_mode) {
+          if (want_add || calib.is_good_sample(params)) {
+            auto refined = corners;
+            calib.refine_corners(img, refined);
+            const auto refined_params = calib.sample_params(refined, img.size());
+            if (calib.add_sample(refined, refined_params, img.size(), nullptr)) {
+              last_add = now;
+              flash_until = now + std::chrono::milliseconds(180);
+              hint = fmt::format("added #{}", calib.size());
+              omniscope::log("INFO", "sample {} added", calib.size());
+            } else if (want_add) {
+              hint = "sample too similar, move the board";
+            }
           }
-        }
-      } else {
-        const bool can_auto = gimbal_still && calib.is_good_sample(params, &q_now);
-        const bool can_manual = want_add && gimbal_slow;
-        if (want_add && !gimbal_slow) {
-          hint = "gimbal moving too fast — hold still before ADD";
-        } else if (can_manual || can_auto) {
-          auto refined = corners;
-          calib.refine_corners(img, refined);
-          const auto refined_params = calib.sample_params(refined, img.size());
-          if (calib.add_sample(refined, refined_params, img.size(), &q_now)) {
-            last_add = now;
-            flash_until = now + std::chrono::milliseconds(180);
-            const auto prog = calib.progress();
-            hint = fmt::format(
-              "added #{} (q={}, Y:{:+.1f} P:{:+.1f})", calib.size(), prog.n_with_q,
-              live_ypr_deg[0], live_ypr_deg[1]);
-            omniscope::log(
-              "INFO", "sample {} added (q={}, Y={:+.2f} P={:+.2f} R={:+.2f} deg)", calib.size(),
-              prog.n_with_q, live_ypr_deg[0], live_ypr_deg[1], live_ypr_deg[2]);
-          } else if (want_add) {
-            hint = "pose too similar — rotate gimbal to a new yaw/pitch";
+        } else {
+          const bool can_auto = gimbal_still && calib.is_good_sample(params, &q_now);
+          const bool can_manual = want_add && gimbal_slow;
+          if (want_add && !gimbal_slow) {
+            hint = "gimbal moving too fast — hold still before ADD";
+          } else if (can_manual || can_auto) {
+            auto refined = corners;
+            calib.refine_corners(img, refined);
+            const auto refined_params = calib.sample_params(refined, img.size());
+            if (calib.add_sample(refined, refined_params, img.size(), &q_now)) {
+              last_add = now;
+              flash_until = now + std::chrono::milliseconds(180);
+              const auto prog = calib.progress();
+              hint = fmt::format(
+                "added #{} (q={}, Y:{:+.1f} P:{:+.1f})", calib.size(), prog.n_with_q,
+                live_ypr_deg[0], live_ypr_deg[1]);
+              omniscope::log(
+                "INFO", "sample {} added (q={}, Y={:+.2f} P={:+.2f} R={:+.2f} deg)", calib.size(),
+                prog.n_with_q, live_ypr_deg[0], live_ypr_deg[1], live_ypr_deg[2]);
+            } else if (want_add) {
+              hint = "pose too similar — rotate gimbal to a new yaw/pitch";
+            }
           }
         }
       }
+      want_add = false;
     }
-    want_add = false;
 
     if (now - last_ui >= kUiGap) {
       last_ui = now;
       const auto prog = calib.progress();
       const bool flash = now < flash_until;
       cv::Mat view = annotate_preview(
-        img, corners, found, calib, undistort, flash, kPreviewW, handeye_mode, live_ypr_deg,
-        gimbal_still, prog.n_with_q);
+        img, last_corners, last_found, calib, undistort, flash, kPreviewW, handeye_mode,
+        live_ypr_deg, gimbal_still, prog.n_with_q);
       omniscope::plot(status_json(
-        prog, calib, found, undistort, hint, cam_params.exposure_ms * 1e3, handeye_mode,
+        prog, calib, last_found, undistort, hint, cam_params.exposure_ms * 1e3, handeye_mode,
         effective_min_n, gimbal_still));
       omniscope::plot_image(view, {{"name", "calibrate"}});
     }
