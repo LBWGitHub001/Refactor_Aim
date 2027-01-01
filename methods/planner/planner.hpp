@@ -45,11 +45,6 @@ struct Plan
   double delay_time = 0.0;    // 本拍选用的控制/机构延迟 (s)
   double fly_time = 0.0;      // 弹道飞行时间 (s)，含 feeder_delay_time
   double hit_dt = 0.0;        // 实际总预测提前量 base_dt + fly_time (s)
-  bool center_valid = false;
-  float center_yaw = 0.0f;
-  float center_pitch = 0.0f;      // 向上为正（与 plan.pitch 同号）
-  float center_yaw_vel = 0.0f;
-  float center_pitch_vel = 0.0f;  // 向上为正
   int k_skip = 1;
   int shot_seq = 0;
   bool is_lock = true;
@@ -75,7 +70,6 @@ public:
   void apply_params(const PlannerParams & params);
 
   Plan plan(TrackState target, double bullet_speed);
-  Plan plan(std::optional<TrackState> target, double bullet_speed);
   Plan plan_at(const TrackState & target, double base_dt, double bullet_speed);
   Plan plan_now(const TrackState & target, double bullet_speed);
 
@@ -87,16 +81,6 @@ public:
   std::optional<AimSample> plan_aim_at(
     const TrackState & target, double base_dt, double bullet_speed) const;
 
-  /// 高频轻量刷新 yaw0；当 k-skip 锁定生效时沿用 locked_plate_id_ 避免回弹到被跳过板。
-  std::optional<double> plan_yaw0(const TrackState & target, double bullet_speed) const;
-  std::optional<double> plan_yaw0_at(
-    const TrackState & target, double base_dt, double bullet_speed) const;
-
-  double fire_thresh() const
-  {
-    return (fire_thresh_linear_ > 0.0) ? fire_thresh(3.0) : fire_thresh_;
-  }
-
   double fire_thresh(double dist) const
   {
     if (fire_thresh_linear_ <= 0.0) return fire_thresh_;
@@ -104,15 +88,7 @@ public:
       fire_thresh_linear_ / std::max(dist, fire_dist_min_), fire_thresh_min_, fire_thresh_max_);
   }
 
-  /// 统一开火门控：要求 control && fire（含 is_lock && fire_mpc），
-  /// 并与 auto_aim_ 一致（target_pitch 与 gimbal_pitch 均抬头为负，取差）。
-  bool can_fire(const Plan & plan, double gimbal_yaw, double gimbal_pitch) const;
-
   void reset_k_skip();
-
-  double decision_speed() const { return decision_speed_; }
-  double feeder_delay_time() const { return feeder_delay_time_; }
-  std::optional<int> locked_plate_id() const { return locked_plate_id_; }
 
 private:
   struct ArmorTrajTable

@@ -102,15 +102,6 @@ void Planner::apply_params(const PlannerParams & params)
     params.ballistics.x_range, params.ballistics.y_range);
 }
 
-bool Planner::can_fire(const Plan & plan, double gimbal_yaw, double gimbal_pitch) const
-{
-  if (!plan.control || !plan.fire) return false;
-  const double yaw_err = tools::limit_rad(static_cast<double>(plan.target_yaw) - gimbal_yaw);
-  // target_pitch 与 gimbal_pitch 均抬头为负，俯仰误差取差
-  const double pitch_err = static_cast<double>(plan.target_pitch) - gimbal_pitch;
-  return std::hypot(yaw_err, pitch_err) < fire_thresh(plan.dist);
-}
-
 void Planner::clear_lock_state()
 {
   locked_plate_id_.reset();
@@ -640,74 +631,7 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
   double target_dist = 0.0;
   if (!solve_hit_dt(target, base_dt, bullet_speed, hit_dt, target_dist, true)) return {false};
 
-  // 解算预测时刻的车体中心弹道瞄准角（抬头为正，与 plan.pitch 同号）
-  bool center_valid = false;
-  float center_yaw = 0.0f;
-  float center_pitch = 0.0f;
-  float center_yaw_vel = 0.0f;
-  float center_pitch_vel = 0.0f;
   const Eigen::VectorXd x_hit = target.state_at(hit_dt);
-  {
-    const auto armors_hit = target.armor_xyza(x_hit);
-    if (x_hit.size() >= 11 && !armors_hit.empty()) {
-      const double cx = x_hit[0];
-      const double cy = x_hit[2];
-      const double d_center = std::hypot(cx, cy);
-      double r_sum = 0.0;
-      double z_sum = 0.0;
-      for (const auto & xyza : armors_hit) {
-        r_sum += std::hypot(xyza[0] - cx, xyza[1] - cy);
-        z_sum += xyza[2];
-      }
-      const double inv_n = 1.0 / static_cast<double>(armors_hit.size());
-      const double r_avg = r_sum * inv_n;
-      const double z_avg = z_sum * inv_n;
-      const double d_impact = d_center - r_avg;
-      if (
-        std::isfinite(cx) && std::isfinite(cy) && std::isfinite(d_impact) && std::isfinite(z_avg) &&
-        d_impact > 0.1) {
-        const auto center_traj = tools::Trajectory(bullet_speed, d_impact, z_avg);
-        const double cyaw = tools::limit_rad(std::atan2(cy, cx) + yaw_offset_);
-        const double cpitch = center_traj.pitch + pitch_offset_;
-        const double vx = x_hit[1];
-        const double vy = x_hit[3];
-        const double d_center2 = cx * cx + cy * cy;
-        const double cyaw_vel = (d_center2 > 1e-4) ? ((cx * vy - cy * vx) / d_center2) : 0.0;
-        double cpitch_vel = 0.0;
-        const double t_prev = std::max(0.0, hit_dt - DT);
-        const double t_next = hit_dt + DT;
-        const double span = t_next - t_prev;
-        if (span > 1e-6) {
-          const Eigen::VectorXd x_prev = target.state_at(t_prev);
-          const Eigen::VectorXd x_next = target.state_at(t_next);
-          if (x_prev.size() >= 6 && x_next.size() >= 6) {
-            const double d_prev = std::hypot(x_prev[0], x_prev[2]) - r_avg;
-            const double d_next = std::hypot(x_next[0], x_next[2]) - r_avg;
-            const double z_prev = z_avg + (x_prev[4] - x_hit[4]);
-            const double z_next = z_avg + (x_next[4] - x_hit[4]);
-            if (d_prev > 0.1 && d_next > 0.1) {
-              const auto traj_prev = tools::Trajectory(bullet_speed, d_prev, z_prev);
-              const auto traj_next = tools::Trajectory(bullet_speed, d_next, z_next);
-              if (
-                !traj_prev.unsolvable && !traj_next.unsolvable && std::isfinite(traj_prev.pitch) &&
-                std::isfinite(traj_next.pitch)) {
-                cpitch_vel = (traj_next.pitch - traj_prev.pitch) / span;
-              }
-            }
-          }
-        }
-        if (
-          !center_traj.unsolvable && std::isfinite(cyaw) && std::isfinite(cpitch) &&
-          std::isfinite(cyaw_vel) && std::isfinite(cpitch_vel)) {
-          center_valid = true;
-          center_yaw = static_cast<float>(cyaw);
-          center_pitch = static_cast<float>(cpitch);
-          center_yaw_vel = static_cast<float>(cyaw_vel);
-          center_pitch_vel = static_cast<float>(cpitch_vel);
-        }
-      }
-    }
-  }
 
   const ArmorTrajTable table = build_armor_traj_table(target, hit_dt);
   const int armor_num = table.armor_num;
@@ -770,11 +694,6 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
   plan.dist = target_dist;
   plan.fly_time = hit_dt - base_dt;
   plan.hit_dt = hit_dt;
-  plan.center_valid = center_valid;
-  plan.center_yaw = center_yaw;
-  plan.center_pitch = center_pitch;
-  plan.center_yaw_vel = center_yaw_vel;
-  plan.center_pitch_vel = center_pitch_vel;
   plan.k_skip = yaw_res.k_skip;
   plan.shot_seq = shot_seq_;
   plan.is_lock = yaw_res.ref.lock_mask[HALF_HORIZON];
@@ -827,15 +746,6 @@ Plan Planner::plan_now(const TrackState & target, double bullet_speed)
   plan.target_age = target_age;
   plan.delay_time = delay_time;
   return plan;
-}
-
-Plan Planner::plan(std::optional<TrackState> target, double bullet_speed)
-{
-  if (!target.has_value()) {
-    reset_k_skip();
-    return {false};
-  }
-  return plan_now(*target, bullet_speed);
 }
 
 Plan Planner::interpolate_plan(const Plan & base, double dt_since_mpc)
@@ -902,19 +812,6 @@ std::optional<AimSample> Planner::plan_aim_at(
   } catch (const std::exception &) {
     return std::nullopt;
   }
-}
-
-std::optional<double> Planner::plan_yaw0(const TrackState & target, double bullet_speed) const
-{
-  const auto sample = plan_aim_now(target, bullet_speed);
-  return sample ? std::optional<double>(sample->yaw0) : std::nullopt;
-}
-
-std::optional<double> Planner::plan_yaw0_at(
-  const TrackState & target, double base_dt, double bullet_speed) const
-{
-  const auto sample = plan_aim_at(target, base_dt, bullet_speed);
-  return sample ? std::optional<double>(sample->yaw0) : std::nullopt;
 }
 
 void Planner::setup_yaw_solver(const PlannerParams & params)
