@@ -164,22 +164,50 @@ private:
   double k_skip_switch_penalty_ = 0.05;
   double yaw_tol_linear_ = 0.0675;
 
-  std::optional<int> locked_plate_id_;
-  std::optional<int> prev_plate_id_;
-  bool anchor_is_future_ = false;
-  int prev_k_ = 1;
-  double w_filt_ = 0.0;
-  bool k_skip_active_ = false;
-  int shot_seq_ = 0;
-  double lock_vyaw_sign_ = 0.0;
+  enum class KSkipMode
+  {
+    Direct,   ///< 低速或未启用 k-skip：直追最近板（k=1，无锁板）
+    Locked,   ///< 已锁定当前正面装甲板，等待其离开 lock_alpha_rad_
+    Waiting,  ///< 已承诺跳板（k>1），等待未来目标板转入正面 |alpha| <= pi/2
+  };
+
+  struct KSkipFsm
+  {
+    KSkipMode mode = KSkipMode::Direct;
+    int plate_id = -1;                 ///< Locked/Waiting 有效：锁定或等待的目标板号
+    std::optional<int> prev_plate_id;  ///< Waiting 有效：刚离场的上一块板
+    int k_skip = 1;                    ///< 当前承诺步长
+    int shot_seq = 0;                  ///< 周期承诺序号
+    double vyaw_sign = 0.0;            ///< 建锁时自转方向（+1/-1），用于反转保护
+    double w_filt = 0.0;               ///< 转速低通滤波 |vyaw|
+
+    bool has_lock() const { return mode != KSkipMode::Direct && plate_id >= 0; }
+    KSkipAnchor anchor() const { return {plate_id, prev_plate_id, mode == KSkipMode::Waiting}; }
+
+    void enter_direct()
+    {
+      mode = KSkipMode::Direct;
+      plate_id = -1;
+      prev_plate_id.reset();
+      k_skip = 1;
+      vyaw_sign = 0.0;
+    }
+
+    void reset()
+    {
+      enter_direct();
+      w_filt = 0.0;
+    }
+  };
+
+  KSkipFsm fsm_;
 
   TinySolver * yaw_solver_ = nullptr;
   TinySolver * pitch_solver_ = nullptr;
 
   void setup_yaw_solver(const PlannerParams & params);
   void setup_pitch_solver(const PlannerParams & params);
-  void clear_lock_state();
-  bool update_k_skip_active(int armor_num, double vyaw_eff);
+  bool should_enable_kskip(int armor_num, double vyaw_eff) const;
   static void reset_solver_work(TinySolver * solver);
 
   double compute_base_dt(
@@ -195,6 +223,8 @@ private:
   void solve_yaw_for_ref(
     const Eigen::Matrix<double, 1, HORIZON> & yaw_ref, Eigen::Matrix<double, 2, HORIZON> & x_out,
     Eigen::Matrix<double, 1, HORIZON - 1> & u_out, bool reset_work);
+  KSkipEvalResult solve_warm_yaw(
+    const ArmorTrajTable & table, int k, const KSkipAnchor & anchor, double ref_base);
   KSkipEvalResult select_k_via_mpc(
     const ArmorTrajTable & table, const KSkipAnchor & anchor, double ref_base, double min_dist);
   KSkipEvalResult solve_kskip_yaw(

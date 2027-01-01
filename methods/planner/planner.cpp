@@ -102,20 +102,9 @@ void Planner::apply_params(const PlannerParams & params)
     params.ballistics.x_range, params.ballistics.y_range);
 }
 
-void Planner::clear_lock_state()
-{
-  locked_plate_id_.reset();
-  prev_plate_id_.reset();
-  anchor_is_future_ = false;
-}
-
 void Planner::reset_k_skip()
 {
-  clear_lock_state();
-  prev_k_ = 1;
-  w_filt_ = 0.0;
-  k_skip_active_ = false;
-  lock_vyaw_sign_ = 0.0;
+  fsm_.reset();
 }
 
 Planner::SolverWorkSnapshot Planner::SolverWorkSnapshot::capture(const TinySolver * solver)
@@ -146,16 +135,23 @@ void Planner::SolverWorkSnapshot::restore(TinySolver * solver) const
   solver->work->y = y;
 }
 
-bool Planner::update_k_skip_active(int armor_num, double vyaw_eff)
+bool Planner::should_enable_kskip(int armor_num, double vyaw_eff) const
 {
-  if (!k_skip_enabled_ || armor_num <= 1) {
-    k_skip_active_ = false;
-  } else if (!k_skip_active_ && w_filt_ >= kKSkipEnterWFilt && std::abs(vyaw_eff) >= kKSkipEnterVyaw) {
-    k_skip_active_ = true;
-  } else if (k_skip_active_ && (w_filt_ <= kKSkipExitWFilt || std::abs(vyaw_eff) <= kKSkipExitVyaw)) {
-    k_skip_active_ = false;
+  if (!k_skip_enabled_ || armor_num <= 1) return false;
+  if (fsm_.mode == KSkipMode::Direct) {
+    return fsm_.w_filt >= kKSkipEnterWFilt && std::abs(vyaw_eff) >= kKSkipEnterVyaw;
   }
-  return k_skip_active_;
+  return fsm_.w_filt > kKSkipExitWFilt && std::abs(vyaw_eff) > kKSkipExitVyaw;
+}
+
+Planner::KSkipEvalResult Planner::solve_warm_yaw(
+  const ArmorTrajTable & table, int k, const KSkipAnchor & anchor, double ref_base)
+{
+  KSkipEvalResult res;
+  res.k_skip = k;
+  res.ref = build_kskip_yaw_ref(table, k, anchor, ref_base);
+  solve_yaw_for_ref(res.ref.yaw_ref, res.x_yaw, res.u_yaw, false);
+  return res;
 }
 
 void Planner::reset_solver_work(TinySolver * solver)
@@ -497,7 +493,7 @@ Planner::KSkipEvalResult Planner::select_k_via_mpc(
     }
     const double u_cost = k_skip_w_u_ * (u_sum / static_cast<double>(HORIZON - 1));
     const double wait_cost = k_skip_w_wait_ * (k - 1) * t_plate;
-    const double sw_cost = (k != prev_k_) ? k_skip_switch_penalty_ : 0.0;
+    const double sw_cost = (k != fsm_.k_skip) ? k_skip_switch_penalty_ : 0.0;
     const double cost = lock_err + u_cost + wait_cost + sw_cost;
 
     if (!has_best || cost < best_cost) {
@@ -521,85 +517,75 @@ Planner::KSkipEvalResult Planner::solve_kskip_yaw(
   double target_dist)
 {
   const int armor_num = table.armor_num;
-  KSkipEvalResult yaw_res;
 
-  if (!update_k_skip_active(armor_num, table.vyaw_eff)) {
-    clear_lock_state();
-    prev_k_ = 1;
-    yaw_res.k_skip = 1;
-    yaw_res.ref = build_kskip_yaw_ref(table, 1, {closest_now, std::nullopt, false}, ref_base);
-    solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
-    return yaw_res;
+  // 低速或禁用 k-skip：维持直追最近板（k=1）
+  if (!should_enable_kskip(armor_num, table.vyaw_eff)) {
+    fsm_.enter_direct();
+    return solve_warm_yaw(table, 1, {closest_now, std::nullopt, false}, ref_base);
   }
 
-  if (locked_plate_id_.has_value() && lock_vyaw_sign_ * vyaw_est < -1.0) {
-    clear_lock_state();
+  // 反转或板号越界保护：退回 Direct，由下方 switch 重新建锁选 k
+  if (
+    fsm_.mode != KSkipMode::Direct &&
+    (fsm_.vyaw_sign * vyaw_est < -1.0 || fsm_.plate_id < 0 || fsm_.plate_id >= armor_num)) {
+    fsm_.enter_direct();
   }
 
-  bool solved_here = false;
-  bool boundary_triggered = false;
-
-  if (!locked_plate_id_.has_value() || *locked_plate_id_ >= armor_num) {
-    locked_plate_id_ = closest_now;
-    prev_plate_id_.reset();
-    anchor_is_future_ = false;
-    lock_vyaw_sign_ = (vyaw_est >= 0.0) ? 1.0 : -1.0;
-    shot_seq_++;
-    boundary_triggered = true;
-  } else {
-    const double cur_alpha = table.alpha[*locked_plate_id_][HALF_HORIZON];
-    if (anchor_is_future_ && std::abs(cur_alpha) <= 0.5 * M_PI) {
-      anchor_is_future_ = false;
-    }
-    if (prev_plate_id_.has_value() && std::abs(cur_alpha) <= 0.5 * M_PI) {
-      prev_plate_id_.reset();
+  switch (fsm_.mode) {
+    case KSkipMode::Direct: {
+      // 首次进入高速 k-skip：锁定当前最近板并执行一次完整 k 选择
+      fsm_.plate_id = closest_now;
+      fsm_.prev_plate_id.reset();
+      fsm_.vyaw_sign = (vyaw_est >= 0.0) ? 1.0 : -1.0;
+      fsm_.shot_seq++;
+      auto res = select_k_via_mpc(table, {closest_now, std::nullopt, false}, ref_base, target_dist);
+      fsm_.k_skip = res.k_skip;
+      fsm_.mode = KSkipMode::Locked;
+      return res;
     }
 
-    if (
-      !anchor_is_future_ &&
-      ((vyaw_est > 0.0 && cur_alpha > lock_alpha_rad_) ||
-       (vyaw_est < 0.0 && cur_alpha < -lock_alpha_rad_))) {
-      const int exiting_plate = *locked_plate_id_;
-      yaw_res =
+    case KSkipMode::Waiting: {
+      // 目标跳板转入正面后切回 Locked
+      const double cur_alpha = table.alpha[fsm_.plate_id][HALF_HORIZON];
+      if (std::abs(cur_alpha) <= 0.5 * M_PI) {
+        fsm_.mode = KSkipMode::Locked;
+        fsm_.prev_plate_id.reset();
+      }
+      return solve_warm_yaw(table, fsm_.k_skip, fsm_.anchor(), ref_base);
+    }
+
+    case KSkipMode::Locked: {
+      const double cur_alpha = table.alpha[fsm_.plate_id][HALF_HORIZON];
+      const bool exiting =
+        (vyaw_est > 0.0 && cur_alpha > lock_alpha_rad_) ||
+        (vyaw_est < 0.0 && cur_alpha < -lock_alpha_rad_);
+      if (!exiting) {
+        return solve_warm_yaw(table, fsm_.k_skip, fsm_.anchor(), ref_base);
+      }
+
+      const int exiting_plate = fsm_.plate_id;
+      auto res =
         select_k_via_mpc(table, {exiting_plate, std::nullopt, false}, ref_base, target_dist);
-      prev_k_ = yaw_res.k_skip;
-      if (yaw_res.k_skip > 1) {
-        const int step = (vyaw_est > 0.0) ? -yaw_res.k_skip : yaw_res.k_skip;
-        prev_plate_id_ = exiting_plate;
-        locked_plate_id_ = wrap_plate_id(exiting_plate + step, armor_num);
-        anchor_is_future_ = true;
-        shot_seq_++;
+      fsm_.k_skip = res.k_skip;
+      fsm_.shot_seq++;
+      if (res.k_skip > 1) {
+        const int step = (vyaw_est > 0.0) ? -res.k_skip : res.k_skip;
+        fsm_.prev_plate_id = exiting_plate;
+        fsm_.plate_id = wrap_plate_id(exiting_plate + step, armor_num);
+        fsm_.mode = KSkipMode::Waiting;
       } else {
         // 保持锁板状态并推进到下一块迎面而来的装甲板，避免 k=1 时每帧 reset 触发冷启动死循环
         const int step_1 = (vyaw_est > 0.0) ? -1 : 1;
-        locked_plate_id_ = wrap_plate_id(exiting_plate + step_1, armor_num);
-        prev_plate_id_.reset();
-        anchor_is_future_ = false;
-        shot_seq_++;
+        fsm_.plate_id = wrap_plate_id(exiting_plate + step_1, armor_num);
+        fsm_.prev_plate_id.reset();
+        fsm_.mode = KSkipMode::Locked;
       }
-      solved_here = true;
+      return res;
     }
   }
 
-  if (boundary_triggered) {
-    yaw_res = select_k_via_mpc(
-      table, {*locked_plate_id_, prev_plate_id_, anchor_is_future_}, ref_base, target_dist);
-    prev_k_ = yaw_res.k_skip;
-    if (yaw_res.k_skip <= 1) {
-      // 保持当前板锁定，避免每帧重新进入 boundary_triggered
-      locked_plate_id_ = closest_now;
-      prev_plate_id_.reset();
-      anchor_is_future_ = false;
-    }
-  } else if (!solved_here) {
-    yaw_res.k_skip = prev_k_;
-    const int anchor_id = locked_plate_id_.value_or(closest_now);
-    yaw_res.ref = build_kskip_yaw_ref(
-      table, yaw_res.k_skip, {anchor_id, prev_plate_id_, anchor_is_future_}, ref_base);
-    solve_yaw_for_ref(yaw_res.ref.yaw_ref, yaw_res.x_yaw, yaw_res.u_yaw, false);
-  }
-
-  return yaw_res;
+  fsm_.enter_direct();
+  return solve_warm_yaw(table, 1, {closest_now, std::nullopt, false}, ref_base);
 }
 
 Eigen::Matrix<double, 2, HORIZON> Planner::build_pitch_ref(
@@ -638,7 +624,7 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
   if (armor_num <= 0) return {false};
 
   const double vyaw_est = (x_hit.size() > 7) ? x_hit[7] : 0.0;
-  w_filt_ = 0.95 * w_filt_ + 0.05 * std::abs(vyaw_est);
+  fsm_.w_filt = 0.95 * fsm_.w_filt + 0.05 * std::abs(vyaw_est);
 
   const double ref_base = table.center_azim[HALF_HORIZON];
   const int closest_now = table.closest_id[HALF_HORIZON];
@@ -676,7 +662,7 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
   tiny_solve(pitch_solver_);
 
   const int committed_id =
-    locked_plate_id_.has_value() ? yaw_res.ref.active_plates[HALF_HORIZON] : closest_now;
+    fsm_.has_lock() ? yaw_res.ref.active_plates[HALF_HORIZON] : closest_now;
   double target_yaw = yaw0;
   double target_pitch = pitch0;
   try {
@@ -695,7 +681,7 @@ Plan Planner::plan_at(const TrackState & target, double base_dt, double bullet_s
   plan.fly_time = hit_dt - base_dt;
   plan.hit_dt = hit_dt;
   plan.k_skip = yaw_res.k_skip;
-  plan.shot_seq = shot_seq_;
+  plan.shot_seq = fsm_.shot_seq;
   plan.is_lock = yaw_res.ref.lock_mask[HALF_HORIZON];
 
   plan.target_yaw = static_cast<float>(target_yaw);
@@ -799,7 +785,7 @@ std::optional<AimSample> Planner::plan_aim_at(
   }
   try {
     const std::optional<int> plate_id =
-      (k_skip_enabled_ && locked_plate_id_.has_value()) ? locked_plate_id_ : std::nullopt;
+      (k_skip_enabled_ && fsm_.has_lock()) ? std::optional<int>(fsm_.plate_id) : std::nullopt;
     double aimed_dist = target_dist;
     const auto aim_ref =
       compute_aim(target, target.state_at(hit_dt), bullet_speed, nullptr, plate_id, &aimed_dist);
